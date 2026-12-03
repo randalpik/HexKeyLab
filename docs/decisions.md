@@ -12198,7 +12198,7 @@ The loud end's remaining unevenness is the whole-tick press time, which HKL cann
 - A score cannot be converted to another tuning or mapping from Setup, so a MusicXML import stays Equal until a later conversion feature.
 - Nothing tells the player that HKL's layout differs from the one a passage was written in; *Sync layout* is how to get it back.
 - A note can sit in a score with no key on the lattice in front of the player, and the comma adjustment can make one.
-- A `.hkc` saved from this date is not readable by an earlier build, and by nothing else that reads cells: `tools/obs-trim/align.py` (local) is not ported (docs/local/obs-trim.md).
+- A `.hkc` saved from this date is not readable by an earlier build, and by nothing else that reads cells: a script outside the apps that parses a `.hkc` has to be ported before it reads one.
 - In Performance mode a strike must be the written pitch, comma for comma, where a same-name key of the right color used to do.
 
 **Unchanged**: `.hkr` recordings and their playback (coordinates, as before); the `piano` outline's cursor-note ref; instrument following on the *Sync automatically* checkbox; `packages/engine` and what it bundles from `packages/shared`.
