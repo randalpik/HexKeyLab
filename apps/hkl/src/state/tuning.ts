@@ -15,8 +15,8 @@ export const tuning = {
      applyMapping() in ui/controls.ts. */
   mapping: 'euler' as Mapping,
   /* Home band for Syntonic / Polysyntonic (anchorOf in @hkl/shared/freq.js):
-     the band of the anchor reference (manual selection ?? score-ref ??
-     default A3 — never the composer-source selection). Recomputed by
+     the band of the home ref (the manual selection ?? A3 — never Composer's
+     cursor-note slot). Recomputed by
      state/reference.ts; read by every pitch function, ignored by the other
      modes while banded. */
   anchor: 0,

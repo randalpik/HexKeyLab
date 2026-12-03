@@ -6,21 +6,16 @@
 // Kept in tuning/ (not bridge/) so render-layer code can import it without
 // pulling in the bridge's audio/MIDI/state dependencies.
 
-import { noteName, keyOctave, parseNote, accToVal } from '@hkl/shared/notes.js';
-import { darkColorHex } from '../transcription/pitch.js';
-import { lightSourceHex } from '../render/colors.js';
-import { coordToMidi } from '@hkl/shared/freq.js';
+import { accToVal } from '@hkl/shared/notes.js';
+import { noteSpecAt, type NoteSpec as SpelledNote } from '@hkl/notation/mei-build.js';
 import { tuning } from '../state/tuning.js';
 
-export interface NoteSpec {
+/** A key of the live layout as a spelled note: its cell, plus what the cell
+ *  sounds and how it is written (the record, the spelling, both colors:
+ *  `NoteSpec`, @hkl/notation/mei-build.js). */
+export interface NoteSpec extends SpelledNote {
   q: number;
   r: number;
-  pname: string;   // lowercase 'a'..'g'
-  accid: string;   // MEI count-form: '', 's', 'ff', 'sss' …
-  oct: number;
-  midi: number;
-  /** Ink-on-white notehead color — readable in light theme. */
-  colorHex: string;
   /** Bright on-screen "light source" lattice color — readable in dark theme. */
   lightColorHex: string;
 }
@@ -34,17 +29,9 @@ export function accToMei(acc: string): string {
   return (v > 0 ? 's' : 'f').repeat(Math.abs(v));
 }
 
-/** Resolve (q, r) to its spelled note + color. Velocity-free; callers that need
- *  velocity (the bridge) layer it on top. */
+/** Resolve (q, r) of the live layout to its spelled note + color. Velocity-free;
+ *  callers that need velocity (the bridge) layer it on top. */
 export function resolveNoteSpec(q: number, r: number): NoteSpec {
-  const parsed = parseNote(noteName(q, r, tuning.mapping, tuning.anchor, tuning.banded));
-  return {
-    q, r,
-    pname: parsed.letter.toLowerCase(),
-    accid: accToMei(parsed.acc),
-    oct: keyOctave(q, r, tuning.mapping, tuning.anchor, tuning.banded),
-    midi: coordToMidi(q, r, tuning.mapping),
-    colorHex: darkColorHex(q, r),
-    lightColorHex: lightSourceHex(q, r),
-  };
+  const spec = noteSpecAt(q, r, { mode: tuning.mode, mapping: tuning.mapping, anchor: tuning.anchor, banded: tuning.banded });
+  return { ...spec, q, r, lightColorHex: spec.lightColorHex! };
 }

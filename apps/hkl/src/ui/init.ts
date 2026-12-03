@@ -16,7 +16,7 @@
 // 8. Window resize handler + Reset-prefs button.
 
 import { onRefChanged } from '../effects/onRefChanged.js';
-import { getComposerRequiredLayout, applyComposerLayout, reconcileSelectionOnSyncEnable, preloadComposerInstruments } from '../bridge/hkl-side.js';
+import { requestCursorLayout, preloadComposerInstruments } from '../bridge/hkl-side.js';
 import { tuning } from '../state/tuning.js';
 import { selection } from '../state/selection.js';
 import { view } from '../state/view.js';
@@ -195,11 +195,10 @@ initPianoOut();
 /* HKL ↔ Composer bridge: the listener is installed at module-load time
    (top-level bridge.on() in hkl-side.ts) so Composer messages already arrive.
    initHklBridge() only fires the initial announce() — defer until after
-   prefs are restored (manualRef + tuning) so the first hkl-layout-state we
-   broadcast reflects the user's actual state, not the default. Without this,
-   Composer's blank-score auto-adopt grabbed the default (0,0) and echoed it
-   back as a layoutReq before the restore happened. See `initHklBridge()`
-   call at end of init.ts. */
+   prefs are restored (manualRef + tuning) so the layout state on the first
+   held-keys we broadcast is the user's actual one, not the default: Composer
+   stamps it on the notes it enters. See the `initHklBridge()` call at the end
+   of init.ts. */
 
 /* lumadiag overlay: lazy build + show driven by prefs/checkbox. Hotkey
    (Shift+\) defers to a callback so the checkbox + pref stay in sync. */
@@ -331,29 +330,19 @@ $<HTMLInputElement>('cbValidRefBounds').addEventListener('change', (e) => {
 $<HTMLInputElement>('cbSyncToComposer').addEventListener('change', (e) => {
   const on = (e.target as HTMLInputElement).checked;
   savePrefs({ syncToComposer: on });
-  /* If turning Sync ON and Composer already has a different required layout
-     cached, apply immediately so the user doesn't have to flip a switch and
-     then trigger a separate action. */
-  if (on) {
-    const req = getComposerRequiredLayout();
-    if (req && req.tuningMode !== tuning.mode) {
-      /* Re-broadcast trick: send a manufactured layout-req-changed to our own
-         handler? Simpler: just dispatch the apply via the same path as the
-         message handler. The handler re-reads prefs.syncToComposer, so we
-         only need to nudge it. Re-broadcast a request-state to ourselves
-         won't work (Composer is the source). Use the exported applier. */
-      applyComposerLayout();
-    }
-    /* The lattice must now match the score: drop any selection (manual or
-       cursor) that differs from the score's ref so the score-ref tier becomes
-       the effective ref. No-op if Composer isn't connected or it already
-       matches. */
-    reconcileSelectionOnSyncEnable();
-    /* Eagerly load the score's instruments + switch to the cursor's, so
-       note-entry preview is immediately in the right timbre (never the wrong
-       one while a sample-set is still loading). */
-    preloadComposerInstruments();
-  }
+  /* Sync automatically acts on the layout when a score is loaded and at no
+     other time, so turning it on changes no layout (Sync layout, beside it,
+     does that on demand). It does start instrument following at once: eagerly
+     load the score's instruments + switch to the cursor's, so note-entry
+     preview is immediately in the right timbre (never the wrong one while a
+     sample-set is still loading). */
+  if (on) preloadComposerInstruments();
+});
+/* Sync layout: Composer answers with the layout state of the note nearest its
+   cursor, which the bridge applies (bridge/hkl-side.ts → score-layout). */
+$<HTMLButtonElement>('btnSyncLayout').addEventListener('click', (e) => {
+  requestCursorLayout();
+  (e.currentTarget as HTMLButtonElement).blur();
 });
 $<HTMLInputElement>('cbAnalysis').addEventListener('change', (e) => {
   updateInfo();
@@ -527,8 +516,8 @@ if (prefs.showDiagnostics) applyShowDiagnostics(true);
 
 draw();
 
-/* Bridge announce: deferred until prefs are restored above so the first
-   hkl-layout-state reflects user state, not the boot-time default. */
+/* Bridge announce: deferred until prefs are restored above so the layout
+   state it carries is the user's, not the boot-time default. */
 initHklBridge();
 
 /* OBS overlay publishing: always attempt. A refused connection (no relay

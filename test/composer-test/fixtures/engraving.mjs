@@ -49,9 +49,9 @@ export const FIXTURES = {
       /* Sanctioned ink + light-source pairs (BL / YE / GR) — dark mode shows
          the bright light variant; unsanctioned colors would render white. */
       m.insertChordAtCursor({ notes: [
-        { q: -4, r: -2, pname: 'c', accid: '', oct: 4, midi: 60, colorHex: '#055ad1', lightColorHex: '#4C96FF', velocity: 80 },
-        { q:  1, r:  0, pname: 'e', accid: '', oct: 4, midi: 64, colorHex: '#bd890f', lightColorHex: '#FFF94C', velocity: 80 },
-        { q:  0, r:  1, pname: 'g', accid: '', oct: 4, midi: 67, colorHex: '#52b80a', lightColorHex: '#55FF4C', velocity: 80 },
+        __key({ q: -4, r: -2, pname: 'c', accid: '', oct: 4, midi: 60, colorHex: '#055ad1', lightColorHex: '#4C96FF', velocity: 80 }),
+        __key({ q:  1, r:  0, pname: 'e', accid: '', oct: 4, midi: 64, colorHex: '#bd890f', lightColorHex: '#FFF94C', velocity: 80 }),
+        __key({ q:  0, r:  1, pname: 'g', accid: '', oct: 4, midi: 67, colorHex: '#52b80a', lightColorHex: '#55FF4C', velocity: 80 }),
       ], duration: '4', dots: 0 });
     `,
     visualBaseline: 'dark_theme_chord',
@@ -63,7 +63,7 @@ export const FIXTURES = {
     setup: `
       window.__hkl_composer.renderer.setTheme('dark');
       m.setCursor(0, 1);
-      const N = (q, r, p, o, midi, ink, light) => ({ q, r, pname: p, accid: '', oct: o, midi, colorHex: ink, lightColorHex: light, velocity: 80 });
+      const N = (q, r, p, o, midi, ink, light) => (__key({ q, r, pname: p, accid: '', oct: o, midi, colorHex: ink, lightColorHex: light, velocity: 80 }));
       const C4 = N(-4, -2, 'c', 4, 60, '#055ad1', '#4C96FF');
       const E4 = N(1, 0, 'e', 4, 64, '#bd890f', '#FFF94C');
       const G4 = N(0, 1, 'g', 4, 67, '#52b80a', '#55FF4C');
@@ -84,7 +84,7 @@ export const FIXTURES = {
       m.setComposer('J. S. Bach');
       m.setFooter('Engraved with HKL Composer');
       m.setCursor(0, 1);
-      m.insertChordAtCursor({ notes: [{ q: 0, r: 0, pname: 'a', accid: '', oct: 4, midi: 69, colorHex: '#888', velocity: 80 }], duration: '4', dots: 0 });
+      m.insertChordAtCursor({ notes: [__key({ q: 0, r: 0, pname: 'a', accid: '', oct: 4, midi: 69, colorHex: '#888', velocity: 80 })], duration: '4', dots: 0 });
       r();
     `,
   },
@@ -132,7 +132,7 @@ export const FIXTURES = {
     setup: `
       window.__hkl_composer.renderer.setTheme('dark');
       m.setCursor(0, 1);
-      m.insertChordAtCursor({ notes: [{ q: 0, r: 0, pname: 'a', accid: '', oct: 4, midi: 69, colorHex: '#055ad1', lightColorHex: '#4C96FF', velocity: 80 }], duration: '4', dots: 0 });
+      m.insertChordAtCursor({ notes: [__key({ q: 0, r: 0, pname: 'a', accid: '', oct: 4, midi: 69, colorHex: '#055ad1', lightColorHex: '#4C96FF', velocity: 80 })], duration: '4', dots: 0 });
       m.toggleTieOnCurrent('insert');
       r();
     `,
@@ -247,7 +247,7 @@ export const FIXTURES = {
       m.setSubtitle('A Subtitle'); m.setFooter('Footer Text'); m.setComposer('A. Composer');
       m.setPageScale(140);
       m.setCursor(0, 1);
-      m.insertChordAtCursor({ notes: [{ q: 0, r: 0, pname: 'a', accid: '', oct: 4, midi: 69, colorHex: '#888', velocity: 80 }], duration: '4', dots: 0 });
+      m.insertChordAtCursor({ notes: [__key({ q: 0, r: 0, pname: 'a', accid: '', oct: 4, midi: 69, colorHex: '#888', velocity: 80 })], duration: '4', dots: 0 });
       r();
     `,
   },
@@ -260,7 +260,7 @@ export const FIXTURES = {
       m.setTitle('Sonatina');
       m.setPageScale(60);
       m.setCursor(0, 1);
-      for (let i = 0; i < 110; i++) m.insertChordAtCursor({ notes: [{ q: 0, r: 0, pname: 'a', accid: '', oct: 4, midi: 69, colorHex: '#888', velocity: 80 }], duration: '1', dots: 0 });
+      for (let i = 0; i < 110; i++) m.insertChordAtCursor({ notes: [__key({ q: 0, r: 0, pname: 'a', accid: '', oct: 4, midi: 69, colorHex: '#888', velocity: 80 })], duration: '1', dots: 0 });
       r();
     `,
     skipCursorTrace: true,
@@ -269,7 +269,7 @@ export const FIXTURES = {
      ONE rest, centered — Verovio pushed them above and below the staff. */
   engr_identicalRestsMerge: {
     setup: `
-      const N = (o, midi) => ({ q: 0, r: 0, pname: 'a', accid: '', oct: o, midi, colorHex: '#888', velocity: 80 });
+      const N = (o, midi) => (__key({ q: 0, r: 0, pname: 'a', accid: '', oct: o, midi, colorHex: '#888', velocity: 80 }));
       m.setVoice(1); m.setCursor(0, 1);
       m.insertRestAtCursor({ duration: '4', dots: 0 });
       m.insertChordAtCursor({ notes: [N(5, 81)], duration: '4', dots: 0 });
@@ -286,7 +286,7 @@ export const FIXTURES = {
      visible one sits where it would alone. */
   engr_hiddenRestNeutral: {
     setup: `
-      const N = (o, midi) => ({ q: 0, r: 0, pname: 'a', accid: '', oct: o, midi, colorHex: '#888', velocity: 80 });
+      const N = (o, midi) => (__key({ q: 0, r: 0, pname: 'a', accid: '', oct: o, midi, colorHex: '#888', velocity: 80 }));
       m.setVoice(1); m.setCursor(0, 1);
       m.insertRestAtCursor({ duration: '4', dots: 0 });
       m.insertChordAtCursor({ notes: [N(5, 81)], duration: '4', dots: 0 });
@@ -307,7 +307,7 @@ export const FIXTURES = {
     setup: `
       window.__hkl_composer.renderer.setViewMode('page');
       m.setCursor(0, 1);
-      for (let i = 0; i < 8; i++) m.insertChordAtCursor({ notes: [{ q: 0, r: 0, pname: 'a', accid: '', oct: 4, midi: 69, colorHex: '#888', velocity: 80 }], duration: '1', dots: 0 });
+      for (let i = 0; i < 8; i++) m.insertChordAtCursor({ notes: [__key({ q: 0, r: 0, pname: 'a', accid: '', oct: 4, midi: 69, colorHex: '#888', velocity: 80 })], duration: '1', dots: 0 });
       m.setSectionHeaderAt(4, 'II');
       m.setKeySigAt(4, '3s', 'major');
       m.setMeterAt(4, 3, 4);
@@ -319,7 +319,7 @@ export const FIXTURES = {
      two staves (the DOM pass in render/textlayout.ts). */
   engr_dynamicCenteredInGrandStaff: {
     setup: `
-      const N = (o, midi) => ({ q: 0, r: 0, pname: 'a', accid: '', oct: o, midi, colorHex: '#888', velocity: 80 });
+      const N = (o, midi) => (__key({ q: 0, r: 0, pname: 'a', accid: '', oct: o, midi, colorHex: '#888', velocity: 80 }));
       m.setVoice(1); m.setCursor(0, 1); m.insertChordAtCursor({ notes: [N(5, 81)], duration: '1', dots: 0 });
       m.setVoice(3); m.setCursor(0, 3); m.insertChordAtCursor({ notes: [N(2, 45)], duration: '1', dots: 0 });
       const doc = m.getDoc(); const meas = doc.querySelector('measure');
@@ -334,7 +334,7 @@ export const FIXTURES = {
      dynamics' clearance from the staff. */
   engr_dirClearanceBelowSingleStaff: {
     setup: `
-      const N = (o, midi) => ({ q: 0, r: 0, pname: 'a', accid: '', oct: o, midi, colorHex: '#888', velocity: 80 });
+      const N = (o, midi) => (__key({ q: 0, r: 0, pname: 'a', accid: '', oct: o, midi, colorHex: '#888', velocity: 80 }));
       m.addInstrument({ name: 'Viola', staffCount: 1 });
       m.setVoice(5); m.setCursor(0, 5); m.insertChordAtCursor({ notes: [N(5, 81)], duration: '1', dots: 0 });
       const doc = m.getDoc(); const meas = doc.querySelector('measure');
@@ -359,7 +359,7 @@ export const FIXTURES = {
   engr_sectionRestartMatchesContinuationSystems: {
     setup: `
       window.__hkl_composer.renderer.setViewMode('page');
-      const N = (o, midi) => ({ q: 0, r: 0, pname: 'a', accid: '', oct: o, midi, colorHex: '#888', velocity: 80 });
+      const N = (o, midi) => (__key({ q: 0, r: 0, pname: 'a', accid: '', oct: o, midi, colorHex: '#888', velocity: 80 }));
       m.addInstrument({ name: 'Viola', staffCount: 1 });
       m.setVoice(1); m.setCursor(0, 1);
       for (let i = 0; i < 12; i++) m.insertChordAtCursor({ notes: [N(4, 69)], duration: '1', dots: 0 });
@@ -379,7 +379,7 @@ export const FIXTURES = {
      first. A wide dynamic under m3's first note exercises the left barline. */
   engr_barlineUnbrokenUnderDynamic: {
     setup: `
-      const N = (o, midi) => ({ q: 0, r: 0, pname: 'a', accid: '', oct: o, midi, colorHex: '#888', velocity: 80 });
+      const N = (o, midi) => (__key({ q: 0, r: 0, pname: 'a', accid: '', oct: o, midi, colorHex: '#888', velocity: 80 }));
       m.setVoice(1); m.setCursor(0, 1);
       for (let i = 0; i < 3; i++) m.insertChordAtCursor({ notes: [N(5, 81)], duration: '1', dots: 0 });
       m.setVoice(3); m.setCursor(0, 3);
@@ -401,7 +401,7 @@ export const FIXTURES = {
      sets @curvedir to the notehead side (below). */
   engr_slurNoteheadSideTwoVoice: {
     setup: `
-      const N = (o, midi) => ({ q: 0, r: 0, pname: 'a', accid: '', oct: o, midi, colorHex: '#888', velocity: 80 });
+      const N = (o, midi) => (__key({ q: 0, r: 0, pname: 'a', accid: '', oct: o, midi, colorHex: '#888', velocity: 80 }));
       m.setVoice(1); m.setCursor(0, 1);
       m.createTupletAtCursor({ num: 3, numbase: 2, atomicDur: '8', spanDur: '4', spanDots: 0 });
       m.setCursor(1, 1);
@@ -432,7 +432,7 @@ export const FIXTURES = {
      Verovio's layer side — above the beam, where Finale puts it. */
   engr_slurKeepsLayerSideOverOtherVoice: {
     setup: `
-      const N = (p, o, midi) => ({ q: 0, r: 0, pname: p, accid: '', oct: o, midi, colorHex: '#888', velocity: 80 });
+      const N = (p, o, midi) => (__key({ q: 0, r: 0, pname: p, accid: '', oct: o, midi, colorHex: '#888', velocity: 80 }));
       m.setVoice(1); m.setCursor(0, 1);
       m.createTupletAtCursor({ num: 3, numbase: 2, atomicDur: '8', spanDur: '4', spanDots: 0 });
       m.setCursor(1, 1);
@@ -465,7 +465,7 @@ export const FIXTURES = {
      seventh below — sonata I m. 78 — still flips: engr_slurNoteheadSideTwoVoice.) */
   engr_slurKeepsLayerSideUnisonInSpan: {
     setup: `
-      const N = (p, a, o, midi) => ({ q: 0, r: 0, pname: p, accid: a, oct: o, midi, colorHex: '#888', velocity: 80 });
+      const N = (p, a, o, midi) => (__key({ q: 0, r: 0, pname: p, accid: a, oct: o, midi, colorHex: '#888', velocity: 80 }));
       const E = (p, a, o, midi) => m.insertChordAtCursor({ notes: [N(p, a, o, midi)], duration: '8', dots: 0 });
       m.setVoice(3); m.setCursor(0, 3);
       m.createTupletAtCursor({ num: 3, numbase: 2, atomicDur: '8', spanDur: '4', spanDots: 0 });
@@ -495,7 +495,7 @@ export const FIXTURES = {
      piano's bass staff. */
   engr_tupletNumClearsSteepBeam: {
     setup: `
-      const N = (p, a, o, midi) => ({ q: 0, r: 0, pname: p, accid: a, oct: o, midi, colorHex: '#888', velocity: 80 });
+      const N = (p, a, o, midi) => (__key({ q: 0, r: 0, pname: p, accid: a, oct: o, midi, colorHex: '#888', velocity: 80 }));
       m.setVoice(3); m.setCursor(0, 3);
       m.createTupletAtCursor({ num: 3, numbase: 2, atomicDur: '8', spanDur: '4', spanDots: 0 });
       m.setCursor(1, 3);
@@ -522,7 +522,7 @@ export const FIXTURES = {
      precondition. */
   engr_slurLiftedOffShiftedNumeral: {
     setup: `
-      const N = (p, o, midi, q, rr, accid = '') => ({ q, r: rr, pname: p, accid, oct: o, midi, colorHex: '#888', velocity: 80 });
+      const N = (p, o, midi, q, rr, accid = '') => (__key({ q, r: rr, pname: p, accid, oct: o, midi, colorHex: '#888', velocity: 80 }));
       m.setVoice(3); m.setCursor(0, 3);
       m.insertChordAtCursor({ notes: [N('b', 2, 47, 0, 2)], duration: '4', dots: 0 });
       m.setCursor(1, 3);
@@ -565,7 +565,7 @@ export const FIXTURES = {
   engr_slurBrokenAtBreakRedrawn: {
     setup: `
       window.__hkl_composer.renderer.setViewMode('page');
-      const N = (p, o, midi) => ({ q: 0, r: 0, pname: p, accid: '', oct: o, midi, colorHex: '#888', velocity: 80 });
+      const N = (p, o, midi) => (__key({ q: 0, r: 0, pname: p, accid: '', oct: o, midi, colorHex: '#888', velocity: 80 }));
       m.setVoice(3); m.setCursor(0, 3);
       const line = [['a', 3, 57], ['f', 3, 53], ['d', 3, 50], ['f', 3, 53]];
       for (let i = 0; i < 8 * 4; i++) { const [p, o, mi] = line[i % 4]; m.insertChordAtCursor({ notes: [N(p, o, mi)], duration: '4', dots: 0 }); }
@@ -593,7 +593,7 @@ export const FIXTURES = {
      stems. */
   engr_slurUnifiesMixedStems: {
     setup: `
-      const N = (p, o, midi) => ({ q: 0, r: 0, pname: p, accid: '', oct: o, midi, colorHex: '#888', velocity: 80 });
+      const N = (p, o, midi) => (__key({ q: 0, r: 0, pname: p, accid: '', oct: o, midi, colorHex: '#888', velocity: 80 }));
       const Q = (p, o, midi, dur) => m.insertChordAtCursor({ notes: [N(p, o, midi)], duration: dur, dots: 0 });
       m.setVoice(1); m.setCursor(0, 1);
       Q('f', 4, 65, '4'); Q('g', 4, 67, '4'); Q('c', 5, 72, '8'); Q('d', 5, 74, '8'); Q('a', 4, 69, '4');
@@ -618,7 +618,7 @@ export const FIXTURES = {
      with rests, which count as content). */
   engr_slurStemsFollowForcedVoice: {
     setup: `
-      const N = (p, o, midi) => ({ q: 0, r: 0, pname: p, accid: '', oct: o, midi, colorHex: '#888', velocity: 80 });
+      const N = (p, o, midi) => (__key({ q: 0, r: 0, pname: p, accid: '', oct: o, midi, colorHex: '#888', velocity: 80 }));
       const Q = (p, o, midi, dur) => m.insertChordAtCursor({ notes: [N(p, o, midi)], duration: dur, dots: 0 });
       m.setVoice(3); m.setCursor(0, 3);
       m.insertRestAtCursor({ duration: '2', dots: 0 }); m.insertRestAtCursor({ duration: '4', dots: 0 });
@@ -631,7 +631,8 @@ export const FIXTURES = {
       const l2 = meas[1].querySelector('staff[n="2"] > layer[n="2"]');
       while (l2.firstChild) l2.removeChild(l2.firstChild);
       const ch = doc.createElementNS(MEI, 'chord'); ch.setAttributeNS(XML, 'xml:id', 'c-test-forced'); ch.setAttribute('dur', '1');
-      for (const [p, o, i] of [['g', 1, 'a'], ['d', 2, 'b']]) { const n = doc.createElementNS(MEI, 'note'); n.setAttributeNS(XML, 'xml:id', 'n-test-forced-' + i); n.setAttribute('pname', p); n.setAttribute('oct', String(o)); ch.appendChild(n); }
+      /* hand-built notes carry their record like any other (Equal: "m" + MIDI note) and their place on the line of fifths */
+      for (const [p, o, i, midi, fifth] of [['g', 1, 'a', 31, -2], ['d', 2, 'b', 38, -1]]) { const n = doc.createElementNS(MEI, 'note'); n.setAttributeNS(XML, 'xml:id', 'n-test-forced-' + i); n.setAttribute('pname', p); n.setAttribute('oct', String(o)); n.setAttribute('data-pitch', 'm' + midi); n.setAttribute('data-fifth', String(fifth)); ch.appendChild(n); }
       l2.appendChild(ch);
       const trip = [...meas[0].querySelectorAll('staff[n="2"] layer[n="1"] tuplet note')];
       const end = meas[1].querySelector('staff[n="2"] layer[n="1"] note');
@@ -648,7 +649,7 @@ export const FIXTURES = {
      paint its noteheads white once their inline dark paint is removed. */
   engr_themeLightSwitchClearsPageTags: {
     setup: `
-      const N = (o, midi) => ({ q: 0, r: 0, pname: 'a', accid: '', oct: o, midi, colorHex: '#888', velocity: 80 });
+      const N = (o, midi) => (__key({ q: 0, r: 0, pname: 'a', accid: '', oct: o, midi, colorHex: '#888', velocity: 80 }));
       m.setVoice(1); m.setCursor(0, 1);
       for (let i = 0; i < 4; i++) m.insertChordAtCursor({ notes: [N(4, 69)], duration: '4', dots: 0 });
       const R = window.__hkl_composer.renderer;
@@ -664,7 +665,7 @@ export const FIXTURES = {
      — Verovio's placement, untouched; it defines the line. */
   engr_hairpinAloneOnDynamicsLine: {
     setup: `
-      const N = (o, midi) => ({ q: 0, r: 0, pname: 'a', accid: '', oct: o, midi, colorHex: '#888', velocity: 80 });
+      const N = (o, midi) => (__key({ q: 0, r: 0, pname: 'a', accid: '', oct: o, midi, colorHex: '#888', velocity: 80 }));
       m.addInstrument({ name: 'Viola', staffCount: 1 });
       m.setVoice(5); m.setCursor(0, 5);
       for (let i = 0; i < 2; i++) m.insertChordAtCursor({ notes: [N(5, 81)], duration: '1', dots: 0 });
@@ -688,7 +689,7 @@ export const FIXTURES = {
   engr_sectionBreakNoCourtesyClef: {
     setup: `
       window.__hkl_composer.renderer.setViewMode('page');
-      const N = (o, midi) => ({ q: 0, r: 0, pname: 'a', accid: '', oct: o, midi, colorHex: '#888', velocity: 80 });
+      const N = (o, midi) => (__key({ q: 0, r: 0, pname: 'a', accid: '', oct: o, midi, colorHex: '#888', velocity: 80 }));
       m.setCursor(0, 1);
       for (let i = 0; i < 8; i++) m.insertChordAtCursor({ notes: [N(4, 69)], duration: '1', dots: 0 });
       m.setSectionHeaderAt(4, 'II');
@@ -708,7 +709,7 @@ export const FIXTURES = {
      arching over them run through it (sonata p. 21 m. 94). */
   engr_dirAboveClearsSlur: {
     setup: `
-      const N = (p, o, midi) => ({ q: 0, r: 0, pname: p, accid: '', oct: o, midi, colorHex: '#888', velocity: 80 });
+      const N = (p, o, midi) => (__key({ q: 0, r: 0, pname: p, accid: '', oct: o, midi, colorHex: '#888', velocity: 80 }));
       m.setCursor(0, 1);
       m.insertChordAtCursor({ notes: [N('c', 6, 84)], duration: '2', dots: 0 });
       m.insertChordAtCursor({ notes: [N('c', 6, 84)], duration: '2', dots: 0 });
@@ -785,7 +786,7 @@ export const FIXTURES = {
   engr_titleBlockSizes: {
     setup: `
       window.__hkl_composer.renderer.setViewMode('page');
-      const N = (o, midi) => ({ q: 0, r: 0, pname: 'a', accid: '', oct: o, midi, colorHex: '#888', velocity: 80 });
+      const N = (o, midi) => (__key({ q: 0, r: 0, pname: 'a', accid: '', oct: o, midi, colorHex: '#888', velocity: 80 }));
       m.setTitle('Sonata for Viola and Piano'); m.setSubtitle('for Viola and Piano'); m.setComposer('Max Randal, Op. 12');
       m.setCursor(0, 1);
       for (let i = 0; i < 100; i++) m.insertChordAtCursor({ notes: [N(4, 69)], duration: '1', dots: 0 });
@@ -807,7 +808,7 @@ export const FIXTURES = {
       window.__hkl_composer.renderer.setViewMode('page');
       window.__hklOrigTspanBBox = SVGTSpanElement.prototype.getBBox;
       SVGTSpanElement.prototype.getBBox = function () { throw new Error('NS_ERROR_FAILURE (simulated Gecko)'); };
-      const N = (o, midi) => ({ q: 0, r: 0, pname: 'a', accid: '', oct: o, midi, colorHex: '#888', velocity: 80 });
+      const N = (o, midi) => (__key({ q: 0, r: 0, pname: 'a', accid: '', oct: o, midi, colorHex: '#888', velocity: 80 }));
       m.setTitle('Sonata for Viola and Piano'); m.setSubtitle('for Viola and Piano'); m.setComposer('Max Randal, Op. 12');
       m.setCursor(0, 1);
       for (let i = 0; i < 24; i++) m.insertChordAtCursor({ notes: [N(4, 69)], duration: '1', dots: 0 });
@@ -829,7 +830,7 @@ export const FIXTURES = {
      FIXTURE_ASSERTIONS.engr_scrollNoComposerCredit. */
   engr_scrollNoComposerCredit: {
     setup: `
-      const N = (o, midi) => ({ q: 0, r: 0, pname: 'a', accid: '', oct: o, midi, colorHex: '#888', velocity: 80 });
+      const N = (o, midi) => (__key({ q: 0, r: 0, pname: 'a', accid: '', oct: o, midi, colorHex: '#888', velocity: 80 }));
       m.setTitle('Sonata for Viola and Piano'); m.setSubtitle('for Viola and Piano'); m.setComposer('Max Randal, Op. 12');
       m.setCursor(0, 1);
       for (let i = 0; i < 12; i++) m.insertChordAtCursor({ notes: [N(4, 69)], duration: '1', dots: 0 });
@@ -871,7 +872,7 @@ export const FIXTURES = {
      its own draws in the clef the staff had when the measure began. */
   engr_twoVoiceRestUnderOtherVoiceClef: {
     setup: `
-      const N = (pname, oct, midi) => ({ q: 0, r: 0, pname, accid: '', oct, midi, colorHex: '#888', velocity: 80 });
+      const N = (pname, oct, midi) => (__key({ q: 0, r: 0, pname, accid: '', oct, midi, colorHex: '#888', velocity: 80 }));
       const E8 = (pname, oct, midi) => m.insertChordAtCursor({ notes: [N(pname, oct, midi)], duration: '8', dots: 0 });
       m.setVoice(3); m.setCursor(0, 3);
       m.insertRestAtCursor({ duration: '8', dots: 0 }); E8('a', 3, 57);
@@ -896,7 +897,7 @@ export const FIXTURES = {
      filter drops control events anchored to a hidden staff). */
   engr_tempoRestatedAbovePart: {
     setup: `
-      const N = (o, midi) => ({ q: 0, r: 0, pname: 'a', accid: '', oct: o, midi, colorHex: '#888', velocity: 80 });
+      const N = (o, midi) => (__key({ q: 0, r: 0, pname: 'a', accid: '', oct: o, midi, colorHex: '#888', velocity: 80 }));
       m.addInstrument({ name: 'Violin', staffCount: 1 });
       m.setVoice(1); m.setCursor(0, 1); m.insertChordAtCursor({ notes: [N(4, 69)], duration: '4', dots: 0 });
       m.setVoice(5); m.setCursor(0, 5); m.insertChordAtCursor({ notes: [N(5, 81)], duration: '4', dots: 0 });
@@ -918,7 +919,7 @@ export const FIXTURES = {
      bottom staff's below, where Verovio draws the inverted glyph itself. */
   engr_fermataOutsideGrandStaff: {
     setup: `
-      const N = (o, pname, midi) => ({ q: 0, r: 0, pname, accid: '', oct: o, midi, colorHex: '#888', velocity: 80 });
+      const N = (o, pname, midi) => (__key({ q: 0, r: 0, pname, accid: '', oct: o, midi, colorHex: '#888', velocity: 80 }));
       m.setVoice(1); m.setCursor(0, 1); m.insertChordAtCursor({ notes: [N(5, 'a', 81)], duration: '4', dots: 0 });
       m.toggleArticulationAtCursor('insert', 'fermata');
       m.setVoice(3); m.setCursor(0, 3); m.insertChordAtCursor({ notes: [N(3, 'c', 48)], duration: '4', dots: 0 });

@@ -1,47 +1,26 @@
-// Compute the reference-note coordinates Composer publishes to HKL.
+// The notes Composer reads off its cursor for HKL.
 //
-// The previous single-message protocol entangled two facts: the most-recent-
-// prior-note in the cursor's voice (cursor-dependent) AND a global fallback.
-// HKL now tracks them as separate tiers — see src/state/reference.ts — so
-// Composer publishes them as two messages, `set-reference-note` (selection
-// tier, cursor prior-note) and `set-score-ref` (score-ref fallback tier).
+// `set-reference-note` carries the most recent note before the cursor in the
+// cursor's voice, as a pitch: HKL's cursor-note slot (state/reference.ts), which
+// places the Piano outline for piano-keyboard entry and never moves the
+// keyboard. HKL finds the key that sounds the pitch in its live layout, and
+// does nothing when the layout has none.
 //
-// The score-ref tier is the KEY-SIGNATURE TONIC at the current position
-// (computeSongKeyRefAt) — derived, never stored. The ref used to be a
-// user-selectable (q, r) pair in the Setup dialog, which meant a stale value
-// rode the document forever and never tracked key changes. Deriving it removes
-// both bugs by leaving the ref nowhere to get stuck.
+// Composer is purely additive there: it broadcasts only when it has a fresh
+// fact to publish. When the cursor's voice has no prior note, Composer stays
+// silent rather than sending a "clear" — otherwise an unrelated trigger would
+// blow away a manual Ctrl+click selection the user just made on HKL.
 //
-// Composer is purely additive: it broadcasts only when it has a fresh fact
-// to publish. When the cursor's voice has no prior note, Composer stays
-// silent rather than sending a "clear" — otherwise an unrelated trigger
-// (e.g. a key-sig change firing the broadcast cycle) would blow away a
-// manual Ctrl+click selection the user just made on HKL.
+// Composer sets no other ref. Until 2026-12-03 it also published the tonic of
+// the key signature at the cursor as HKL's home ref (`set-score-ref`), which
+// tied the keyboard's position, and in Syntonic and Polysyntonic every pitch,
+// to the key signature. A note is its record now, a key signature decides
+// which accidentals are drawn, and HKL's layout follows a score only through
+// the two sync paths, which apply the layout state stored on a note
+// (`noteNearCursor` picks the note for the Sync layout button).
 
 import type { ComposerModel } from '../model/index.js';
-import { keySigToTonic } from '../notation/accidentals.js';
-import { findTonicCoord } from '@hkl/shared/tonic.js';
-
-export interface RefCoord { q: number; r: number; }
-
-/* The tonic's key: on the qm=0 Pythagorean spine at the octave closest to C4,
-   expressed in the score's mapping. The rule lives in @hkl/shared/tonic.js,
-   where the lattice shape guide's starting note reads it too; it was defined
-   here, with a cache, until 2026-11-18. */
-export { findTonicCoord };
-
-/** Parse a note element's (data-q, data-r) attributes. Returns null when
- *  either is missing or non-numeric — defensive but should not happen for
- *  well-formed Composer documents. */
-function noteCoord(note: Element): RefCoord | null {
-  const q = note.getAttribute('data-q');
-  const r = note.getAttribute('data-r');
-  if (q === null || r === null) return null;
-  const qn = parseInt(q, 10);
-  const rn = parseInt(r, 10);
-  if (!Number.isFinite(qn) || !Number.isFinite(rn)) return null;
-  return { q: qn, r: rn };
-}
+import { PITCH_ATTR } from '@hkl/notation/note-record.js';
 
 /** The first <note> child of a <chord>. Chord children are sorted ascending
  *  by MIDI (chord re-sort invariant in model.ts), so this is the bass. */
@@ -52,11 +31,18 @@ function chordBass(chord: Element): Element | null {
   return null;
 }
 
-/** Find the most-recent-prior-to-cursor note in the current voice. Returns
- *  null if the voice has no prior note (cursor at start, or empty voice).
- *  Composer's call site sends `set-reference-note` only when this is
- *  non-null — see module header for why. */
-export function computePrevNoteRef(model: ComposerModel): RefCoord | null {
+/* the note a flat element stands for: itself, or a chord's lowest */
+function noteOf(e: Element | undefined): Element | null {
+  if (!e) return null;
+  if (e.localName === 'note') return e;
+  if (e.localName === 'chord') return chordBass(e);
+  return null; /* <measure> wrappers, <rest>, <space>, <tuplet> have no pitch */
+}
+
+/** The most recent note before the cursor in the current voice (the lowest of
+ *  a chord); null if the voice has none there (cursor at start, or empty
+ *  voice). */
+export function notePriorToCursor(model: ComposerModel): Element | null {
   const voice = model.getCurrentVoice();
   const cursor = model.getCursor(voice);
   const flat = model.flatChildren(voice);
@@ -64,93 +50,58 @@ export function computePrevNoteRef(model: ComposerModel): RefCoord | null {
      flat[cursor] is the element to the cursor's LEFT — i.e., the most
      recent prior element. Past-end (cursor === flat.length) has no flat[c],
      so clamp the start to flat.length - 1. */
-  const start = Math.min(cursor, flat.length - 1);
-  for (let i = start; i >= 0; i--) {
-    const e = flat[i];
-    if (!e) continue;
-    const ln = e.localName;
-    if (ln === 'note') {
-      const c = noteCoord(e);
-      if (c) return c;
-    } else if (ln === 'chord') {
-      const bass = chordBass(e);
-      if (bass) {
-        const c = noteCoord(bass);
-        if (c) return c;
-      }
-    }
-    /* <measure> wrappers, <rest>, <space>, <tuplet> have no pitch — keep walking. */
+  for (let i = Math.min(cursor, flat.length - 1); i >= 0; i--) {
+    const n = noteOf(flat[i]);
+    if (n) return n;
   }
   return null;
 }
 
-/** Tonic of the key signature in effect AT `measureIdx`, as a lattice coord.
- *  Resolves to the major or relative-minor tonic per the mode in effect there,
- *  so a piece in B minor centers on B and not on its relative D major.
- *
- *  This is what HKL's score-ref tier carries. It is derived on every broadcast
- *  rather than stored, so it always reflects the key at the position the user
- *  (or the transport) is actually at — including across mid-score key changes.
- *  `keySigAt`/`keyModeAt` resolve interior <scoreDef> overrides through the
- *  model's cached meter table, and clamp to the head values out of range. */
-export function computeSongKeyRefAt(model: ComposerModel, measureIdx: number): RefCoord {
-  const mi = Math.max(0, measureIdx);
-  const tonic = keySigToTonic(model.keySigAt(mi), model.keyModeAt(mi));
-  return findTonicCoord(tonic, model.getLayoutReq().mapping);
+/** The note nearest the cursor, for Sync layout (Max, 2026-12-03): the note
+ *  before the cursor in the cursor's voice (the lowest of a chord), else the
+ *  first after it; null in a voice with no notes. */
+export function noteNearCursor(model: ComposerModel): Element | null {
+  const prior = notePriorToCursor(model);
+  if (prior) return prior;
+  const voice = model.getCurrentVoice();
+  const flat = model.flatChildren(voice);
+  for (let i = Math.max(0, model.getCursor(voice) + 1); i < flat.length; i++) {
+    const n = noteOf(flat[i]);
+    if (n) return n;
+  }
+  return null;
 }
 
-/* ── diff filters: skip redundant broadcasts of unchanged values ─────────── */
+/** The pitch (`pitchKey` text) of the note before the cursor, which Composer
+ *  publishes as the reference note; null when there is none. Composer's call
+ *  site sends `set-reference-note` only when this is non-null — see the module
+ *  header for why. */
+export function computePrevNotePitch(model: ComposerModel): string | null {
+  return notePriorToCursor(model)?.getAttribute(PITCH_ATTR) ?? null;
+}
 
-const lastRefBroadcast: RefCoord | null & { q?: number; r?: number } = { q: NaN, r: NaN } as RefCoord;
-let lastRefWasNull = true;
+/* ── diff filter: skip redundant broadcasts of an unchanged value ─────────── */
 
-/** Returns true iff `coord` differs from what was last broadcast for the
- *  reference-note (selection-tier) channel. Updates the snapshot. Passing
- *  null indicates "no prior note to publish"; never returns true for null
- *  (Composer doesn't broadcast a clear — see module header). */
-export function refNoteChanged(coord: RefCoord | null): boolean {
-  if (coord === null) {
-    /* Mark that we currently have nothing to publish. Next non-null coord
-       must broadcast even if it equals the previously broadcast value,
-       because HKL's selection tier may have been cleared by a Ctrl+click
-       in between. */
-    lastRefWasNull = true;
+let lastRefPitch: string | null = null;
+
+/** Returns true iff `pitch` differs from what was last broadcast as the
+ *  reference note. Updates the snapshot. Passing null indicates "no prior note
+ *  to publish"; never returns true for null (Composer doesn't broadcast a
+ *  clear — see module header), and the next non-null pitch then broadcasts
+ *  even if it equals the one before, because HKL's slot may have been cleared
+ *  by a Ctrl+click in between. */
+export function refNoteChanged(pitch: string | null): boolean {
+  if (pitch === null) {
+    lastRefPitch = null;
     return false;
   }
-  if (!lastRefWasNull && lastRefBroadcast.q === coord.q && lastRefBroadcast.r === coord.r) {
-    return false;
-  }
-  lastRefBroadcast.q = coord.q;
-  lastRefBroadcast.r = coord.r;
-  lastRefWasNull = false;
+  if (lastRefPitch === pitch) return false;
+  lastRefPitch = pitch;
   return true;
 }
 
 /** Force the next refNoteChanged() check to broadcast (e.g., after a
  *  composer-hello / connection event). */
 export function invalidateRefNoteCache(): void {
-  lastRefBroadcast.q = NaN;
-  lastRefBroadcast.r = NaN;
-  lastRefWasNull = true;
+  lastRefPitch = null;
 }
-
-const lastScoreRef: RefCoord = { q: NaN, r: NaN };
-
-/** Returns true iff `coord` differs from the last-broadcast score-ref.
- *  Updates the snapshot. */
-export function scoreRefChanged(coord: RefCoord): boolean {
-  if (lastScoreRef.q === coord.q && lastScoreRef.r === coord.r) return false;
-  lastScoreRef.q = coord.q;
-  lastScoreRef.r = coord.r;
-  return true;
-}
-
-/** Force the next scoreRefChanged() check to broadcast. */
-export function invalidateScoreRefCache(): void {
-  lastScoreRef.q = NaN;
-  lastScoreRef.r = NaN;
-}
-
-/* Re-export for callers that want the tonic helper without importing from
-   accidentals directly. */
-export { keySigToTonic };

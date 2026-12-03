@@ -83,7 +83,10 @@ export const RESET_SNIPPET = `
    * handler is the only writer to lastHeldKeys. The test-side mock
    * channel is a different BroadcastChannel instance, so its sends
    * reach Composer's listener like real HKL traffic. */
-  if (window.__bridgeMock) window.__bridgeMock.sendHeldKeys([]);
+  if (window.__bridgeMock) {
+    window.__bridgeMock.setLayout(); /* the mock HKL back in its default layout */
+    window.__bridgeMock.sendHeldKeys([]);
+  }
 
   /* Reset score scroll. */
   const score = document.getElementById('score');

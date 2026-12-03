@@ -1,10 +1,8 @@
 // Keyboard input handler. Keybindings: see ./keybindings.ts (also displayed by the Help modal).
 
-import type { ResolvedNote } from '@hkl/bridge/protocol.js';
-import { coordToMidi, readsAnchor } from '@hkl/shared/freq.js';
-import { mappingLabel, type Mapping } from '@hkl/shared/mapping.js';
+import { noteMidi } from '@hkl/notation/note-record.js';
 import type {
-  ComposerModel, Duration, Dots, ChordInput, RestInput, Voice,
+  ComposerModel, Duration, Dots, ChordInput, RestInput, Voice, ScoreNote,
 } from './model/index.js';
 import { ticksOf } from './model/index.js';
 import { realTicks } from './model/ticks.js';
@@ -50,45 +48,6 @@ import { resolveVoiceCursorAnchor } from './cursor/cursor.js';
 import { serializeClipboard, parseClipboard, type ClipboardContents } from './selection/clipboard.js';
 import type { HistoryManager } from './history.js';
 import { pushToNextSystem, unlockAt, type LineBreakCtx } from './linebreakCommands.js';
-
-const TUNING_LABELS: Record<string, string> = {
-  E: 'Equal',
-  '5': 'Ptolemaic',
-  P: 'Pythagorean',
-  D: 'Semiditonal',
-  '7': 'Septimal',
-  V: 'Schismatic',
-  S: 'Syntonic',
-  Y: 'Polysyntonic',
-};
-function tuningLabel(mode: string): string {
-  return TUNING_LABELS[mode] ?? mode;
-}
-
-/** Tuning label plus the mapping when it is not the default Euler. */
-function layoutLabel(mode: string, mapping: Mapping): string {
-  return tuningLabel(mode) + (mapping === 'euler' ? '' : ' · ' + mappingLabel(mapping));
-}
-
-/** HKL's layout when it differs from the score's (tuning mode or note-name
- *  mapping; in Syntonic / Polysyntonic also the anchor — the home band, which
- *  the score derives from the key at the cursor), else null. Null too before
- *  HKL has announced its layout. */
-function hklLayoutMismatch(model: ComposerModel, hooks: InputHooks): { hkl: string; score: string } | null {
-  const hklMode = hooks.getHklTuningMode?.() ?? null;
-  if (hklMode === null) return null;
-  const hklMapping = hooks.getHklMapping?.() ?? 'euler';
-  const req = model.getLayoutReq();
-  if (hklMode !== req.tuningMode || hklMapping !== req.mapping) {
-    return { hkl: layoutLabel(hklMode, hklMapping), score: layoutLabel(req.tuningMode, req.mapping) };
-  }
-  if (!readsAnchor(req.tuningMode, req.banded)) return null;
-  const hklAnchor = hooks.getHklAnchor?.() ?? null;
-  const scoreAnchor = model.anchorAt(model.getCursorMeasureIdx());
-  if (hklAnchor === null || hklAnchor === scoreAnchor) return null;
-  const label = layoutLabel(req.tuningMode, req.mapping);
-  return { hkl: label + ' · home band ' + hklAnchor, score: label + ' · home band ' + scoreAnchor };
-}
 
 export type EntryMode = 'insert' | 'overwrite';
 export type CursorMode = 'voice' | 'expr' | 'pedal' | 'tempo' | 'select';
@@ -173,7 +132,8 @@ const TUPLET_CFG: Record<number, { numbase: number; dotted: boolean; atomicK: nu
 const ATOMIC_DENOM_VALID: ReadonlySet<number> = new Set([1, 2, 4, 8, 16, 32, 64]);
 
 export interface InputHooks {
-  getHeldKeys: () => ReadonlyArray<ResolvedNote>;
+  /** The keys held on HKL, each with the layout state HKL was in. */
+  getHeldKeys: () => ReadonlyArray<ScoreNote>;
   onChange: () => void;
   onStateChange: () => void;
   /** Pure cursor/voice navigation (no content change): refresh overlays and
@@ -211,16 +171,6 @@ export interface InputHooks {
   /** Step the renderer zoom one preset in the given direction. The owner
    *  (main.ts) decides the actual preset list and reRenders. */
   onZoomChange?: (dir: 'in' | 'out') => void;
-  /** HKL's most-recently-broadcast tuning mode, or null when HKL hasn't
-   *  identified yet. Used by the entry-mismatch gate. */
-  getHklTuningMode?: () => string | null;
-  /** HKL's note-name mapping (null before it is announced). */
-  getHklMapping?: () => Mapping | null;
-  /** HKL's Syntonic / Polysyntonic anchor (null before it is announced). */
-  getHklAnchor?: () => number | null;
-  /** Send an `apply-layout` bridge message asking HKL to switch to the
-   *  score's pinned layout. Wired in main.ts. */
-  requestApplyLayout?: () => void;
   /** Page view: does measure `measureIdx` draw staff `staffN`? False for a
    *  staff hidden on that system (hide-empty staves, render/hiddenstaves.ts);
    *  absent or true otherwise. Navigation steps over unrendered cells. */
@@ -1228,10 +1178,11 @@ export function initInput(model: ComposerModel, hooks: InputHooks): () => void {
   }
 
   function commitDuration(dur: Duration): void {
-    const heldRaw = hooks.getHeldKeys();
-    /* Any alteration magnitude is allowed: (q, r) is the source of truth and
-       the render pipeline stacks accidentals beyond ±3 (heji-render.ts). */
-    const held = heldRaw;
+    /* Any alteration magnitude is allowed: the note's stored spelling is the
+       source of truth and the render pipeline stacks accidentals beyond ±3
+       (heji-render.ts). Notes are entered as HKL sounds them, in whatever
+       layout it is in: a score holds notes from any layout. */
+    const held = hooks.getHeldKeys();
 
     /* Chord-extend branch: when a chord-internal selection is set AND we're
        in INS mode, the digit press appends held keys to the selected element
@@ -1242,23 +1193,6 @@ export function initInput(model: ComposerModel, hooks: InputHooks): () => void {
     if (extendSel && state.mode === 'insert') {
       if (held.length === 0) {
         hooks.setStatus?.('Hold keys to add to chord.', 'error');
-        return;
-      }
-      /* Layout-mismatch gate still applies: appended notes must match the
-         score's pinned layout (tuning + mapping) so (q, r) maps correctly. */
-      const mismatch = hklLayoutMismatch(model, hooks);
-      if (mismatch) {
-        const apply = window.confirm(
-          'HKL is in "' + mismatch.hkl + '" but this score requires "' + mismatch.score + '".\n\n' +
-          'Notes added now would sound at HKL\'s current pitches, not the score\'s.\n\n' +
-          'Apply the score\'s layout to HKL? (then re-press your keys)'
-        );
-        if (apply) {
-          hooks.requestApplyLayout?.();
-          hooks.setStatus?.('Applied score\'s tuning to HKL. Re-press your keys.', 'info');
-        } else {
-          hooks.setStatus?.('Switch HKL to "' + mismatch.score + '" to add notes.', 'error');
-        }
         return;
       }
       withHistory('extend chord', () => {
@@ -1275,7 +1209,7 @@ export function initInput(model: ComposerModel, hooks: InputHooks): () => void {
            (per user choice). addedIds are pushed in iteration order; the
            sort step rearranges chord children but addedIds order isn't
            re-sorted. Compute lowest-MIDI explicitly by looking up each
-           added id's (q, r) and picking the min. Use a linear scan rather
+           added id's record and picking the min. Use a linear scan rather
            than querySelector with the `xml\\:id` attribute escape, which
            has had cross-environment quirks in testing. */
         const allNotes = Array.from(model.getDoc().querySelectorAll('note'));
@@ -1284,9 +1218,7 @@ export function initInput(model: ComposerModel, hooks: InputHooks): () => void {
         for (const id of result.addedIds) {
           const note = allNotes.find((n) => n.getAttribute('xml:id') === id);
           if (!note) continue;
-          const q = parseInt(note.getAttribute('data-q') ?? '0', 10);
-          const r = parseInt(note.getAttribute('data-r') ?? '0', 10);
-          const midi = coordToMidi(q, r, model.getLayoutReq().mapping);
+          const midi = noteMidi(note) ?? 0;
           if (midi < lowestMidi) {
             lowestMidi = midi;
             lowest = id;
@@ -1308,29 +1240,6 @@ export function initInput(model: ComposerModel, hooks: InputHooks): () => void {
     }
 
     state.duration = dur;
-
-    /* Layout-mismatch gate: keys entered now sound at HKL's current tuning,
-       but the score is pinned to a (possibly different) tuning mode. If they
-       disagree, the (q,r) values held aren't the ones the score wants. Block
-       the commit; offer to push the score's layout to HKL (Cancel-only when
-       held is empty — a rest insert is mode-independent). */
-    if (held.length > 0) {
-      const mismatch = hklLayoutMismatch(model, hooks);
-      if (mismatch) {
-        const apply = window.confirm(
-          'HKL is in "' + mismatch.hkl + '" but this score requires "' + mismatch.score + '".\n\n' +
-          'Notes entered now would sound at HKL\'s current pitches, not the score\'s.\n\n' +
-          'Apply the score\'s layout to HKL? (then re-press your keys)'
-        );
-        if (apply) {
-          hooks.requestApplyLayout?.();
-          hooks.setStatus?.('Applied score\'s tuning to HKL. Re-press your keys.', 'info');
-        } else {
-          hooks.setStatus?.('Switch HKL to "' + mismatch.score + '" to enter notes.', 'error');
-        }
-        return;
-      }
-    }
 
     /* Pre-flight insertability check: surfaces specific rejection reasons
        (in-tuplet overflow or bar-line displacement) before we attempt the
@@ -3434,8 +3343,7 @@ export function initInput(model: ComposerModel, hooks: InputHooks): () => void {
     if (state.cursorMode === 'expr' || state.cursorMode === 'pedal' || state.cursorMode === 'tempo') return;
     if (hooks.isPlaybackActive()) return;
     const text = e.clipboardData?.getData('text/plain') ?? '';
-    const req = model.getLayoutReq();
-    const contents = parseClipboard(text, { mode: req.tuningMode, mapping: req.mapping, anchor: model.anchorAt(model.getCursorMeasureIdx()), banded: req.banded });
+    const contents = parseClipboard(text, model.getDoc());
     if (!contents) {
       hooks.setStatus?.('Clipboard is empty or not HKL content.', 'error');
       return;

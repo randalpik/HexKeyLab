@@ -23,7 +23,7 @@ import { OverlayChannel } from '@hkl/bridge/overlay-ws.js';
 import { trackOnce } from '@hkl/bridge/analytics.js';
 import type { OverlaySnapshot, OverlayPlaybackBar } from '@hkl/bridge/overlay-protocol.js';
 import { view } from '../state/view.js';
-import { selection } from '../state/selection.js';
+import { litKeys } from '../state/selection.js';
 import { tuning } from '../state/tuning.js';
 import { referenceNote } from '../state/reference.js';
 
@@ -76,7 +76,7 @@ function buildSnapshot(): OverlaySnapshot {
     kbOffY: view.kbOffY,
     viewQ: view.viewQ,
     viewR: view.viewR,
-    litKeys: [...selection.selectedKeys],
+    litKeys: [...litKeys()],
   };
 }
 

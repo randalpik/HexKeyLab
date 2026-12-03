@@ -80,8 +80,8 @@ export const FIXTURES = {
       m.setCursor(0, 1);
       m.insertChordAtCursor({
         duration: '4', dots: 0,
-        notes: [{ q: 0, r: 0, pname: 'a', accid: '', oct: 4, midi: 69,
-                  colorHex: '#FF4C79', velocity: 80 }],
+        notes: [__key({ q: 0, r: 0, pname: 'a', accid: '', oct: 4, midi: 69,
+                  colorHex: '#FF4C79', velocity: 80 })],
       });
     `,
   },
@@ -94,8 +94,8 @@ export const FIXTURES = {
       m.setCursor(0, 1);
       m.insertChordAtCursor({
         duration: '4', dots: 0,
-        notes: [{ q: 0, r: 0, pname: 'a', accid: '', oct: 4, midi: 69,
-                  colorHex: '#FF4C79', velocity: 80 }],
+        notes: [__key({ q: 0, r: 0, pname: 'a', accid: '', oct: 4, midi: 69,
+                  colorHex: '#FF4C79', velocity: 80 })],
       });
       r();
       const sel = document.getElementById('viewModeSelect');

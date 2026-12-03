@@ -11,8 +11,8 @@ export const FIXTURES = {
   pedal_down_and_up: {
     setup: `
       m.setCursor(0, 1);
-      m.insertChordAtCursor({ notes: [{ q: 0, r: 0, pname: 'a', accid: '', oct: 4, midi: 69, colorHex: '#888', velocity: 80 }], duration: '4', dots: 0 });
-      m.insertChordAtCursor({ notes: [{ q: 0, r: 1, pname: 'e', accid: '', oct: 5, midi: 76, colorHex: '#888', velocity: 80 }], duration: '4', dots: 0 });
+      m.insertChordAtCursor({ notes: [__key({ q: 0, r: 0, pname: 'a', accid: '', oct: 4, midi: 69, colorHex: '#888', velocity: 80 })], duration: '4', dots: 0 });
+      m.insertChordAtCursor({ notes: [__key({ q: 0, r: 1, pname: 'e', accid: '', oct: 5, midi: 76, colorHex: '#888', velocity: 80 })], duration: '4', dots: 0 });
       m.setCursor(1, 1);  /* park on note1 (anchor = flat[0]) */
     `,
     setupKeys: [
@@ -26,7 +26,7 @@ export const FIXTURES = {
   pedal_toggle_off: {
     setup: `
       m.setCursor(0, 1);
-      m.insertChordAtCursor({ notes: [{ q: 0, r: 0, pname: 'a', accid: '', oct: 4, midi: 69, colorHex: '#888', velocity: 80 }], duration: '4', dots: 0 });
+      m.insertChordAtCursor({ notes: [__key({ q: 0, r: 0, pname: 'a', accid: '', oct: 4, midi: 69, colorHex: '#888', velocity: 80 })], duration: '4', dots: 0 });
       m.setCursor(1, 1);
     `,
     setupKeys: [{ key: 'P', shift: true }, { key: 'P', shift: true }],
@@ -37,8 +37,8 @@ export const FIXTURES = {
   pedal_survives_note_delete: {
     setup: `
       m.setCursor(0, 1);
-      m.insertChordAtCursor({ notes: [{ q: 0, r: 0, pname: 'a', accid: '', oct: 4, midi: 69, colorHex: '#888', velocity: 80 }], duration: '4', dots: 0 });
-      m.insertChordAtCursor({ notes: [{ q: 0, r: 1, pname: 'e', accid: '', oct: 5, midi: 76, colorHex: '#888', velocity: 80 }], duration: '4', dots: 0 });
+      m.insertChordAtCursor({ notes: [__key({ q: 0, r: 0, pname: 'a', accid: '', oct: 4, midi: 69, colorHex: '#888', velocity: 80 })], duration: '4', dots: 0 });
+      m.insertChordAtCursor({ notes: [__key({ q: 0, r: 1, pname: 'e', accid: '', oct: 5, midi: 76, colorHex: '#888', velocity: 80 })], duration: '4', dots: 0 });
       m.setCursor(1, 1);
     `,
     setupKeys: [
@@ -53,8 +53,8 @@ export const FIXTURES = {
   pedal_layer_enter: {
     setup: `
       m.setCursor(0, 1);
-      m.insertChordAtCursor({ notes: [{ q: 0, r: 0, pname: 'a', accid: '', oct: 4, midi: 69, colorHex: '#888', velocity: 80 }], duration: '4', dots: 0 });
-      m.insertChordAtCursor({ notes: [{ q: 0, r: 1, pname: 'e', accid: '', oct: 5, midi: 76, colorHex: '#888', velocity: 80 }], duration: '4', dots: 0 });
+      m.insertChordAtCursor({ notes: [__key({ q: 0, r: 0, pname: 'a', accid: '', oct: 4, midi: 69, colorHex: '#888', velocity: 80 })], duration: '4', dots: 0 });
+      m.insertChordAtCursor({ notes: [__key({ q: 0, r: 1, pname: 'e', accid: '', oct: 5, midi: 76, colorHex: '#888', velocity: 80 })], duration: '4', dots: 0 });
       m.setCursor(1, 1);
     `,
     setupKeys: [
@@ -70,8 +70,8 @@ export const FIXTURES = {
   pedal_layer_delete: {
     setup: `
       m.setCursor(0, 1);
-      m.insertChordAtCursor({ notes: [{ q: 0, r: 0, pname: 'a', accid: '', oct: 4, midi: 69, colorHex: '#888', velocity: 80 }], duration: '4', dots: 0 });
-      m.insertChordAtCursor({ notes: [{ q: 0, r: 1, pname: 'e', accid: '', oct: 5, midi: 76, colorHex: '#888', velocity: 80 }], duration: '4', dots: 0 });
+      m.insertChordAtCursor({ notes: [__key({ q: 0, r: 0, pname: 'a', accid: '', oct: 4, midi: 69, colorHex: '#888', velocity: 80 })], duration: '4', dots: 0 });
+      m.insertChordAtCursor({ notes: [__key({ q: 0, r: 1, pname: 'e', accid: '', oct: 5, midi: 76, colorHex: '#888', velocity: 80 })], duration: '4', dots: 0 });
       m.setCursor(1, 1);
     `,
     setupKeys: [
@@ -91,7 +91,7 @@ export const FIXTURES = {
   exprtext_create: {
     setup: `
       m.setCursor(0, 1);
-      m.insertChordAtCursor({ notes: [{ q: 0, r: 0, pname: 'a', accid: '', oct: 4, midi: 69, colorHex: '#888', velocity: 80 }], duration: '4', dots: 0 });
+      m.insertChordAtCursor({ notes: [__key({ q: 0, r: 0, pname: 'a', accid: '', oct: 4, midi: 69, colorHex: '#888', velocity: 80 })], duration: '4', dots: 0 });
       m.setCursor(1, 1);
       document.dispatchEvent(new KeyboardEvent('keydown', { key: 'E', ctrlKey: true, shiftKey: true, bubbles: true }));
       const dlg = document.getElementById('textEntryDialog');
@@ -106,7 +106,7 @@ export const FIXTURES = {
   exprtext_italicOff: {
     setup: `
       m.setCursor(0, 1);
-      m.insertChordAtCursor({ notes: [{ q: 0, r: 0, pname: 'a', accid: '', oct: 4, midi: 69, colorHex: '#888', velocity: 80 }], duration: '4', dots: 0 });
+      m.insertChordAtCursor({ notes: [__key({ q: 0, r: 0, pname: 'a', accid: '', oct: 4, midi: 69, colorHex: '#888', velocity: 80 })], duration: '4', dots: 0 });
       m.setCursor(1, 1);
       document.dispatchEvent(new KeyboardEvent('keydown', { key: 'E', ctrlKey: true, shiftKey: true, bubbles: true }));
       const dlg = document.getElementById('textEntryDialog');
@@ -119,7 +119,7 @@ export const FIXTURES = {
   exprtext_edit: {
     setup: `
       m.setCursor(0, 1);
-      m.insertChordAtCursor({ notes: [{ q: 0, r: 0, pname: 'a', accid: '', oct: 4, midi: 69, colorHex: '#888', velocity: 80 }], duration: '4', dots: 0 });
+      m.insertChordAtCursor({ notes: [__key({ q: 0, r: 0, pname: 'a', accid: '', oct: 4, midi: 69, colorHex: '#888', velocity: 80 })], duration: '4', dots: 0 });
       m.setCursor(1, 1);
       const open = () => document.dispatchEvent(new KeyboardEvent('keydown', { key: 'E', ctrlKey: true, shiftKey: true, bubbles: true }));
       const submit = (text) => {
@@ -135,7 +135,7 @@ export const FIXTURES = {
   exprtext_delete: {
     setup: `
       m.setCursor(0, 1);
-      m.insertChordAtCursor({ notes: [{ q: 0, r: 0, pname: 'a', accid: '', oct: 4, midi: 69, colorHex: '#888', velocity: 80 }], duration: '4', dots: 0 });
+      m.insertChordAtCursor({ notes: [__key({ q: 0, r: 0, pname: 'a', accid: '', oct: 4, midi: 69, colorHex: '#888', velocity: 80 })], duration: '4', dots: 0 });
       m.setCursor(1, 1);
       const open = () => document.dispatchEvent(new KeyboardEvent('keydown', { key: 'E', ctrlKey: true, shiftKey: true, bubbles: true }));
       const submit = (text) => {
@@ -153,7 +153,7 @@ export const FIXTURES = {
   exprtext_layer_delete: {
     setup: `
       m.setCursor(0, 1);
-      m.insertChordAtCursor({ notes: [{ q: 0, r: 0, pname: 'a', accid: '', oct: 4, midi: 69, colorHex: '#888', velocity: 80 }], duration: '4', dots: 0 });
+      m.insertChordAtCursor({ notes: [__key({ q: 0, r: 0, pname: 'a', accid: '', oct: 4, midi: 69, colorHex: '#888', velocity: 80 })], duration: '4', dots: 0 });
       m.setCursor(1, 1);
       document.dispatchEvent(new KeyboardEvent('keydown', { key: 'E', ctrlKey: true, shiftKey: true, bubbles: true }));
       const dlg = document.getElementById('textEntryDialog');
@@ -173,7 +173,7 @@ export const FIXTURES = {
      M1 = 4 quarters (full), M2 = 2 quarters; hairpin over M2 beats 1→2. */
   hairpin_startAlignsToNote: {
     setup: `
-      const A = { q: 0, r: 0, pname: 'a', accid: '', oct: 4, midi: 69, colorHex: '#888', velocity: 80 };
+      const A = __key({ q: 0, r: 0, pname: 'a', accid: '', oct: 4, midi: 69, colorHex: '#888', velocity: 80 });
       m.setCursor(0, 1);
       for (let i = 0; i < 4; i++) m.insertChordAtCursor({ notes: [A], duration: '4', dots: 0 });
       m.appendMeasure();
@@ -194,7 +194,7 @@ export const FIXTURES = {
      M2's first note (flat 5), "<" … →  … "<". */
   hairpin_firstNoteOfMeasure_anchorsToMeasure: {
     setup: `
-      const A = { q: 0, r: 0, pname: 'a', accid: '', oct: 4, midi: 69, colorHex: '#888', velocity: 80 };
+      const A = __key({ q: 0, r: 0, pname: 'a', accid: '', oct: 4, midi: 69, colorHex: '#888', velocity: 80 });
       m.setCursor(0, 1);
       for (let i = 0; i < 6; i++) m.insertChordAtCursor({ notes: [A], duration: '4', dots: 0 });
       m.setCursor(5, 1);  /* M2's first note */
@@ -212,8 +212,8 @@ export const FIXTURES = {
   tempo_instant_retimes: {
     setup: `
       m.setCursor(0, 1);
-      m.insertChordAtCursor({ notes: [{ q: 0, r: 0, pname: 'a', accid: '', oct: 4, midi: 69, colorHex: '#888', velocity: 80 }], duration: '4', dots: 0 });
-      m.insertChordAtCursor({ notes: [{ q: 0, r: 1, pname: 'e', accid: '', oct: 5, midi: 76, colorHex: '#888', velocity: 80 }], duration: '4', dots: 0 });
+      m.insertChordAtCursor({ notes: [__key({ q: 0, r: 0, pname: 'a', accid: '', oct: 4, midi: 69, colorHex: '#888', velocity: 80 })], duration: '4', dots: 0 });
+      m.insertChordAtCursor({ notes: [__key({ q: 0, r: 1, pname: 'e', accid: '', oct: 5, midi: 76, colorHex: '#888', velocity: 80 })], duration: '4', dots: 0 });
       m.setCursor(1, 1);  /* anchor beat 1 */
       document.dispatchEvent(new KeyboardEvent('keydown', { key: 'T', ctrlKey: true, shiftKey: true, bubbles: true }));
       const dlg = document.getElementById('textEntryDialog');
@@ -229,7 +229,7 @@ export const FIXTURES = {
   tempo_gradual_rit: {
     setup: `
       m.setCursor(0, 1);
-      for (const r of [0, 1, 2]) m.insertChordAtCursor({ notes: [{ q: 0, r, pname: 'a', accid: '', oct: 4, midi: 69 + r, colorHex: '#888', velocity: 80 }], duration: '4', dots: 0 });
+      for (const r of [0, 1, 2]) m.insertChordAtCursor({ notes: [__key({ q: 0, r, pname: 'a', accid: '', oct: 4, midi: 69 + r, colorHex: '#888', velocity: 80 })], duration: '4', dots: 0 });
       m.setCursor(2, 1);  /* anchor beat 2 (flat[1]) */
       document.dispatchEvent(new KeyboardEvent('keydown', { key: 'T', ctrlKey: true, shiftKey: true, bubbles: true }));
       const dlg = document.getElementById('textEntryDialog');
@@ -243,8 +243,8 @@ export const FIXTURES = {
   tempo_layer_delete: {
     setup: `
       m.setCursor(0, 1);
-      m.insertChordAtCursor({ notes: [{ q: 0, r: 0, pname: 'a', accid: '', oct: 4, midi: 69, colorHex: '#888', velocity: 80 }], duration: '4', dots: 0 });
-      m.insertChordAtCursor({ notes: [{ q: 0, r: 1, pname: 'e', accid: '', oct: 5, midi: 76, colorHex: '#888', velocity: 80 }], duration: '4', dots: 0 });
+      m.insertChordAtCursor({ notes: [__key({ q: 0, r: 0, pname: 'a', accid: '', oct: 4, midi: 69, colorHex: '#888', velocity: 80 })], duration: '4', dots: 0 });
+      m.insertChordAtCursor({ notes: [__key({ q: 0, r: 1, pname: 'e', accid: '', oct: 5, midi: 76, colorHex: '#888', velocity: 80 })], duration: '4', dots: 0 });
       m.setCursor(2, 1);  /* anchor beat 2 (flat[1]) */
       document.dispatchEvent(new KeyboardEvent('keydown', { key: 'T', ctrlKey: true, shiftKey: true, bubbles: true }));
       const dlg = document.getElementById('textEntryDialog');
@@ -267,7 +267,7 @@ export const FIXTURES = {
   tempo_modal_kindShapesForm: {
     setup: `
       m.setCursor(0, 1);
-      m.insertChordAtCursor({ notes: [{ q: 0, r: 0, pname: 'a', accid: '', oct: 4, midi: 69, colorHex: '#888', velocity: 80 }], duration: '4', dots: 0 });
+      m.insertChordAtCursor({ notes: [__key({ q: 0, r: 0, pname: 'a', accid: '', oct: 4, midi: 69, colorHex: '#888', velocity: 80 })], duration: '4', dots: 0 });
       m.setCursor(1, 1);
       document.dispatchEvent(new KeyboardEvent('keydown', { key: 'T', ctrlKey: true, shiftKey: true, bubbles: true }));
       const dlg = document.getElementById('textEntryDialog');
@@ -284,7 +284,7 @@ export const FIXTURES = {
   tempo_mm_shown: {
     setup: `
       m.setCursor(0, 1);
-      m.insertChordAtCursor({ notes: [{ q: 0, r: 0, pname: 'a', accid: '', oct: 4, midi: 69, colorHex: '#888', velocity: 80 }], duration: '4', dots: 0 });
+      m.insertChordAtCursor({ notes: [__key({ q: 0, r: 0, pname: 'a', accid: '', oct: 4, midi: 69, colorHex: '#888', velocity: 80 })], duration: '4', dots: 0 });
       m.setCursor(1, 1);
       document.dispatchEvent(new KeyboardEvent('keydown', { key: 'T', ctrlKey: true, shiftKey: true, bubbles: true }));
       const dlg = document.getElementById('textEntryDialog');
@@ -300,7 +300,7 @@ export const FIXTURES = {
   tempo_mm_hidden: {
     setup: `
       m.setCursor(0, 1);
-      m.insertChordAtCursor({ notes: [{ q: 0, r: 0, pname: 'a', accid: '', oct: 4, midi: 69, colorHex: '#888', velocity: 80 }], duration: '4', dots: 0 });
+      m.insertChordAtCursor({ notes: [__key({ q: 0, r: 0, pname: 'a', accid: '', oct: 4, midi: 69, colorHex: '#888', velocity: 80 })], duration: '4', dots: 0 });
       m.setCursor(1, 1);
       document.dispatchEvent(new KeyboardEvent('keydown', { key: 'T', ctrlKey: true, shiftKey: true, bubbles: true }));
       const dlg = document.getElementById('textEntryDialog');
@@ -315,7 +315,7 @@ export const FIXTURES = {
   tempo_dotted_beat: {
     setup: `
       m.setCursor(0, 1);
-      m.insertChordAtCursor({ notes: [{ q: 0, r: 0, pname: 'a', accid: '', oct: 4, midi: 69, colorHex: '#888', velocity: 80 }], duration: '4', dots: 0 });
+      m.insertChordAtCursor({ notes: [__key({ q: 0, r: 0, pname: 'a', accid: '', oct: 4, midi: 69, colorHex: '#888', velocity: 80 })], duration: '4', dots: 0 });
       m.setCursor(1, 1);
       document.dispatchEvent(new KeyboardEvent('keydown', { key: 'T', ctrlKey: true, shiftKey: true, bubbles: true }));
       const dlg = document.getElementById('textEntryDialog');
@@ -331,7 +331,7 @@ export const FIXTURES = {
   expr_place_toggle: {
     setup: `
       m.setCursor(0, 1);
-      m.insertChordAtCursor({ notes: [{ q: 0, r: 0, pname: 'a', accid: '', oct: 4, midi: 69, colorHex: '#888', velocity: 80 }], duration: '4', dots: 0 });
+      m.insertChordAtCursor({ notes: [__key({ q: 0, r: 0, pname: 'a', accid: '', oct: 4, midi: 69, colorHex: '#888', velocity: 80 })], duration: '4', dots: 0 });
       m.setCursor(1, 1);
     `,
     setupKeys: [
@@ -347,7 +347,7 @@ export const FIXTURES = {
   expr_place_voicemode: {
     setup: `
       m.setCursor(0, 1);
-      m.insertChordAtCursor({ notes: [{ q: 0, r: 0, pname: 'a', accid: '', oct: 4, midi: 69, colorHex: '#888', velocity: 80 }], duration: '4', dots: 0 });
+      m.insertChordAtCursor({ notes: [__key({ q: 0, r: 0, pname: 'a', accid: '', oct: 4, midi: 69, colorHex: '#888', velocity: 80 })], duration: '4', dots: 0 });
       m.setCursor(1, 1);
     `,
     setupKeys: [
@@ -362,7 +362,7 @@ export const FIXTURES = {
      the value from the instrument's shape; a load normalizes older files. */
   expr_dynamicInsertBetweenOnGrandStaff: {
     setup: `
-      const N = (o, midi) => ({ q: 0, r: 0, pname: 'a', accid: '', oct: o, midi, colorHex: '#888', velocity: 80 });
+      const N = (o, midi) => (__key({ q: 0, r: 0, pname: 'a', accid: '', oct: o, midi, colorHex: '#888', velocity: 80 }));
       m.setVoice(3); m.setCursor(0, 3); m.insertChordAtCursor({ notes: [N(2, 45)], duration: '1', dots: 0 });
       m.setVoice(1); m.setCursor(0, 1); m.insertChordAtCursor({ notes: [N(5, 81)], duration: '1', dots: 0 });
       m.setCursor(1, 1);  /* park on the note */
@@ -374,7 +374,7 @@ export const FIXTURES = {
   },
   expr_dynamicInsertBelowOnSingleStaff: {
     setup: `
-      const N = (o, midi) => ({ q: 0, r: 0, pname: 'a', accid: '', oct: o, midi, colorHex: '#888', velocity: 80 });
+      const N = (o, midi) => (__key({ q: 0, r: 0, pname: 'a', accid: '', oct: o, midi, colorHex: '#888', velocity: 80 }));
       m.addInstrument({ name: 'Viola', staffCount: 1 });
       m.setVoice(5); m.setCursor(0, 5); m.insertChordAtCursor({ notes: [N(5, 81)], duration: '1', dots: 0 });
       m.setCursor(1, 5);  /* park on the viola note */
@@ -389,7 +389,7 @@ export const FIXTURES = {
      staff. Idempotent (the ROUNDTRIP invariant reloads this document). */
   expr_loadNormalizesMarkPlaces: {
     setup: `
-      const N = (o, midi) => ({ q: 0, r: 0, pname: 'a', accid: '', oct: o, midi, colorHex: '#888', velocity: 80 });
+      const N = (o, midi) => (__key({ q: 0, r: 0, pname: 'a', accid: '', oct: o, midi, colorHex: '#888', velocity: 80 }));
       m.addInstrument({ name: 'Viola', staffCount: 1 });
       m.setVoice(1); m.setCursor(0, 1); m.insertChordAtCursor({ notes: [N(5, 81)], duration: '1', dots: 0 });
       m.setVoice(3); m.setCursor(0, 3); m.insertChordAtCursor({ notes: [N(2, 45)], duration: '1', dots: 0 });

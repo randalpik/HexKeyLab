@@ -107,7 +107,7 @@ The Mapping dropdown stays in view below the tray: choosing a named mapping ther
 
 On the Lumatone, Wicki-Hayden covers about 4½ octaves. Chromatic spans MIDI notes 12–102: each board covers about five octaves top to bottom, a fifth lower than the board to its left.
 
-A Composer score can use any of the eight named mappings (its Setup), but not a custom layout. While HKL plays in another mapping than the score's, a custom one included, Composer converts what you play into the score's.
+A Composer score takes notes from any layout, a custom one included: each note is written as the pitch its key sounded, so you can change the mapping, or anything else about the layout, between one note and the next.
 
 Switching mapping keeps what you're holding. Mouse and MIDI-keyboard notes move to the key of the same note whose pitch is closest to the one they had, however far away it is (in Schismatic a key within a schisma is close enough, so the note stays nearby); Lumatone and computer-keyboard notes stay on their key and glide to its new pitch. With the Lumatone outline shown, a mouse or MIDI-keyboard note moves only to a key inside the outline, and is turned off if the outline no longer has that note.
 
@@ -124,9 +124,15 @@ The reference note is the key the outline (Lumatone, QWERTY or Piano) is centere
 - **Ctrl+click** a key (**Cmd+click** on a Mac) to make it the reference. The keyboard slides so it sits exactly at the center of the outline (it jumps instead when the new position is more than a screen away), so the key you pick also sets where the band seams fall under your hands; with Auto-sync on Lumatone firmware 1.5.0 or later, the Lumatone's lights slide with it. Lumatone and computer-keyboard notes you're holding move with it, so a held chord keeps its shape; mouse notes stay on their keys.
 - **On the Lumatone, hold Ctrl and press a key** to make that key the reference, just as if you had Ctrl+clicked it on screen. A pedal can stand in for Ctrl, so you never leave the keyboard: set **Expr** or **Sus** to **Ctrl** in the Lumatone tab. The key doesn't sound; notes you were already holding keep playing and move with the keyboard.
 - While Ctrl is held, keys that can't be the reference are dimmed: a reference must be in the 88-key piano range, A0–C8. With **Key effects** on, the same keys dim on the Lumatone. **Valid ref bounds** (Piano tab) outlines the allowed area permanently.
-- Ctrl+click the current reference again to clear it. It goes back to the score's key if Composer is open, otherwise to A3. Switching tuning or banding keeps your reference.
+- Ctrl+click the current reference again to clear it. It goes back to A3. Switching tuning or banding keeps your reference.
 
-With Composer open, the score's key is the reference unless you've Ctrl+clicked one. With **Sync to Composer** on (in the toolbar's Composer group, shown while Composer is connected), each key change in the score replaces your Ctrl+click. Moving Composer's cursor doesn't move the reference, except with the Piano outline, where the note before the cursor becomes the reference.
+A Composer score never moves your layout on its own. Every note in a score remembers the layout it was entered in (tuning, mapping, banding, alignment and reference), and the toolbar's Composer group, shown while Composer is connected, has two ways to get one back:
+
+- **Sync automatically**: when Composer opens a score, or HKL connects to a Composer that already has one open, HKL takes the layout of its first note. With the box on, HKL also follows the score's instruments.
+- **Sync layout**: HKL takes the layout of the note at Composer's cursor, now. Use it to return to the layout a passage was written in.
+
+A synced reference is set as if you had Ctrl+clicked it. A note that came from a MusicXML import has no layout to return to, and a transcribed recording's notes bring back the tuning, mapping and banding only.
+ Moving Composer's cursor doesn't move the reference, except with the Piano outline, where the note before the cursor becomes the reference.
 
 ---
 
@@ -179,7 +185,7 @@ The Analysis tab's other switches:
 
 ## Recording
 
-The Recording tab captures everything you play, from any input: notes, pedals and aftertouch. It needs Audio on.
+The Recording tab captures everything you play, from any input: notes, pedals and aftertouch. It needs Audio on. It does not capture a score that Composer is playing through HKL, only what you play along with it.
 
 - **● Rec** starts and stops a recording. Notes already held when you start are included.
 - **▶ Play** plays it back, lighting the keys as it goes. You can play along.
@@ -190,7 +196,7 @@ The Recording tab captures everything you play, from any input: notes, pedals an
 
 ### Export to Composer
 
-**Export to Composer** turns the recording into a score: HKL finds the tempo and the beats, quantizes the rhythm, and writes a Composer score with every note spelled and colored as on the keyboard. The score uses the recording's mapping; a recording made on a custom layout comes out in Chromatic, or in Park if the layout is inverted, which is not always pitch-exact for an inverted layout. Give it a title, a time signature (in quarter notes) and, if you like, a tempo hint. **Send to Composer** opens it in a connected Composer tab; **Download .hkc** saves it.
+**Export to Composer** turns the recording into a score: HKL finds the tempo and the beats, quantizes the rhythm, and writes a Composer score with every note spelled and colored as on the keyboard. Every note is the exact pitch its key sounded in the recording's layout, a custom one included. Give it a title, a time signature (in quarter notes) and, if you like, a tempo hint. **Send to Composer** opens it in a connected Composer tab; **Download .hkc** saves it.
 
 ---
 

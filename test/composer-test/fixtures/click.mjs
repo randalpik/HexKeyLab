@@ -13,9 +13,9 @@ export const FIXTURES = {
   click_movesCursorToNote: {
     setup: `
       m.setCursor(0, 1);
-      m.insertChordAtCursor({ notes: [{ q: 0, r: 0, pname: 'a', accid: '', oct: 3, midi: 57, colorHex: '#888', velocity: 80 }], duration: '4', dots: 0 });
-      m.insertChordAtCursor({ notes: [{ q: 1, r: 0, pname: 'c', accid: 's', oct: 4, midi: 61, colorHex: '#888', velocity: 80 }], duration: '4', dots: 0 });
-      m.insertChordAtCursor({ notes: [{ q: 0, r: 1, pname: 'e', accid: '', oct: 4, midi: 64, colorHex: '#888', velocity: 80 }], duration: '4', dots: 0 });
+      m.insertChordAtCursor({ notes: [__key({ q: 0, r: 0, pname: 'a', accid: '', oct: 3, midi: 57, colorHex: '#888', velocity: 80 })], duration: '4', dots: 0 });
+      m.insertChordAtCursor({ notes: [__key({ q: 1, r: 0, pname: 'c', accid: 's', oct: 4, midi: 61, colorHex: '#888', velocity: 80 })], duration: '4', dots: 0 });
+      m.insertChordAtCursor({ notes: [__key({ q: 0, r: 1, pname: 'e', accid: '', oct: 4, midi: 64, colorHex: '#888', velocity: 80 })], duration: '4', dots: 0 });
       m.setCursor(0, 1);  /* park cursor at start */
       r();
       /* Target the SECOND rendered g.note (= second note element in document
@@ -39,13 +39,13 @@ export const FIXTURES = {
     setup: `
       m.setCursor(0, 1);
       m.insertChordAtCursor({ notes: [
-        { q: 0, r: 0, pname: 'a', accid: '', oct: 4, midi: 69, colorHex: '#888', velocity: 80 },
-        { q: -1, r: 1, pname: 'c', accid: '', oct: 5, midi: 72, colorHex: '#888', velocity: 80 },
+        __key({ q: 0, r: 0, pname: 'a', accid: '', oct: 4, midi: 69, colorHex: '#888', velocity: 80 }),
+        __key({ q: -1, r: 1, pname: 'c', accid: '', oct: 5, midi: 72, colorHex: '#888', velocity: 80 }),
       ], duration: '4', dots: 0 });
       m.setVoice(3); m.setCursor(0, 3);
       m.insertChordAtCursor({ notes: [
-        { q: 0, r: -2, pname: 'e', accid: '', oct: 2, midi: 40, colorHex: '#888', velocity: 80 },
-        { q: -1, r: -1, pname: 'g', accid: '', oct: 2, midi: 43, colorHex: '#888', velocity: 80 },
+        __key({ q: 0, r: -2, pname: 'e', accid: '', oct: 2, midi: 40, colorHex: '#888', velocity: 80 }),
+        __key({ q: -1, r: -1, pname: 'g', accid: '', oct: 2, midi: 43, colorHex: '#888', velocity: 80 }),
       ], duration: '4', dots: 0 });
       m.setVoice(1); m.setCursor(0, 1);
       r();
@@ -63,14 +63,14 @@ export const FIXTURES = {
   click_switchesVoice: {
     setup: `
       m.setCursor(0, 1);
-      m.insertChordAtCursor({ notes: [{ q: 0, r: 0, pname: 'a', accid: '', oct: 3, midi: 57, colorHex: '#888', velocity: 80 }], duration: '4', dots: 0 });
+      m.insertChordAtCursor({ notes: [__key({ q: 0, r: 0, pname: 'a', accid: '', oct: 3, midi: 57, colorHex: '#888', velocity: 80 })], duration: '4', dots: 0 });
       m.setVoice(3);
       m.setCursor(0, 3);
-      m.insertChordAtCursor({ notes: [{ q: 0, r: -2, pname: 'e', accid: '', oct: 2, midi: 40, colorHex: '#888', velocity: 80 }], duration: '4', dots: 0 });
+      m.insertChordAtCursor({ notes: [__key({ q: 0, r: -2, pname: 'e', accid: '', oct: 2, midi: 40, colorHex: '#888', velocity: 80 })], duration: '4', dots: 0 });
       m.setVoice(1);
       m.setCursor(0, 1);
       r();
-      /* Find the voice-3 note element (bass clef, lower staff) by data-q/r. */
+      /* Find the voice-3 note element (bass clef, lower staff). */
       const notes = [...document.querySelectorAll('#score g.note')];
       const target = notes.find(n => {
         const cls = n.parentElement; /* g.staff ancestor */

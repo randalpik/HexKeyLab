@@ -2,7 +2,7 @@
 // chord analysis, and intervals into the #infoLine element.
 
 import { tuning } from '../state/tuning.js';
-import { selection } from '../state/selection.js';
+import { litKeys } from '../state/selection.js';
 import { keyFreq } from '../tuning/frequency.js';
 import { posInBandOf } from '@hkl/shared/mapping.js';
 import { fmtNote, noteName, keyOctave, parseNote } from '@hkl/shared/notes.js';
@@ -63,13 +63,14 @@ export function updateInfo(): void {
   const showAnalysis = (
     document.getElementById("cbAnalysis") as HTMLInputElement
   ).checked;
-  if (selection.selectedKeys.size === 0 || !showAnalysis) {
+  const lit = litKeys();
+  if (lit.size === 0 || !showAnalysis) {
     el.innerHTML =
       '<span class="hint">Click any key to select · Shift+click for exclusive select · Ctrl+click to recenter</span>';
     return;
   }
   const keys: InfoKey[] = [];
-  selection.selectedKeys.forEach(function (k) {
+  lit.forEach(function (k) {
     const parts = k.split(','); const q = +parts[0], r = +parts[1];
     const f = keyFreq(q, r);
     const v = keyColorVariant(q, r);

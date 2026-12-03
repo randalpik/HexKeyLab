@@ -132,12 +132,13 @@ Categories (`fixtures/<name>.mjs`):
 | `structure` | repeats, voltas, ottava, section headers, page breaks |
 | `expression` | pedal, expressive text, tempo, hairpins, mark placement |
 | `layer-cursor` | expr/pedal/tempo layer stops and bar geometry |
-| `mapping` | Euler / Wicki-Hayden note-name mapping: Setup retune across mappings, entry gate, held-key frame conversion, notehead color in an inverted layout |
+| `records` | a note is its pitch record: entry stamps the layout state, notes of several layouts in one score, the saved state table, comma adjustment, recolor on load, legacy-file migration, the clipboard, Setup without layout fields, the two layout syncs (`sync_*`) |
+| `syntonic` | Syntonic / Polysyntonic notes: the home band reaches a score only through the pitch entered; a key signature changes no note |
 | `instruments` | multi-instrument, part view, harmonics, pizz/arco |
 | `musicxml` | MusicXML import/export |
 | `files` | save/load via the local file bridge, PDF export |
 | `grace` | grace notes: `G` / `Shift+G`, beaming, cursor landing, ties, accidentals, selection, playback timing, performance gate, MusicXML |
-| `playback` | transport, bridge events, score ref, playback cursor |
+| `playback` | transport, bridge events, the reference note, playback cursor |
 | `performance` | performance-mode matcher |
 | `empty-cells` | hide-empty, multimeasure rests, empty-bar rests |
 | `engraving` | render-clone conventions and DOM layout passes |
@@ -205,6 +206,28 @@ version, and every feature with its happy path plus its rejection cases.**
 Prefer existing assertions to new ones, and one fixture per behavior surface:
 the grid of fixtures × universal invariants is the coverage.
 
+### Naming a note in a fixture
+
+Notes cross the bridge and sit in the document as pitch records, never as
+lattice cells, but a fixture still says which key it means by its cell. The
+mock (`lib/bridge-mock.mjs`, whose header is the reference) translates through
+the shipped modules:
+
+- The mock HKL has a layout: `__bridgeMock.setLayout({ mode, mapping, banded,
+  alignment, ref })`, default Ptolemaic · Euler · banded, home A3. The reset
+  restores the default. `sendHeldKeys(notes, layout?)` sends keys of that
+  layout and carries it as the state Composer stamps on an entered note.
+- `__key(note, layout?)` is the note HKL sends for a key: `__key({ q, r })`
+  is the key's real note (pitch, spelling, colors); a cell given with
+  `pname` / `accid` / `oct` / `midi` / `colorHex` keeps those and takes its
+  pitch and alteration from the key. `sendHeldKeys` applies it to each note,
+  and `m.insertChordAtCursor({ notes: [__key({...})] })` needs it written.
+- `__cell(noteElementOrPitch, layout?)` is the inverse for assertions: the key
+  `{ q, r }` of HKL's default layout that sounds the note, where every pitch
+  has exactly one key (`{ q: null, r: null }` when the layout has none).
+- `__bridgeMock.all()` lists every message Composer sent, for asserting that
+  something was not sent; `captured()` only the allowlisted types.
+
 ## Reviewing a visual failure
 
 **Produce a heatmap, never a side-by-side** (Max, 2026-09-03), and open it
@@ -235,7 +258,8 @@ whose reason is known.
 
 `RESET_SNIPPET` (`lib/runner-core.mjs`) clears what lives outside the model:
 open dialogs, input state (mode, cursor mode, pending hairpin/tuplet/slur,
-layer cursor), held keys (via `__bridgeMock.sendHeldKeys([])`), scroll
+layer cursor), the mock HKL's layout and held keys (via `__bridgeMock.setLayout()`
+and `sendHeldKeys([])`), scroll
 position, view mode + theme + zoom (page view, light, 100 %, and their
 persisted keys) and the HEJI flag (pinned off for the shared document;
 `heji_default_on` probes a fresh instance). **Any new module-private or
@@ -258,7 +282,8 @@ infrastructure failure.
 `run.mjs scenario <name> --keep-open` leaves Chromium running for DevTools.
 In the page: `window.__hkl_composer` (`bridge, model, renderer, cursor,
 reRender`), `window.__test.*` (assertion helpers, `runRoundTrip`),
-`window.__bridgeMock` (`sendHeldKeys`, `captured`, `drain`, `reset`),
+`window.__bridgeMock` (`setLayout`, `sendHeldKeys`, `sendRequestCursorLayout`,
+`captured`, `all`, `drain`, `reset`), `window.__key` / `window.__cell`,
 `window.__cursorTrace(voice, exemptions)`, `window.__waitForScrollSettle(ms)`.
 
 When a test's pixels disagree with live behavior on the same code, list every

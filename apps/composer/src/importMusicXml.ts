@@ -3,24 +3,19 @@
 // MEI dialect ComposerModel consumes. The result is handed to
 // `new ComposerModel(mei)` / applyLoadedDocument.
 //
-// On import the document is forced to Equal tuning, HEJI off, ignore-color on
-// (the imported score is the input to a later JI-retuning workflow, out of
-// scope here; the goal is faithful rendering).
-//
-// Pitch → (q, r) preserves the source's exact enharmonic spelling via
-// coordForSpelling, with the comma-variant chosen relative to a key center that
-// tracks the major-key root of the active key signature.
+// An imported note is an Equal note: its record is the MIDI note of its
+// spelling, it keeps the source's exact enharmonic spelling, and it has no
+// layout state, since it came from no layout (noteSpecOfSpelling). The document
+// is set to HEJI off and ignore-color on: the goal is faithful rendering. A
+// later conversion of such a score to just intonation is out of scope here.
 
 import {
   el, newId, escapeXml, MEI_NS,
-  buildNoteElement, buildChordElement, buildRestElement,
+  buildNoteElement, buildChordElement, buildRestElement, noteSpecOfSpelling,
   type NoteSpec, type Duration, type Dots,
 } from '@hkl/notation/mei-build.js';
-import { coordForSpelling } from '@hkl/notation/coord-spelling.js';
-import { coordToMidi } from '@hkl/shared/freq.js';
-import { keySigToTonic } from './notation/accidentals.js';
-import { findTonicCoord } from './cursor/refNote.js';
-import { setLayoutReq, setHejiEnabled, setIgnoreColor, addDynam, addHairpin, addDir, addTempo, addOctave, normalizeMarkPlaces } from './expressions.js';
+import { noteIdentity, identityOf } from '@hkl/notation/note-record.js';
+import { setHejiEnabled, setIgnoreColor, addDynam, addHairpin, addDir, addTempo, addOctave, normalizeMarkPlaces } from './expressions.js';
 import { addSlur } from './slurs.js';
 import { addBreathAfter } from './articulations.js';
 import { realTicks } from './model/ticks.js';
@@ -460,7 +455,6 @@ interface MeasureOctSpan { fromDiv: number; toDiv: number; octDelta: number; spa
 
 function buildEvents(
   measureEl: Element, part: PartInfo, localStaff: number, layer: number,
-  centerQ: number, centerR: number,
   divisions: number, tsCount: number, tsUnit: number,
   octSpans: MeasureOctSpan[] = [],
 ): ImpEvent[] {
@@ -576,13 +570,13 @@ function buildEvents(
       // Merge onto the previous event (note → chord). Tie/notations attach
       // per chord-note; articulations/slurs/fermata stay event-level.
       const prev = events[events.length - 1];
-      const im = impNoteFromXml(note, centerQ, centerR, oct.delta);
+      const im = impNoteFromXml(note, oct.delta);
       if (im) { prev.notes.push(im); prev.kind = 'chord'; }
       mergeNotations(note, prev);
       continue;
     }
 
-    const im = isRest ? null : impNoteFromXml(note, centerQ, centerR, oct.delta);
+    const im = isRest ? null : impNoteFromXml(note, oct.delta);
     const ev: ImpEvent = {
       kind: isRest ? 'rest' : 'note',
       notes: im ? [im] : [],
@@ -688,15 +682,13 @@ function mergeNotations(note: Element, ev: ImpEvent): void {
  *  <octave-shift> is the SOUNDING pitch, while the model stores the written
  *  pitch and derives the sounding one from the <octave> bracket. An 8va
  *  (`type="down"`) therefore imports as octDelta = −1. */
-function impNoteFromXml(note: Element, centerQ: number, centerR: number, octDelta = 0): ImpNote | null {
+function impNoteFromXml(note: Element, octDelta = 0): ImpNote | null {
   const pitch = child(note, 'pitch');
   if (!pitch) return null;
   const step = textOf(pitch, 'step');
   const alter = intOf(pitch, 'alter', 0);
   const octave = intOf(pitch, 'octave', 4) + octDelta;
-  const coord = coordForSpelling(step, alter, octave, centerQ, centerR);
-  if (!coord) return null;
-  const [q, r] = coord;
+  if (!/^[A-G]$/.test(step)) return null;
   // Sounding tie (<tie type=...>) — match per chord-note for @tie intent.
   let tieStart = false, tieStop = false;
   for (const t of children(note, 'tie')) {
@@ -711,14 +703,8 @@ function impNoteFromXml(note: Element, centerQ: number, centerR: number, octDelt
   const voidHead = !harmonic && noteheadEl?.getAttribute('filled') === 'no';
   const parenCaut = child(note, 'accidental')?.getAttribute('parentheses') === 'yes';
   return {
-    spec: {
-      q, r,
-      pname: step.toLowerCase() as NoteSpec['pname'],
-      accid: alterToCount(alter),
-      oct: octave,
-      midi: coordToMidi(q, r, 'euler'), /* imports are Euler scores */
-      colorHex: '#000000',
-    },
+    /* plain black noteheads: an import has no lattice color to show */
+    spec: { ...noteSpecOfSpelling(step, alter, octave), colorHex: '#000000', lightColorHex: undefined },
     tieStart, tieStop, harmonic, voidHead, parenCaut,
   };
 }
@@ -747,11 +733,11 @@ function eventToElement(doc: Document, ev: ImpEvent): Element {
     if (ev.hidden) element.setAttribute('visible', 'false');
   } else if (ev.kind === 'chord' || ev.notes.length > 1) {
     element = buildChordElement(doc, { notes: ev.notes.map((n) => n.spec), duration: ev.dur, dots: ev.dots });
-    /* Apply ties + harmonic per chord-note (match built child by q,r). */
+    /* Apply ties + harmonic per chord-note (match built child by its identity). */
     const childNotes = Array.from(element.children).filter((c) => c.localName === 'note');
     for (const im of ev.notes) {
-      const match = childNotes.find((c) =>
-        c.getAttribute('data-q') === String(im.spec.q) && c.getAttribute('data-r') === String(im.spec.r));
+      const want = identityOf(im.spec.pitch, !!im.spec.invert, im.spec.fifth);
+      const match = childNotes.find((c) => noteIdentity(c) === want);
       if (match) {
         tieUnlessGrace(match, im);
         if (im.parenCaut) match.setAttribute('hkl-paren-caut', 'true');
@@ -1227,12 +1213,6 @@ export function importMusicXml(xmlText: string, report?: MusicXmlImportReport): 
   const meterUnit = firstTime ? intOf(firstTime, 'beat-type', 4) : 4;
   const meterSym = firstTime?.getAttribute('symbol'); // 'common' | 'cut' | null
 
-  /* Key center for the comma-variant tiebreak: the MAJOR-key root of the key
-     signature (per design). Updated as we encounter key changes. */
-  const centerFor = (f: number): { q: number; r: number } =>
-    findTonicCoord(keySigToTonic(fifthsToKeySig(f), 'major'), 'euler');
-  let center = centerFor(fifths);
-
   /* ── build scoreDef staffGrp ──────────────────────────────────────────────
      Multiple parts → nested <staffGrp> per instrument; a single part → flat
      (root staffGrp holds the staffDefs directly), matching the model's
@@ -1409,8 +1389,6 @@ export function importMusicXml(xmlText: string, report?: MusicXmlImportReport): 
       const t = child(attrs, 'time');
       if (t && mCount === null) { mCount = intOf(t, 'beats', 4); mUnit = intOf(t, 'beat-type', 4); mSym = t.getAttribute('symbol'); }
     }
-    if (mFifths !== null) center = centerFor(mFifths);
-
     /* Track per-part divisions (a measure's <divisions> applies from here on) —
        needed to convert mid-measure clef tick positions to MEI ticks. */
     for (const p of parts) {
@@ -1462,7 +1440,7 @@ export function importMusicXml(xmlText: string, report?: MusicXmlImportReport): 
         const pm = part.measures[mi];
         if (!pm) continue;
         for (const layer of [1, 2]) {
-          const evs = buildEvents(pm, part, localStaff, layer, center.q, center.r,
+          const evs = buildEvents(pm, part, localStaff, layer,
             runDivisions.get(part) ?? part.divisions, runCount, runUnit, octSpansFor(g, mi));
           /* A measure-rest voice is EMPTY — it's sized TO the pickup budget, so
              it must not define it (its default quarter would inflate the bar). */
@@ -1519,7 +1497,7 @@ export function importMusicXml(xmlText: string, report?: MusicXmlImportReport): 
         const layerEl = el(doc, 'layer', { n: String(layer), 'xml:id': newId('l') });
         if (pm) {
           const voice = voiceFor(g, layer);
-          const evs = buildEvents(pm, part, localStaff, layer, center.q, center.r, div, runCount, runUnit, octSpansFor(g, mi));
+          const evs = buildEvents(pm, part, localStaff, layer, div, runCount, runUnit, octSpansFor(g, mi));
           for (const e of evs) e.srcMeasure = mi;
           if (evs.length === 1 && evs[0].measureRest) {
             if (pickupTicks != null) {
@@ -1677,7 +1655,6 @@ export function importMusicXml(xmlText: string, report?: MusicXmlImportReport): 
   applyBeamMarkers(doc);
 
   /* Forced import settings. */
-  setLayoutReq(doc, { tuningMode: 'E', mapping: 'euler', banded: true });
   setHejiEnabled(doc, false);
   setIgnoreColor(doc, true);
 

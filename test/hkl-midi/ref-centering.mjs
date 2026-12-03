@@ -1,13 +1,18 @@
 // HKL ref-centering gate (state/reference.ts → effects/onRefChanged).
 //
 // The keyboard anchor (view.kbAnchorQ/R) is derived in ONE place from the home
-// ref (manual Ctrl+click ?? score-ref ?? A3) and every tier change fans out
-// through one listener. This walks every path that moves a ref tier — a real
-// Ctrl+click on the canvas, and Composer's messages posted on the live bridge
-// channel — and checks after each that the effective ref is the one the tiers
-// call for and the view is centered on it: in a non-piano outline view =
-// kbAnchor = the ref, banded or not; in the piano outline view = the piano
-// center for the ref, with kbAnchor where the step says.
+// ref (manual Ctrl+click ?? A3) and every tier change fans out through one
+// listener. This walks every path that moves a ref tier — a real Ctrl+click on
+// the canvas, and Composer's messages posted on the live bridge channel (the
+// cursor note, and the two layout syncs, whose ref goes to the manual slot) —
+// and checks after each that the effective ref is the one the tiers call for
+// and the view is centered on it: in a non-piano outline view = kbAnchor = the
+// ref, banded or not; in the piano outline view = the piano center for the
+// ref, with kbAnchor where the step says.
+//
+// Composer's messages name notes by pitch and layouts by state (bridge
+// protocol since 2026-12-03); until then a key signature's tonic was a third
+// ref tier (`set-score-ref`), which this gate used to walk.
 //
 // Requires `pnpm dev` running (umbrella proxy at :5170). The page is pinned to
 // a private overlay relay (never the live :5190).
@@ -18,29 +23,39 @@
 //   C1  Ctrl+click re-centers (slide)
 //   C2  a Composer cursor note never displaces a Ctrl+click outside the piano
 //       outline (it used to clobber it, leaving the view on the old anchor)
-//   C3  Sync off: a score-ref arrival leaves the Ctrl+click in place
+//   C3  Sync automatically off: a loaded score's layout state changes nothing
 //   C4  composer-bye keeps the Ctrl+click
 //   C5  Ctrl+click on the current ref clears it → A3
-//   C6  score-ref drives the ref; C7 composer-bye re-centers on what remains
-//       (it used to leave the view on the dropped score-ref)
-//   C8  Sync on: a score-ref arrival clears a Ctrl+click
-//   C9  a snap during a Ctrl+click slide redirects the slide (a stale slide
+//   C6  Sync layout (the button's answer) sets the state's ref, in the manual
+//       slot; C7 so composer-bye keeps it
+//   C8  Sync automatically on: a loaded score's state replaces a Ctrl+click
+//   C9  a sync during a Ctrl+click slide redirects the slide (a stale slide
 //       target never wins)
-//   C10 enabling Sync drops a Ctrl+click that differs from the score-ref
+//   C10 turning Sync automatically on applies nothing by itself
 //   C11 piano outline: the newer of Ctrl+click / cursor note is the ref; the
-//       cursor never moves kbAnchor
+//       cursor never moves kbAnchor; a pitch the layout has no key for is
+//       ignored
 //   C12 leaving the piano outline resurfaces the Ctrl+click under the cursor
 //   C13 a mapping round-trip keeps the view centered
-//   C14 applying a Syntonic layout drops the Ctrl+click and re-centers
+//   C14 a sync applies the state's tuning with its ref; a state without a ref
+//       leaves the ref; a null answer changes nothing; a ref outside the
+//       88-key range is not set
 //   C15 clearing a far ref (214 keys out) snaps instead of sliding, layer at
 //       normal size; C16 a nearby Ctrl+click still slides and the layer is
 //       rebuilt at normal size when it lands
 //   C17 banded: a Ctrl+click off its band's spine (either side) is centered
 //       exactly, not on the spine (decisions.md 2026-11-09)
+//   C18 the Sync layout button sends request-cursor-layout
+//   C19 held-keys carries the live layout state (the only layout channel)
 
 import { launchChromium, newTabWsUrl } from '../composer-test/lib/chromium.mjs';
 import { CDP } from '../composer-test/lib/cdp.mjs';
 import { isolatedHklUrl } from '../composer-test/lib/private-relay.mjs';
+import { fileURLToPath } from 'node:url';
+import { dirname, resolve } from 'node:path';
+
+/* (this file names its page address URL, so no `new URL` here) */
+const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 
 const URL = await isolatedHklUrl(process.env.HKL_URL ?? 'http://localhost:5170/');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -57,6 +72,8 @@ const SCRIPT = `(async () => {
   const root = '/src/ui/init.ts';
   const drawUrl = await depUrl(root, '/src/render/draw.ts');
   const refStateUrl = await depUrl(root, '/src/state/reference.ts');
+  /* pure functions: a separate module instance is fine */
+  const rec = await import('/@fs' + ${JSON.stringify(REPO_ROOT)} + '/packages/shared/src/record.ts');
   const [viewMod, tuningMod, refState, drawMod, canvasMod, animMod, geo] = await Promise.all([
     import(await depUrl(root, '/src/state/view.ts')),
     import(await depUrl(root, '/src/state/tuning.ts')),
@@ -109,38 +126,46 @@ const SCRIPT = `(async () => {
     results.push({ name, ok, got, want: { ref: wantRef, kbAnchor: wantKb ?? 'ref', centered: true } });
   };
   const EU = 'euler';
+  /* the pitch of a key of the live layout, as Composer names a note */
+  const pitchOf = (q, r) => rec.pitchKey(rec.recordAt(q, r, { mode: tuning.mode, mapping: tuning.mapping, anchor: 0, banded: tuning.banded }));
+  const cursorNote = (q, r) => ({ type: 'set-reference-note', pitch: pitchOf(q, r) });
+  /* a layout state as a score's note carries it */
+  const state = (mode, ref) => ({ mode, mapping: EU, banded: true, ...(ref ? { ref: { q: ref[0], r: ref[1] } } : {}) });
+  const layout = (reason, st) => ({ type: 'score-layout', layout: st, reason });
+  const also = (name, ok, got, want) => results.push({ name, ok, got, want });
 
   sel('selMapping', EU); sel('selTuning', '5'); sel('selOutline', 'lumatone');
   tick('cbSyncToComposer', false);
   await post({ type: 'composer-hello', version: 1 });
 
   await ctrlClick('C1', -3, 3);                                     expect('C1  Ctrl+click (-3,3) re-centers', '-3,3');
-  await post({ type: 'set-reference-note', q: 1, r: -1, mapping: EU }); expect('C2  cursor note keeps the Ctrl+click (Lumatone outline)', '-3,3');
-  await post({ type: 'set-score-ref', q: 6, r: -3, mapping: EU });  expect('C3  Sync off: score-ref keeps the Ctrl+click', '-3,3');
+  await post(cursorNote(1, -1));                                    expect('C2  cursor note keeps the Ctrl+click (Lumatone outline)', '-3,3');
+  await post(layout('load', state('S', [6, -3])));                  expect('C3a Sync automatically off: a loaded state keeps the Ctrl+click', '-3,3');
+  also('C3b ...and the tuning', tuning.mode === '5', tuning.mode, '5');
   await post({ type: 'composer-bye' });                             expect('C4  composer-bye keeps the Ctrl+click', '-3,3');
   await ctrlClick('C5', -3, 3);                                     expect('C5  Ctrl+click on the ref clears it', '0,0');
   await post({ type: 'composer-hello', version: 1 });
-  await post({ type: 'set-score-ref', q: 6, r: -3, mapping: EU });  expect('C6  score-ref drives the ref', '6,-3');
-  await post({ type: 'composer-bye' });                             expect('C7  composer-bye re-centers on what remains', '0,0');
+  await post(layout('sync', state('5', [6, -3])));                  expect('C6  Sync layout sets the ref of the state', '6,-3');
+  await post({ type: 'composer-bye' });                             expect('C7  composer-bye keeps a synced ref (the manual slot)', '6,-3');
 
   await post({ type: 'composer-hello', version: 1 });
   tick('cbSyncToComposer', true);
-  await post({ type: 'set-score-ref', q: 6, r: -3, mapping: EU });
   await ctrlClick('C8', 2, -1);
-  await post({ type: 'set-score-ref', q: 3, r: -1, mapping: EU });  expect('C8  Sync on: score-ref clears the Ctrl+click', '3,-1');
+  await post(layout('load', state('5', [3, -1])));                  expect('C8  Sync automatically on: a loaded state replaces the Ctrl+click', '3,-1');
 
   if (!clickCell(-1, 1)) fail('C9', 'cell -1,1 not on screen');
-  send({ type: 'set-score-ref', q: 6, r: -3, mapping: EU });         /* lands mid-slide */
-  await wait(SLIDE);                                                expect('C9  a snap mid-slide redirects the slide', '6,-3');
+  send(layout('sync', state('5', [6, -3])));                        /* lands mid-slide */
+  await wait(SLIDE);                                                expect('C9  a sync mid-slide redirects the slide', '6,-3');
 
   tick('cbSyncToComposer', false);
   await ctrlClick('C10', 2, -1);
-  tick('cbSyncToComposer', true); await wait(150);                  expect('C10 enabling Sync drops a differing Ctrl+click', '6,-3');
+  tick('cbSyncToComposer', true); await wait(150);                  expect('C10 turning Sync automatically on applies nothing', '2,-1');
 
   tick('cbSyncToComposer', false);
   sel('selOutline', 'piano'); await wait(150);
   await ctrlClick('C11', 0, 1);                                     expect('C11a piano: Ctrl+click is the ref', '0,1', '0,1');
-  await post({ type: 'set-reference-note', q: -2, r: 2, mapping: EU }); expect('C11b piano: a newer cursor note is the ref, kbAnchor stays', '-2,2', '0,1');
+  await post(cursorNote(-2, 2));                                    expect('C11b piano: a newer cursor note is the ref, kbAnchor stays', '-2,2', '0,1');
+  await post({ type: 'set-reference-note', pitch: '0,0,0,1' });     expect('C11c piano: a pitch with no key here (7/4) is ignored', '-2,2', '0,1');
   sel('selOutline', 'lumatone'); await wait(150);                   expect('C12 leaving piano resurfaces the Ctrl+click', '0,1');
 
   sel('selMapping', 'wickiHayden'); await wait(150);
@@ -148,7 +173,33 @@ const SCRIPT = `(async () => {
   results.push({ name: 'C13a Wicki-Hayden: centered after the switch', ok: whOk, got: { ref: ref.q + ',' + ref.r, kbAnchor: view.kbAnchorQ + ',' + view.kbAnchorR, view: view.viewQ + ',' + view.viewR }, want: 'view = kbAnchor = ref' });
   sel('selMapping', EU); await wait(150);                           expect('C13b back to Euler: same ref, centered', '0,1');
 
-  await post({ type: 'apply-layout', tuningMode: 'S', mapping: EU }); expect('C14 Syntonic layout drops the Ctrl+click', '6,-3');
+  await post({ type: 'composer-hello', version: 1 });
+  await post(layout('sync', state('S', [6, -3])));                  expect('C14a a synced Syntonic state sets its ref', '6,-3');
+  also('C14b ...and its tuning', tuning.mode === 'S', tuning.mode, 'S');
+  await post(layout('sync', state('5')));                           expect('C14c a state without a ref leaves the ref', '6,-3');
+  also('C14d ...and applies its tuning', tuning.mode === '5', tuning.mode, '5');
+  await post(layout('sync', null));                                 expect('C14e a null answer changes nothing', '6,-3');
+  also('C14f ...and says so in the info line', /no layout to sync/.test(document.getElementById('infoLine').textContent), document.getElementById('infoLine').textContent, 'the info line says so');
+  await post(layout('sync', state('5', [0, 10])));                  expect('C14g a ref outside the 88-key range (MIDI 127) is not set', '6,-3');
+
+  /* C18: the button asks Composer for the cursor note's state */
+  const asked = [];
+  const onMsg = (e) => { if (e.data && e.data.type === 'request-cursor-layout') asked.push(e.data); };
+  ch.addEventListener('message', onMsg);
+  document.getElementById('btnSyncLayout').click(); await wait(150);
+  ch.removeEventListener('message', onMsg);
+  also('C18 the Sync layout button sends request-cursor-layout', asked.length === 1, asked.length, 1);
+
+  /* C19: a hello is answered with held-keys, which carries the layout state */
+  const held = [];
+  const onHeld = (e) => { if (e.data && e.data.type === 'held-keys') held.push(e.data); };
+  ch.addEventListener('message', onHeld);
+  await post({ type: 'composer-hello', version: 1 });
+  ch.removeEventListener('message', onHeld);
+  const l = held.length ? held[held.length - 1].layout : null;
+  const gotL = l && [l.mode, l.mapping, l.banded, l.alignment, l.ref && l.ref.q + ',' + l.ref.r].join('|');
+  const wantL = [tuning.mode, tuning.mapping, tuning.banded, document.getElementById('selAlignment').value, view.kbAnchorQ + ',' + view.kbAnchorR].join('|');
+  also('C19 held-keys carries the live layout state', gotL === wantL, gotL, wantL);
 
   sel('selTuning', '5'); tick('cbSyncToComposer', false);
   refState.clearSelection();

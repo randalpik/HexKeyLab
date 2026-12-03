@@ -67,14 +67,14 @@ export const FIXTURES = {
   m1Triplet8BeamedNumberOnly: { setup: `
     m.setCursor(0, 1);
     m.createTupletAtCursor({ num: 3, numbase: 2, atomicDur: '8', spanDur: '4', spanDots: 0 });
-    for (let i = 0; i < 3; i++) m.insertChordAtCursor({ notes: [{ q: 0, r: 0, pname: 'a', accid: '', oct: 3, midi: 57, colorHex: '#888', velocity: 80 }], duration: '8', dots: 0 });
+    for (let i = 0; i < 3; i++) m.insertChordAtCursor({ notes: [__key({ q: 0, r: 0, pname: 'a', accid: '', oct: 3, midi: 57, colorHex: '#888', velocity: 80 })], duration: '8', dots: 0 });
   ` },
   /* Triplet of QUARTERS filled with notes: nothing to beam, so Verovio draws
      the bracket (Composer forces neither way). */
   m1TripletQuarterBracket: { setup: `
     m.setCursor(0, 1);
     m.createTupletAtCursor({ num: 3, numbase: 2, atomicDur: '4', spanDur: '2', spanDots: 0 });
-    for (let i = 0; i < 3; i++) m.insertChordAtCursor({ notes: [{ q: 0, r: 0, pname: 'a', accid: '', oct: 3, midi: 57, colorHex: '#888', velocity: 80 }], duration: '4', dots: 0 });
+    for (let i = 0; i < 3; i++) m.insertChordAtCursor({ notes: [__key({ q: 0, r: 0, pname: 'a', accid: '', oct: 3, midi: 57, colorHex: '#888', velocity: 80 })], duration: '4', dots: 0 });
   ` },
   /* Fill triplet then delete last → atomic regen produces an 8th placeholder. */
   m1Triplet8FilledThenDelete: { setup: `
@@ -114,7 +114,7 @@ export const FIXTURES = {
   tupletAtBarlineBeforeExistingContent: { setup: `
     m.setCursor(0, 1);
     for (let i = 0; i < 4; i++) m.insertRestAtCursor({ duration: "4", dots: 0 });
-    m.insertChordAtCursor({ notes: [{ q: 0, r: 0, pname: 'a', accid: '', oct: 3, midi: 57, colorHex: '#888', velocity: 80 }], duration: '4', dots: 0 });
+    m.insertChordAtCursor({ notes: [__key({ q: 0, r: 0, pname: 'a', accid: '', oct: 3, midi: 57, colorHex: '#888', velocity: 80 })], duration: '4', dots: 0 });
     /* Seat the cursor back on the end-of-M1 stop (past M1's last rest). */
     const l1 = m.layerInMeasure(m.allMeasures()[0], 1);
     const lastM1 = m.contentChildren(l1)[3];
@@ -163,7 +163,7 @@ export const FIXTURES = {
       const r = m.createTupletAtCursor({ num: 3, numbase: 2, atomicDur: '8', spanDur: '4', spanDots: 0 });
       window.__tupletSeqLog.push(r.ok ? 'ok' : 'REJECT:' + r.reason);
       if (!r.ok) break;
-      for (let k = 0; k < 3; k++) m.insertChordAtCursor({ notes: [{ q: 0, r: 0, pname: 'a', accid: '', oct: 3, midi: 57, colorHex: '#888', velocity: 80 }], duration: '8', dots: 0 });
+      for (let k = 0; k < 3; k++) m.insertChordAtCursor({ notes: [__key({ q: 0, r: 0, pname: 'a', accid: '', oct: 3, midi: 57, colorHex: '#888', velocity: 80 })], duration: '8', dots: 0 });
     }
   ` },
   /* Triplet of wholes (= 3 wholes scaled by 2/3 = 2 wholes span = 128
@@ -257,7 +257,7 @@ export const FIXTURES = {
      not open at all (status error instead) and nothing changes. */
   tupletModal_noRoomRefused: {
     setup: `
-      const A = { q: 0, r: 0, pname: 'a', accid: '', oct: 4, midi: 69, colorHex: '#888', velocity: 80 };
+      const A = __key({ q: 0, r: 0, pname: 'a', accid: '', oct: 4, midi: 69, colorHex: '#888', velocity: 80 });
       m.setCursor(0, 1);
       for (let i = 0; i < 4; i++) m.insertChordAtCursor({ notes: [A], duration: '4', dots: 0 });
       m.setCursor(2, 1);

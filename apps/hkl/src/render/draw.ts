@@ -17,7 +17,7 @@ import { coordToMidi } from '@hkl/shared/freq.js';
 import { hexR, dxH, dyH, hexScale, tiltAngle, cosT, sinT } from '../layout/geometry.js';
 import { tuning } from '../state/tuning.js';
 import { view } from '../state/view.js';
-import { selection, type DrawnKey } from '../state/selection.js';
+import { selection, litKeys, type DrawnKey } from '../state/selection.js';
 import { audio } from '../state/audio.js';
 import { referenceNote, isValidRef, REF_MIDI_MIN, REF_MIDI_MAX } from '../state/reference.js';
 import { whiteSet, keyColorHex, lightenHex, HOVER_LIGHTEN, REF_DIM_FILL } from './colors.js';
@@ -875,14 +875,15 @@ export function draw(): void {
     }
   }
 
-  /* selection: brightened hex fills */
+  /* lit keys (the player's and a Composer playback's): brightened hex fills */
+  const lit = litKeys();
   const flashNow = performance.now();
   const flashingSet = new Set<KeyId>();
   for (const fk in selection.flashUntil) {
     if (selection.flashUntil[fk] > flashNow) flashingSet.add(fk);
     else delete selection.flashUntil[fk];
   }
-  selection.selectedKeys.forEach((key) => {
+  lit.forEach((key) => {
     if (flashingSet.has(key)) return;
     const k = posMap[key];
     if (!k) return;
@@ -893,7 +894,7 @@ export function draw(): void {
   });
 
   /* selection rings */
-  selection.selectedKeys.forEach((key) => {
+  lit.forEach((key) => {
     if (flashingSet.has(key)) return;
     const k = posMap[key];
     if (!k) return;
@@ -1087,8 +1088,8 @@ export function draw(): void {
   ctx.restore();
 
   /* re-render text for selected keys on top of selection fills */
-  if (showN && selection.selectedKeys.size > 0) {
-    selection.selectedKeys.forEach((key) => {
+  if (showN && lit.size > 0) {
+    lit.forEach((key) => {
       if (flashingSet.has(key)) return;
       const k = posMap[key];
       if (!k) return;
@@ -1110,7 +1111,7 @@ export function draw(): void {
   if (
     showN &&
     selection.hoverKey &&
-    !selection.selectedKeys.has(selection.hoverKey)
+    !lit.has(selection.hoverKey)
   ) {
     const hk = posMap[selection.hoverKey];
     if (hk) {

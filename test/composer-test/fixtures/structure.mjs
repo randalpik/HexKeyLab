@@ -32,11 +32,11 @@ export const FIXTURES = {
   repeat_replays_span: {
     setup: `
       m.setCursor(0, 1);
-      m.insertChordAtCursor({ notes: [{ q: 0, r: 0, pname: 'a', accid: '', oct: 4, midi: 69, colorHex: '#888', velocity: 80 }], duration: '4', dots: 0 });
+      m.insertChordAtCursor({ notes: [__key({ q: 0, r: 0, pname: 'a', accid: '', oct: 4, midi: 69, colorHex: '#888', velocity: 80 })], duration: '4', dots: 0 });
       m.insertMeasureAt(1);
       const c2 = m.getMeasureStartCursor(1, 1);
       m.setCursor(c2, 1);
-      m.insertChordAtCursor({ notes: [{ q: 0, r: 1, pname: 'e', accid: '', oct: 5, midi: 76, colorHex: '#888', velocity: 80 }], duration: '4', dots: 0 });
+      m.insertChordAtCursor({ notes: [__key({ q: 0, r: 1, pname: 'e', accid: '', oct: 5, midi: 76, colorHex: '#888', velocity: 80 })], duration: '4', dots: 0 });
       m.toggleRepeatStartAt(0);
       m.toggleRepeatEndAt(1);
     `,
@@ -47,13 +47,13 @@ export const FIXTURES = {
   volta_1st_2nd: {
     setup: `
       m.setCursor(0, 1);
-      m.insertChordAtCursor({ notes: [{ q: 0, r: 0, pname: 'a', accid: '', oct: 4, midi: 69, colorHex: '#888', velocity: 80 }], duration: '4', dots: 0 });
+      m.insertChordAtCursor({ notes: [__key({ q: 0, r: 0, pname: 'a', accid: '', oct: 4, midi: 69, colorHex: '#888', velocity: 80 })], duration: '4', dots: 0 });
       m.insertMeasureAt(1);
       let cc = m.getMeasureStartCursor(1, 1); m.setCursor(cc, 1);
-      m.insertChordAtCursor({ notes: [{ q: 0, r: 1, pname: 'e', accid: '', oct: 5, midi: 76, colorHex: '#888', velocity: 80 }], duration: '4', dots: 0 });
+      m.insertChordAtCursor({ notes: [__key({ q: 0, r: 1, pname: 'e', accid: '', oct: 5, midi: 76, colorHex: '#888', velocity: 80 })], duration: '4', dots: 0 });
       m.insertMeasureAt(2);
       cc = m.getMeasureStartCursor(1, 2); m.setCursor(cc, 1);
-      m.insertChordAtCursor({ notes: [{ q: 1, r: 0, pname: 'c', accid: 's', oct: 5, midi: 73, colorHex: '#888', velocity: 80 }], duration: '4', dots: 0 });
+      m.insertChordAtCursor({ notes: [__key({ q: 1, r: 0, pname: 'c', accid: 's', oct: 5, midi: 73, colorHex: '#888', velocity: 80 })], duration: '4', dots: 0 });
       m.toggleRepeatStartAt(0);
       m.toggleRepeatEndAt(1);
       m.toggleEndingAt(1);  /* m2 → 1st ending (it carries rptend) */
@@ -79,8 +79,8 @@ export const FIXTURES = {
   ottava_shifts_pitch: {
     setup: `
       m.setCursor(0, 1);
-      m.insertChordAtCursor({ notes: [{ q: 0, r: 0, pname: 'a', accid: '', oct: 4, midi: 69, colorHex: '#888', velocity: 80 }], duration: '4', dots: 0 });
-      m.insertChordAtCursor({ notes: [{ q: 0, r: 1, pname: 'e', accid: '', oct: 5, midi: 76, colorHex: '#888', velocity: 80 }], duration: '4', dots: 0 });
+      m.insertChordAtCursor({ notes: [__key({ q: 0, r: 0, pname: 'a', accid: '', oct: 4, midi: 69, colorHex: '#888', velocity: 80 })], duration: '4', dots: 0 });
+      m.insertChordAtCursor({ notes: [__key({ q: 0, r: 1, pname: 'e', accid: '', oct: 5, midi: 76, colorHex: '#888', velocity: 80 })], duration: '4', dots: 0 });
       m.setCursor(0, 1);
     `,
     setupKeys: [
@@ -98,7 +98,7 @@ export const FIXTURES = {
   section_header: {
     setup: `
       m.setCursor(0, 1);
-      m.insertChordAtCursor({ notes: [{ q: 0, r: 0, pname: 'a', accid: '', oct: 4, midi: 69, colorHex: '#888', velocity: 80 }], duration: '1', dots: 0 });
+      m.insertChordAtCursor({ notes: [__key({ q: 0, r: 0, pname: 'a', accid: '', oct: 4, midi: 69, colorHex: '#888', velocity: 80 })], duration: '1', dots: 0 });
       m.appendMeasure();
       const cc = m.getMeasureStartCursor(1, 1); m.setCursor(cc, 1);
       document.dispatchEvent(new KeyboardEvent('keydown', { key: 'H', ctrlKey: true, shiftKey: true, bubbles: true }));
@@ -129,7 +129,7 @@ export const FIXTURES = {
       for (let i = 0; i < 4; i++) m.insertRestAtCursor({ duration: '4', dots: 0 });
       m.appendMeasure();
       const cc = m.getMeasureStartCursor(1, 1); m.setCursor(cc, 1);
-      m.insertChordAtCursor({ notes: [{ q: 0, r: 0, pname: 'a', accid: '', oct: 4, midi: 69, colorHex: '#888', velocity: 80 }], duration: '4', dots: 0 });
+      m.insertChordAtCursor({ notes: [__key({ q: 0, r: 0, pname: 'a', accid: '', oct: 4, midi: 69, colorHex: '#888', velocity: 80 })], duration: '4', dots: 0 });
       m.setCursor(m.getMeasureStartCursor(1, 1), 1);
     `,
     setupKeys: [{ key: 'b', ctrl: true }],
@@ -140,9 +140,9 @@ export const FIXTURES = {
   section_overflow_wraps: {
     setup: `
       m.setCursor(0, 1);
-      m.insertChordAtCursor({ notes: [{ q: 0, r: 0, pname: 'a', accid: '', oct: 4, midi: 69, colorHex: '#888', velocity: 80 }], duration: '1', dots: 0 });
+      m.insertChordAtCursor({ notes: [__key({ q: 0, r: 0, pname: 'a', accid: '', oct: 4, midi: 69, colorHex: '#888', velocity: 80 })], duration: '1', dots: 0 });
       for (let i = 0; i < 16; i++) m.appendMeasure();
-      for (let mi = 1; mi <= 16; mi++) { const cc = m.getMeasureStartCursor(1, mi); m.setCursor(cc, 1); for (let k = 0; k < 4; k++) m.insertChordAtCursor({ notes: [{ q: 0, r: 0, pname: 'c', accid: '', oct: 4, midi: 60, colorHex: '#888', velocity: 80 }], duration: '4', dots: 0 }); }
+      for (let mi = 1; mi <= 16; mi++) { const cc = m.getMeasureStartCursor(1, mi); m.setCursor(cc, 1); for (let k = 0; k < 4; k++) m.insertChordAtCursor({ notes: [__key({ q: 0, r: 0, pname: 'c', accid: '', oct: 4, midi: 60, colorHex: '#888', velocity: 80 })], duration: '4', dots: 0 }); }
       m.setSectionHeaderAt(1, 'II');
     `,
   },
@@ -151,9 +151,9 @@ export const FIXTURES = {
   pagebreak_overflow_wraps: {
     setup: `
       m.setCursor(0, 1);
-      m.insertChordAtCursor({ notes: [{ q: 0, r: 0, pname: 'a', accid: '', oct: 4, midi: 69, colorHex: '#888', velocity: 80 }], duration: '1', dots: 0 });
+      m.insertChordAtCursor({ notes: [__key({ q: 0, r: 0, pname: 'a', accid: '', oct: 4, midi: 69, colorHex: '#888', velocity: 80 })], duration: '1', dots: 0 });
       for (let i = 0; i < 16; i++) m.appendMeasure();
-      for (let mi = 1; mi <= 16; mi++) { const cc = m.getMeasureStartCursor(1, mi); m.setCursor(cc, 1); for (let k = 0; k < 4; k++) m.insertChordAtCursor({ notes: [{ q: 0, r: 0, pname: 'c', accid: '', oct: 4, midi: 60, colorHex: '#888', velocity: 80 }], duration: '4', dots: 0 }); }
+      for (let mi = 1; mi <= 16; mi++) { const cc = m.getMeasureStartCursor(1, mi); m.setCursor(cc, 1); for (let k = 0; k < 4; k++) m.insertChordAtCursor({ notes: [__key({ q: 0, r: 0, pname: 'c', accid: '', oct: 4, midi: 60, colorHex: '#888', velocity: 80 })], duration: '4', dots: 0 }); }
       m.togglePageBreakAt(1);
     `,
   },
@@ -162,10 +162,10 @@ export const FIXTURES = {
   ctrlM_keeps_section_bar: {
     setup: `
       m.setCursor(0, 1);
-      m.insertChordAtCursor({ notes: [{ q: 0, r: 0, pname: 'a', accid: '', oct: 4, midi: 69, colorHex: '#888', velocity: 80 }], duration: '1', dots: 0 });
+      m.insertChordAtCursor({ notes: [__key({ q: 0, r: 0, pname: 'a', accid: '', oct: 4, midi: 69, colorHex: '#888', velocity: 80 })], duration: '1', dots: 0 });
       m.appendMeasure();
       const cc = m.getMeasureStartCursor(1, 1); m.setCursor(cc, 1);
-      m.insertChordAtCursor({ notes: [{ q: 1, r: 0, pname: 'c', accid: 's', oct: 5, midi: 73, colorHex: '#888', velocity: 80 }], duration: '1', dots: 0 });
+      m.insertChordAtCursor({ notes: [__key({ q: 1, r: 0, pname: 'c', accid: 's', oct: 5, midi: 73, colorHex: '#888', velocity: 80 })], duration: '1', dots: 0 });
       m.setSectionHeaderAt(1, 'II');
       m.setCursor(m.getMeasureStartCursor(1, 0), 1);
     `,
@@ -216,7 +216,7 @@ export const ASSERTIONS = {
       expr: `(() => {
         const m = window.__hkl_composer.model;
         const evs = window.__hkl_composer.buildPlayback(m).filter(e => e.notes.length > 0);
-        const qs = evs.map(e => e.notes[0].q + '/' + e.notes[0].r);
+        const qs = evs.map(e => __cell(e.notes[0]).q + '/' + __cell(e.notes[0]).r);
         // m1=0/0, m2=0/1, m3=1/0  → expect 0/0, 0/1, 0/0, 1/0
         const want = ['0/0', '0/1', '0/0', '1/0'].join(',');
         return qs.join(',') === want ? { ok: true } : { ok: false, detail: 'order=' + qs.join(',') };
@@ -247,7 +247,7 @@ export const ASSERTIONS = {
       expr: `(() => {
         const m = window.__hkl_composer.model;
         const evs = window.__hkl_composer.buildPlayback(m).filter(e => e.notes.length > 0);
-        const qs = evs.map(e => e.notes[0].q);
+        const qs = evs.map(e => __cell(e.notes[0]).q);
         return (qs.length === 2 && qs[0] === 3 && qs[1] === 3)
           ? { ok: true } : { ok: false, detail: 'q=' + qs.join(',') };
       })()` },

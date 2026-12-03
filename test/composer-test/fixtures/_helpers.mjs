@@ -1,7 +1,7 @@
 // Shared fixture helpers: snippet builders and assertion-expression factories
 // used by more than one category module.
 
-export const A_NOTE = `{ q: 0, r: 0, pname: 'a', accid: '', oct: 3, midi: 57, colorHex: '#888', velocity: 80 }`;
+export const A_NOTE = `__key({ q: 0, r: 0, pname: 'a', accid: '', oct: 3, midi: 57, colorHex: '#888', velocity: 80 })`;
 
 /* Music-text font faces (2026-10-19). Verovio writes the @font-face for SMuFL
  * text (a metronome mark's note glyph) into the SVG of the window that draws
@@ -29,7 +29,7 @@ export const FILL_M1_4Q_V1 = `
   for (let i = 0; i < 4; i++) m.insertRestAtCursor({ duration: '4', dots: 0 });
 `;
 
-export const A4 = `{ q: 0, r: 0, pname: 'a', accid: '', oct: 3, midi: 57, colorHex: '#888', velocity: 80 }`;
+export const A4 = `__key({ q: 0, r: 0, pname: 'a', accid: '', oct: 3, midi: 57, colorHex: '#888', velocity: 80 })`;
 
 /* ── Layer-cursor assertions (LAYER_CURSOR group) ──────────────────────────────
    Shape-agnostic on purpose (`stops` or the legacy `moments`), so the same
@@ -100,4 +100,15 @@ export const lcAssert = (body) => `(async () => {
   } catch (e) {
     return { ok: false, detail: String(e && e.stack || e) };
   }
+})()`;
+
+/* Composer sets a reference on HKL in one way only: `set-reference-note`, the
+   note before the cursor. Nothing about a key signature is sent (until
+   2026-12-03 its tonic was, as `set-score-ref`, HKL's home ref). An assertion
+   expression: it reads every message Composer sent since the mock's last
+   reset, of any type, and passes when none of them is a reference. */
+export const NO_REF_SENT = `(async () => {
+  await new Promise((res) => setTimeout(res, 60));
+  const refs = window.__bridgeMock.all().map((c) => c.type).filter((t) => /ref/i.test(t));
+  return refs.length === 0 ? { ok: true } : { ok: false, detail: 'sent: ' + refs.join(', ') };
 })()`;

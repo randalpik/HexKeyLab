@@ -11,8 +11,8 @@ import { type ComposerModel, type Voice, MEI_NS } from '../model/index.js';
 import type { SelectionState, Staff } from './selection.js';
 import { beatBoundariesInVoice } from './selection.js';
 import { realTicks, isGrace } from '../model/ticks.js';
-import { isPresetMapping, type Mapping } from '@hkl/shared/mapping.js';
-import { anchorIn, convertNote, type NoteFrame } from '@hkl/shared/convert.js';
+import { PITCH_ATTR } from '@hkl/notation/note-record.js';
+import { carryLayoutStates, adoptLayoutStates } from '@hkl/notation/layout-table.js';
 
 const HKL_NS = 'https://hexkeylab.com/ns/mei';
 const CLIPBOARD_LOCAL = 'clipboard';
@@ -194,11 +194,6 @@ export function serializeClipboard(model: ComposerModel, sel: SelectionState): s
   const doc = document.implementation.createDocument(HKL_NS, 'hkl:clipboard', null);
   const root = doc.documentElement;
   root.setAttributeNS('http://www.w3.org/2000/xmlns/', 'xmlns', MEI_NS);
-  /* The source score's note-name mapping: data-q/data-r are in its frame.
-     Implicit when Euler (the default). */
-  const mapping = model.getLayoutReq().mapping;
-  if (mapping !== 'euler') root.setAttribute('mapping', mapping);
-
   if (sel.kind === 'beat') {
     const boundaries = beatBoundariesInVoice(model, sel.voice);
     const lo = boundaries[sel.first];
@@ -242,19 +237,21 @@ export function serializeClipboard(model: ComposerModel, sel: SelectionState): s
       root.appendChild(eWrap);
     }
   }
+  /* A note is its record, so a copy needs no conversion wherever it lands.
+     What it does need is its layout state, which it names by a row id of this
+     score's table: the rows go with it. */
+  carryLayoutStates(root, model.getDoc());
   return new XMLSerializer().serializeToString(doc);
 }
 
 /** Parse an <hkl:clipboard> fragment back into ClipboardContents. Returns
  *  null on parse failure or non-HKL root. */
-/** Parse clipboard text into contents whose note coordinates are in `dest`'s
- *  frame. A paste across scores of different mappings converts each note by
- *  pitch (`convertNote`, @hkl/shared/convert.js: the key of its MIDI note with
- *  the closest pitch, the whole lattice, never dropped). The clipboard carries
- *  its mapping and nothing else of its layout, so the source is read in the
- *  destination's tuning, with the home band `dest`'s has in that mapping. */
-export function parseClipboard(text: string, dest: NoteFrame): ClipboardContents | null {
-  const destMapping = dest.mapping;
+/** Parse clipboard text into contents for the score `dest`. A note is its
+ *  record, so it is pasted as it was copied, from whatever layout and into
+ *  whatever score; its layout state is re-interned in `dest`'s table
+ *  (adoptLayoutStates). Text whose notes carry no record (written by a version
+ *  whose notes were lattice cells) is not a clipboard this version reads. */
+export function parseClipboard(text: string, dest: Document): ClipboardContents | null {
   if (!text || !text.trim()) return null;
   let doc: Document;
   try {
@@ -265,18 +262,10 @@ export function parseClipboard(text: string, dest: NoteFrame): ClipboardContents
   if (doc.querySelector('parsererror')) return null;
   const root = doc.documentElement;
   if (!root || root.namespaceURI !== HKL_NS || root.localName !== CLIPBOARD_LOCAL) return null;
-  const srcRaw = root.getAttribute('mapping');
-  const srcMapping: Mapping = isPresetMapping(srcRaw) ? srcRaw : 'euler';
-  if (srcMapping !== destMapping) {
-    const src: NoteFrame = { ...dest, mapping: srcMapping, anchor: anchorIn(dest.anchor, destMapping, srcMapping) };
-    for (const n of Array.from(root.getElementsByTagNameNS(MEI_NS, 'note'))) {
-      const qs = n.getAttribute('data-q'), rs = n.getAttribute('data-r');
-      if (qs === null || rs === null) continue;
-      const [q, r] = convertNote(parseInt(qs, 10), parseInt(rs, 10), src, dest)!;
-      n.setAttribute('data-q', String(q));
-      n.setAttribute('data-r', String(r));
-    }
+  for (const n of Array.from(root.getElementsByTagNameNS(MEI_NS, 'note'))) {
+    if (!n.hasAttribute(PITCH_ATTR)) return null;
   }
+  adoptLayoutStates(root, dest);
   const kind = root.getAttribute('kind');
   if (kind === 'beat') {
     const voiceRaw = parseInt(root.getAttribute('voice') ?? '1', 10);

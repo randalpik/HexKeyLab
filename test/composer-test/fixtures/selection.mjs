@@ -9,7 +9,7 @@ import {
 /* One A4. Spelled out so the whole-measure-empties fixtures can fill a bar with
    NOTES — cutting RESTS yields rests either way, so a rest-filled bar cannot
    tell "refilled with rests" from "left empty". */
-const A4_NOTE = `{ q: 0, r: 0, pname: 'a', accid: '', oct: 4, midi: 69, colorHex: '#888', velocity: 80 }`;
+const A4_NOTE = `__key({ q: 0, r: 0, pname: 'a', accid: '', oct: 4, midi: 69, colorHex: '#888', velocity: 80 })`;
 
 const FILL_M1_4N_V1 = `
   m.setCursor(0, 1);

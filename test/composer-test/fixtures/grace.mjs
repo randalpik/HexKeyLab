@@ -7,13 +7,13 @@
 // coincidence (the performance fixtures' convention), on its real Euler cell
 // (accidental glyphs are spelled from the cell).
 
-const C5 = `{ q: 2, r: 1, pname: 'c', accid: '', oct: 5, midi: 72, colorHex: '#ff0000', lightColorHex: '#ff0000', velocity: 80 }`;
-const D5 = `{ q: -1, r: 3, pname: 'd', accid: '', oct: 5, midi: 74, colorHex: '#00ff00', lightColorHex: '#00ff00', velocity: 80 }`;
-const E5 = `{ q: 3, r: 1, pname: 'e', accid: '', oct: 5, midi: 76, colorHex: '#0000ff', lightColorHex: '#0000ff', velocity: 80 }`;
-const F5 = `{ q: 5, r: 0, pname: 'f', accid: '', oct: 5, midi: 77, colorHex: '#ff00ff', lightColorHex: '#ff00ff', velocity: 80 }`;
-const FS4 = `{ q: -10, r: 7, pname: 'f', accid: 's', oct: 4, midi: 66, colorHex: '#888', velocity: 80 }`;
-const F4 = `{ q: 2, r: 0, pname: 'f', accid: '', oct: 4, midi: 65, colorHex: '#888', velocity: 80 }`;
-const G3 = `{ q: -4, r: 2, pname: 'g', accid: '', oct: 3, midi: 55, colorHex: '#ffff00', lightColorHex: '#ffff00', velocity: 80 }`;
+const C5 = `__key({ q: 2, r: 1, pname: 'c', accid: '', oct: 5, midi: 72, colorHex: '#ff0000', lightColorHex: '#ff0000', velocity: 80 })`;
+const D5 = `__key({ q: -1, r: 3, pname: 'd', accid: '', oct: 5, midi: 74, colorHex: '#00ff00', lightColorHex: '#00ff00', velocity: 80 })`;
+const E5 = `__key({ q: 3, r: 1, pname: 'e', accid: '', oct: 5, midi: 76, colorHex: '#0000ff', lightColorHex: '#0000ff', velocity: 80 })`;
+const F5 = `__key({ q: 5, r: 0, pname: 'f', accid: '', oct: 5, midi: 77, colorHex: '#ff00ff', lightColorHex: '#ff00ff', velocity: 80 })`;
+const FS4 = `__key({ q: -10, r: 7, pname: 'f', accid: 's', oct: 4, midi: 66, colorHex: '#888', velocity: 80 })`;
+const F4 = `__key({ q: 2, r: 0, pname: 'f', accid: '', oct: 4, midi: 65, colorHex: '#888', velocity: 80 })`;
+const G3 = `__key({ q: -4, r: 2, pname: 'g', accid: '', oct: 3, midi: 55, colorHex: '#ffff00', lightColorHex: '#ffff00', velocity: 80 })`;
 
 /* In-page setup helpers: `ins(note, dur)` enters a one-note chord at the
    cursor; `grace()` makes the element just entered a grace (cursor past it). */
@@ -70,12 +70,12 @@ const G_LIB = `
   const evOf = (evs, id) => evs.find((e) => e.meiId === id);
   const fmtEv = (e) => e ? (e.meiId + '@' + (e.atMs / T).toFixed(2) + 'T+' + (e.durationMs / T).toFixed(2) + 'T') : 'none';
   const near = (a, b) => Math.abs(a - b) < 0.5;
-  /* Performance: strike an element's own cell + color; bars as meiId@edge. */
+  /* Performance: strike an element's own pitch; bars as meiId@edge. */
   const P = H.__performance;
   const strikeId = (id) => {
     const el = doc.querySelector('[*|id="' + id + '"]');
     const n = el.localName === 'chord' ? el.querySelector('note') : el;
-    return P.strike({ q: +n.getAttribute('data-q'), r: +n.getAttribute('data-r'), pname: 'c', accid: '', oct: 4, midi: 60,
+    return P.strike({ pitch: n.getAttribute('data-pitch'), invert: n.getAttribute('data-inv') === '1', fifth: -3, pname: 'c', accid: '', oct: 4, midi: 60,
       colorHex: n.getAttribute('color'), lightColorHex: '#888', velocity: 80 });
   };
   const bar = (v) => { const b = P.bars()[v]; return b ? b.meiId + '@' + b.edge : 'none'; };
@@ -429,7 +429,7 @@ export const FIXTURES = {
   /* HEJI on: a septimal F♯ grace draws its accidental pair at grace size. */
   grace_heji: {
     setup: `${S}
-      m.setLayoutReq({ tuningMode: '7' });
+      window.__bridgeMock.setLayout({ mode: '7' });
       m.setHejiEnabled(true);
       m.setCursor(0, 1);
       ins(${FS4}, '8'); grace(); ins(${C5}, '4');

@@ -1,6 +1,6 @@
 // Lattice color palette — pure data tables. Shared between HKL (lattice
-// rendering, MIDI feedback, screen readback) and HKC (notehead colors via
-// data-q/data-r → resolved color through the bridge). No runtime state, no
+// rendering, MIDI feedback, screen readback) and HKC (notehead colors, from
+// a note's pitch record). No runtime state, no
 // tuning dependency — the color function (pitch → hue) is keycolor.ts.
 //
 // A hue is a light / dark pair plus its ink on paper (`hueC`). A hue CYCLE is an ordered list of

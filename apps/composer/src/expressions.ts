@@ -967,75 +967,27 @@ function seedDefaults(cfg: Element, doc: Document): void {
     level.setAttribute('velocity', String(DEFAULT_DYNAMIC_MAP[name]));
     dm.appendChild(level);
   }
-  /* layoutReq — the tuning mode pinned by this score. Default '5' (Ptolemaic)
-     matches HKL's default tuning so legacy files without the block load as
-     Ptolemaic, which is what they almost certainly were entered in. */
-  let lr = childInHklNs(cfg, 'layoutReq');
-  if (!lr) {
-    lr = doc.createElementNS(HKL_NS, 'hkl:layoutReq');
-    lr.setAttribute('tuningMode', '5');
-    cfg.appendChild(lr);
-  }
 }
 
-/** What the score pins about HKL's layout: tuning mode, note-name mapping
- *  (the coordinate frame of every note's data-q/data-r) and banding. The
- *  reference note is DERIVED from the key signature at the current position
- *  (see cursor/refNote.ts), never stored. Legacy files carry `refQ`/`refR`
- *  here; those attributes are simply never read, so no migration is needed.
- *  Files without a `mapping` attribute are Euler; without `banded`, banded.
- *  The mapping is one of the eight presets: a score never stores a custom
- *  layout id (docs/decisions.md, "Composer converts from custom layouts"). */
-export interface LayoutReq {
-  tuningMode: TuningMode;
-  mapping: PresetMapping;
-  banded: boolean;
-}
-
-function isTuningMode(s: string): s is TuningMode {
-  return (TUNING_MODES as ReadonlyArray<string>).indexOf(s) >= 0;
-}
-
-/** Read the score's required layout from <hkl:layoutReq>. Returns Ptolemaic
- *  defaults if the block is missing or malformed — but seedDefaults runs on
- *  every load, so this fallback is purely defensive. */
-export function getLayoutReq(doc: Document): LayoutReq {
+/** The layout a legacy `.hkc` pinned in its header (`<hkl:layoutReq>`): the
+ *  tuning mode, note-name mapping and banding its notes' cells were in. Reads
+ *  the block and removes it, for the one-time migration of those cells to note
+ *  records (ComposerModel.migrateLegacyCells); a score written since holds no
+ *  such block, and null is returned. A block without `tuningMode` is
+ *  Ptolemaic, without `mapping` Euler, without `banded` banded, as such files
+ *  always read. Its `refQ` / `refR`, where an older file still has them, were
+ *  never read. */
+export function takeLegacyLayout(doc: Document): { mode: TuningMode; mapping: PresetMapping; banded: boolean } | null {
   const cfg = findHklConfig(doc);
-  if (cfg) {
-    const lr = childInHklNs(cfg, 'layoutReq');
-    if (lr) {
-      const m = lr.getAttribute('tuningMode') ?? '5';
-      const map = lr.getAttribute('mapping');
-      return {
-        tuningMode: isTuningMode(m) ? m : '5',
-        mapping: isPresetMapping(map) ? map : 'euler',
-        banded: lr.getAttribute('banded') !== 'false',
-      };
-    }
-  }
-  return { tuningMode: '5', mapping: 'euler', banded: true };
-}
-
-/** Write the score's required layout. Creates the block via ensureExtMetaConfig
- *  + seedDefaults if missing, then overwrites the attrs in place. */
-export function setLayoutReq(doc: Document, req: LayoutReq): void {
-  const cfg = ensureExtMetaConfig(doc);
-  let lr = childInHklNs(cfg, 'layoutReq');
-  if (!lr) {
-    lr = doc.createElementNS(HKL_NS, 'hkl:layoutReq');
-    cfg.appendChild(lr);
-  }
-  lr.setAttribute('tuningMode', req.tuningMode);
-  /* Euler is the default and stays implicit, so Euler scores serialize exactly
-     as they did before mappings existed. */
-  if (isPresetMapping(req.mapping) && req.mapping !== 'euler') lr.setAttribute('mapping', req.mapping);
-  else lr.removeAttribute('mapping'); /* also guards untyped callers that omit it */
-  /* likewise banded: only an unbanded score carries the attribute */
-  if (req.banded === false) lr.setAttribute('banded', 'false');
-  else lr.removeAttribute('banded');
-  /* Legacy ref attributes are dead weight — drop them as documents are saved. */
-  lr.removeAttribute('refQ');
-  lr.removeAttribute('refR');
+  const lr = cfg ? childInHklNs(cfg, 'layoutReq') : null;
+  if (!cfg || !lr) return null;
+  const m = lr.getAttribute('tuningMode') ?? '5', map = lr.getAttribute('mapping');
+  cfg.removeChild(lr);
+  return {
+    mode: (TUNING_MODES as ReadonlyArray<string>).indexOf(m) >= 0 ? m as TuningMode : '5',
+    mapping: isPresetMapping(map) ? map : 'euler',
+    banded: lr.getAttribute('banded') !== 'false',
+  };
 }
 
 /** Document-level "show HEJI accidentals" flag, stored on <hkl:config>.

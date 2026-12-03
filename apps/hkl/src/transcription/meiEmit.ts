@@ -1,8 +1,9 @@
 // MEI (.hkc) emission. Builds a grand-staff Composer-native document from the
 // voiced score: treble → staff 1 / layer 1, bass → staff 2 / layer 1 (layer 2
 // of each staff is left empty; Composer fills measure-width placeholders on
-// load). Noteheads carry data-q/data-r lattice identity + a pre-darkened color,
-// spelled via the same shared chain Composer's buildNoteElement uses.
+// load). Each notehead carries its note record and spelling (what its key
+// sounded under the recording's layout) and its colors, and names the
+// recording's layout as the state it was entered in.
 //
 // The head / hkl:config / scoreDef skeleton and the note/chord/rest builders
 // come from @hkl/notation/mei-build — the single source of truth for the .hkc
@@ -22,42 +23,24 @@ import {
   buildChordElement,
   buildRestElement,
   buildScoreSkeletonXml,
+  noteSpecAt,
   type NoteSpec,
   type Duration,
   type Dots,
 } from '@hkl/notation/mei-build.js';
-import { noteName, keyOctave, parseNote, accToVal } from '@hkl/shared/notes.js';
-import { coordToMidi } from '@hkl/shared/freq.js';
-import { inkColorHex, lightSourceHex } from '@hkl/shared/keycolor.js';
+import { internLayoutState } from '@hkl/notation/layout-table.js';
 
 export interface EmitMeiOpts {
   title: string;
   numerator: number;
 }
 
-/** Spell a lattice cell into a NoteSpec, mirroring Composer's buildNoteElement
- *  input (count-form accidental of any magnitude — Composer collapses to the
- *  right glyph stack). The score is in the recording's mapping, so the cell is
- *  written as played, spelled and colored under the recording's own layout
- *  (the snapshot, not HKL's live tuning), as Composer would color it. */
-function noteSpecFromCoord(q: number, r: number, snapshot: LayoutSnapshot): NoteSpec {
-  const { tuning: mode, mapping, anchor, banded } = snapshot;
-  const parsed = parseNote(noteName(q, r, mapping, anchor, banded));
-  const alter = accToVal(parsed.acc);
-  const accid = alter === 0 ? '' : (alter > 0 ? 's' : 'f').repeat(Math.abs(alter));
-  return {
-    q,
-    r,
-    pname: parsed.letter.toLowerCase() as NoteSpec['pname'],
-    accid,
-    oct: keyOctave(q, r, mapping, anchor, banded),
-    midi: coordToMidi(q, r, mapping),
-    colorHex: inkColorHex(q, r, mode, mapping, anchor, banded),
-    /* Bake the bright "light source" variant too, so the transcribed .hkc
-       renders correctly in dark theme (Composer's dark mode / HKL's Composer
-       view) instead of falling back to a lossy hue-merging brightness filter. */
-    lightColorHex: lightSourceHex(q, r, mode, mapping, anchor, banded),
-  };
+/** The note a recorded cell sounded: its record, spelling and colors under
+ *  the recording's own layout (the snapshot, not HKL's live tuning), naming
+ *  that layout's row `layout` of the score's state table. */
+function noteSpecFromCoord(q: number, r: number, snapshot: LayoutSnapshot, layout: string): NoteSpec {
+  const spec = noteSpecAt(q, r, { mode: snapshot.tuning, mapping: snapshot.mapping, anchor: snapshot.anchor, banded: snapshot.banded });
+  return { ...spec, layout };
 }
 
 /** Apply an MEI tie token to a note or to every inner note of a chord. */
@@ -88,6 +71,7 @@ function emitVoiceBar(
   notes: QNote[],
   carryTie: { v: boolean },
   snapshot: LayoutSnapshot,
+  layout: string,
 ): void {
   for (const q of notes) {
     if (q.isRest || q.pitches.length === 0) {
@@ -101,7 +85,7 @@ function emitVoiceBar(
       continue;
     }
 
-    const specs = q.coords.map((c) => noteSpecFromCoord(c.q, c.r, snapshot));
+    const specs = q.coords.map((c) => noteSpecFromCoord(c.q, c.r, snapshot, layout));
     for (const a of q.atoms) {
       const incoming = carryTie.v;
       const outgoing = a.notation.tied;
@@ -128,9 +112,9 @@ export function emitMei(
   const num = Math.max(1, Math.round(opts.numerator));
 
   /* Reuse the shared skeleton for head / hkl:config / scoreDef, then rebuild
-     the section with one measure per bar. No ref is emitted: recording coords
-     are origin-relative to A3=220, and Composer derives the ref from the key
-     signature anyway. */
+     the section with one measure per bar. Every note names one layout state,
+     the recording's mode, mapping and banding. It has no ref and no alignment:
+     a take does not record either, and a sync leaves alone what a state lacks. */
   const skeleton = buildScoreSkeletonXml({
     title: opts.title,
     composer: 'HexKeyLab',
@@ -138,9 +122,9 @@ export function emitMei(
     meterCount: num,
     meterUnit: 4,
     tempoBpm: bpm,
-    layoutReq: { tuningMode: snapshot.tuning, mapping: snapshot.mapping, banded: snapshot.banded },
   });
   const doc = new DOMParser().parseFromString(skeleton, 'application/xml');
+  const layout = internLayoutState(doc, { mode: snapshot.tuning, mapping: snapshot.mapping, banded: snapshot.banded });
   const section = doc.querySelector('section');
   if (!section) throw new Error('mei skeleton missing <section>');
   while (section.firstChild) section.removeChild(section.firstChild);
@@ -168,13 +152,13 @@ export function emitMei(
 
     const s1 = el(doc, 'staff', { n: 1, 'xml:id': newId('s') });
     const s1l1 = el(doc, 'layer', { n: 1, 'xml:id': newId('l') });
-    emitVoiceBar(doc, s1l1, voiced.treble.filter((q) => barOf(q) === bar), trebleCarry, snapshot);
+    emitVoiceBar(doc, s1l1, voiced.treble.filter((q) => barOf(q) === bar), trebleCarry, snapshot, layout);
     s1.appendChild(s1l1);
     s1.appendChild(el(doc, 'layer', { n: 2, 'xml:id': newId('l') }));
 
     const s2 = el(doc, 'staff', { n: 2, 'xml:id': newId('s') });
     const s2l1 = el(doc, 'layer', { n: 1, 'xml:id': newId('l') });
-    emitVoiceBar(doc, s2l1, voiced.bass.filter((q) => barOf(q) === bar), bassCarry, snapshot);
+    emitVoiceBar(doc, s2l1, voiced.bass.filter((q) => barOf(q) === bar), bassCarry, snapshot, layout);
     s2.appendChild(s2l1);
     s2.appendChild(el(doc, 'layer', { n: 2, 'xml:id': newId('l') }));
 

@@ -4,8 +4,7 @@
 // "Show staff notation" checkbox; Verovio's WASM is loaded lazily on first
 // actual render, so the inset costs nothing until enabled.
 
-import { selection } from '../state/selection.js';
-import { tuning } from '../state/tuning.js';
+import { litKeys } from '../state/selection.js';
 import { resolveNoteSpec, type NoteSpec } from '../tuning/spell.js';
 import { buildChordMei } from '@hkl/notation/chord-mei.js';
 import { renderMeiToContainer } from '@hkl/notation/verovio.js';
@@ -38,7 +37,7 @@ export function renderStaffInset(): void {
 async function doRender(container: HTMLElement): Promise<void> {
   const seq = ++renderSeq;
   const notes: NoteSpec[] = [];
-  for (const id of selection.selectedKeys) {
+  for (const id of litKeys()) {
     const ci = id.indexOf(',');
     if (ci < 0) continue;
     const q = +id.slice(0, ci);
@@ -55,7 +54,7 @@ async function doRender(container: HTMLElement): Promise<void> {
      the 'dark' theme repaints noteheads from the latter (the ink variant is
      unreadable on dark). */
   const dark = cbChecked('cbStaffDark');
-  const mei = buildChordMei(notes, tuning.mode, tuning.mapping, tuning.anchor, tuning.banded, cbChecked('cbHeji'));
+  const mei = buildChordMei(notes, cbChecked('cbHeji'));
   await renderMeiToContainer(mei, container, { theme: dark ? 'dark' : 'light' });
   /* A newer render was requested while Verovio was loading — let it own the
      final DOM write so we don't clobber it with stale content. */

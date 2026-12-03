@@ -12143,3 +12143,67 @@ The loud end's remaining unevenness is the whole-tick press time, which HKL cann
 **Not verified**: by any gate. Nothing under `test/` drives the frame's scroll, so the check is Max's, playing a two-voice passage in Performance mode.
 
 **Where**: `apps/hkl/src/render/composer-frame.ts` (`scrollToId`, `forwardInView`); docs/architecture/hkl.md → Composer view; docs/architecture/composer.md → Performance mode.
+
+## A Composer playback sounds pitches, and keeps its own lit keys (2026-12-03, Max)
+
+**Context**: the first built step of scores that hold notes from any layout (a note is its record: architecture.md → The note record). Max's requirement: Composer plays any note at its pitch through HKL whether or not a key for it exists on the current lattice, and a playback must not change how a live key press behaves.
+
+**Picked**:
+- Every note of a `play-score` is a pitch from arrival on. Its voice is filed under the pitch (`~` + `pitchKey`) and keeps it whatever HKL's layout does afterwards.
+- The key that sounds the pitch in the live layout lights, searched over the whole lattice by solving from the tuning (Max: not only inside the outline), the one nearest the home ref when several do (Max). No key, no light; the note still sounds.
+- The playback's lit keys are their own set, `selection.playbackKeys`. Drawing, the analysis box, the staff inset, the OBS overlay and Piano output read the union; `syncAudio`, the pedals, Clear and the transpose buttons read the player's set (Max, after the doubling below was shown to him).
+- A cell on the wire is still accepted and converted on arrival, so the Composer of this date plays through the new path unchanged.
+
+**Why the separate set and not a guard**: with voices filed under pitches, `syncAudio` would have started a live voice on every playback-lit key at the next key press. A guard in `syncAudio` fixes that reader and leaves the others (sostenuto, Clear, the mapping switch) to be found one by one.
+
+**Claude's choices, not ruled on**: a light compares pitch only, not the inversion flag (a note entered on an inverted layout lights the key that sounds it on a plain one); the score's pedal no longer consults a live sostenuto lock when it defers a note-off; `held-keys` stays unsent during a playback.
+
+**What it gives up**:
+- A layout change during a playback no longer retunes the notes already sounding, and the notes still to come keep the pitch they had when Play was pressed.
+- A `.hkr` recording made during a Composer playback no longer contains the playback's notes.
+- Piano output sends only the pitches the live layout has a key for (Max: Piano output keeps following keys).
+
+**Unchanged**: the score's pedal still sustains keys the player releases while it is down (it is a source of HKL's one damper); `.hkr` playback, which lights through the player's set as before; `packages/engine`, which was already addressed by frequency.
+
+**Where**: `apps/hkl/src/bridge/hkl-side.ts` (the scheduler, `relightPlayback`), `audio/engine.ts` (`noteOnPitch`, `startVoice`), `state/selection.ts` (`playbackKeys`, `litKeys`), `types.ts` (`isLiveVoice`), `packages/bridge/src/protocol.ts` (`PitchRef`, `PlaybackNote`); gate `test/hkl-midi/playback-voices.mjs`; docs/architecture/hkl.md → Composer playback: pitches and lights.
+
+## A Composer score holds notes from any layout: a note is its pitch record (2026-12-03, Max)
+
+**Context**: until this date a score pinned one tuning and one mapping (`<hkl:layoutReq>`), a note was a lattice cell of that layout (`data-q` / `data-r`), and in Syntonic and Polysyntonic its home band came from the key signature of its measure. HKL had to be in the score's layout to enter or play a note, and a layout switch mid-piece (what the pedal macros are for, docs/local/pedal-macros.md) could not be written down. The plan and Max's rulings are in docs/local/composer-absolute-notes.md; the playback half is the entry above.
+
+**Picked (Max's rulings)**:
+- A note is the pitch its key sounded: a just note its exponent vector over 2, 3, 5, 7, an Equal note its MIDI note, each with whether its layout was inverted (architecture.md → The note record). Spelling, color, comma arrows and playback follow from the record. No property of a score is a tuning, a mapping, a banding or a home band.
+- A note names the layout state it was entered in (`{ mode, mapping, banded, alignment?, ref? }`), as provenance. Any mapping can be stored, a layout-builder custom one included.
+- HKL's layout follows a score in two ways only, each applying one note's state through `applyLayoutState`: *Sync automatically* (the first note's, on a score load or a fresh connection) and the *Sync layout* button (the note at the cursor). The ref goes to the manual slot.
+- Removed: the score-ref tier (a key signature's tonic as HKL's home ref; the home ref is Ctrl+click, else A3), the ✓/⚠ layout indicator, the prompt at note entry, the layout gate before playback, key-signature anchoring, and Tuning and Mapping in Setup. The code that converts a score between layouts stays in the tree (`notation/retune.ts`, `coordForSpelling`), unreachable.
+- The comma adjustment is a literal syntonic comma on the record, bounded by nothing; an Equal note refuses it.
+- Performance mode matches on the record: a just note on its vector and its layout's orientation, an Equal note on its MIDI note; color is not compared.
+- A legacy `.hkc` migrates on load, exactly: each cell becomes the record it sounded under the file's layout and its measure's key, with that layout and the key's tonic as its state's ref. It is the last place a key signature decides a pitch.
+- The first note, for a load sync, is the note of the lowest voice number at the first moment that has any note; the note at the cursor is the one before it, else the first after.
+
+**Claude's choices, not ruled on**:
+- *The file*: `data-pitch` (`pitchKey` text), `data-inv`, `data-fifth` (the spelling's place on the line of fifths, since a record does not determine its spelling and `@accid` caps at ±3), `data-layout` (a row id of `<hkl:config><hkl:layouts>`). Rows are interned by value; the live document keeps a row an undo might need again and a saved file holds only the rows its notes name. A trill's other note is `data-hkl-trill-pitch`. The rendered SVG carries no cell attributes.
+- *The wire*: a note crosses the bridge as its pitch, spelling and colors, with no cell (`ResolvedNote`). `held-keys` carries HKL's layout state and is the only layout message; `tuning-changed`, `hkl-layout-state`, `footprint-changed`, `set-score-ref`, `layout-req-changed` and `apply-layout` are gone, and a `play-score` no longer accepts a cell (the entry above kept that form for the transition). `PROTOCOL_VERSION` stays 1: nothing reads it, and both apps are served from one build.
+- *Sync*: turning *Sync automatically* on applies nothing by itself; the next load does. A synced ref persists like a Ctrl+click (`prefs.manualRef`); one outside the 88-key range is reported and not set, the rest of the state applied. A *Sync layout* answer with no state (no note, or an import's) is reported in HKL's info line. A load with no state is silent.
+- *The cursor note* (`set-reference-note`, piano outline only) is a pitch; HKL places it on the key of the live layout that sounds it, nearest the home ref, and ignores a pitch the layout has no key for.
+- *Chords*: two notes of a chord are the same note when pitch, orientation and spelling are all equal; a chord is ordered by nominal MIDI note.
+- *String harmonics*: which harmonic a diamond is comes from the two notes' nominal MIDI notes (5 semitones, 4), and the sounding pitch is an exact multiple of the reference's or the diamond's record.
+- *The comma keys keep their directions*: `Alt+←` raises and `Alt+→` lowers, as each did in a Ptolemaic score when the command was a hop on the lattice (Euler `(+7, −4)` for `Alt+→`: 80/81 wherever the note kept its name, recomputed 2026-12-03). The Help entry and the user guide said the reverse; both are corrected to the behavior. Swapping the keys instead is a one-line change in `input.ts` if Max prefers the old wording.
+- *A legacy note with no cell* (an import's) becomes an Equal note from its spelling, with no state, so every note has a record. Clipboard text written by a version whose notes were cells is not read.
+- *MusicXML import* writes Equal notes directly; its key-center plumbing, which chose cells, is removed.
+- *A transcription* writes the recording's own layout, a custom one included, so the rule of 2026-11-09 ("Composer converts from custom layouts": Chromatic or Park, not pitch-exact for every inverted layout) no longer applies to it.
+- Phase 4's matcher landed with phase 2, since its expected notes come from the playback events.
+
+**What it gives up**:
+- A key-signature edit no longer re-sounds, re-arrows or recolors the notes it governs in Syntonic and Polysyntonic, and HKL's keyboard no longer centers on the key at Composer's cursor or follows key changes in playback. The ref moves on a sync or a Ctrl+click.
+- A score cannot be converted to another tuning or mapping from Setup, so a MusicXML import stays Equal until a later conversion feature.
+- Nothing tells the player that HKL's layout differs from the one a passage was written in; *Sync layout* is how to get it back.
+- A note can sit in a score with no key on the lattice in front of the player, and the comma adjustment can make one.
+- A `.hkc` saved from this date is not readable by an earlier build, and by nothing else that reads cells: `tools/obs-trim/align.py` (local) is not ported (docs/local/obs-trim.md).
+- In Performance mode a strike must be the written pitch, comma for comma, where a same-name key of the right color used to do.
+
+**Unchanged**: `.hkr` recordings and their playback (coordinates, as before); the `piano` outline's cursor-note ref; instrument following on the *Sync automatically* checkbox; `packages/engine` and what it bundles from `packages/shared`.
+
+**Not verified**: the new fixtures were not run against the code before the change (the work replaced the format they test; the baseline was the suite's 765/765 on unmodified code). No gate drives a real Lumatone or two real tabs through a sync; `test/hkl-midi/ref-centering.mjs` posts Composer's messages on the bridge channel.
+
+**Where**: `packages/shared/src/record.ts`, `layout-state.ts`; `packages/notation/src/note-record.ts`, `layout-table.ts`, `mei-build.ts`, `accidentals.ts`, `heji-render.ts`; `packages/bridge/src/protocol.ts`; `apps/composer/src/model/` (`migrateLegacyCells`, `recolorNotes`), `main.ts` (`sendScoreLayout`, `firstNoteLayout`), `cursor/refNote.ts`, `notation/scTranspose.ts`, `render/playback.ts`, `render/performance.ts`, `selection/clipboard.ts`, `importMusicXml.ts`, `setupDialog.ts`; `apps/hkl/src/ui/layout-state.ts`, `bridge/hkl-side.ts`, `state/reference.ts`, `transcription/`. Fixtures: `test/composer-test/fixtures/records.mjs`, `syntonic.mjs`; gates: `test/note-record/oracle.mjs`, `test/hkl-midi/ref-centering.mjs`, `test/transcription-roundtrip/run.mjs`.

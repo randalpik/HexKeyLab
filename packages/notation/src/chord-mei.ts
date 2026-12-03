@@ -8,11 +8,11 @@
 // so transformDocForHeji draws its arrow (the isolated-chord analog of
 // Composer's computeAccidentalDisplay comma-natural rule — no measure carry).
 
-import type { TuningMode } from '@hkl/shared/freq.js';
-import type { Mapping } from '@hkl/shared/mapping.js';
-import { hejiCommasFor } from '@hkl/shared/heji.js';
+import { hejiCommasOfRecord } from '@hkl/shared/heji.js';
+import { recordFromKey } from '@hkl/shared/record.js';
 import { alterFromCount, tokenFromAlter } from './accidentals.js';
 import { transformDocForHeji } from './heji-render.js';
+import { PITCH_ATTR, INV_ATTR, FIFTH_ATTR } from './note-record.js';
 
 const MEI_NS = 'http://www.music-encoding.org/ns/mei';
 const MIDDLE_C = 60;
@@ -20,8 +20,11 @@ const MIDDLE_C = 60;
 /** One note to place on the staff. Structurally a subset of the bridge's
  *  ResolvedNote, so HKL's resolveNoteSpec output is directly usable. */
 export interface StaffChordNote {
-  q: number;
-  r: number;
+  /** `pitchKey` of the note's record, its layout's inversion, and the
+   *  spelling's place on the line of fifths (note-record.ts). */
+  pitch: string;
+  invert?: boolean;
+  fifth: number;
   pname: string;   // 'a'..'g'
   accid: string;   // count-form: '', 's', 'ff', 'sss', 'n' …
   oct: number;
@@ -38,39 +41,40 @@ function escapeAttr(s: string): string {
     .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
 
-function noteXml(n: StaffChordNote, mode: TuningMode, mapping: Mapping, anchor: number, banded: boolean, hejiEnabled: boolean): string {
+function noteXml(n: StaffChordNote, hejiEnabled: boolean): string {
   const alter = alterFromCount(n.accid);
   let token = alter !== 0 ? tokenFromAlter(alter) : null;
   if (hejiEnabled && !token) {
-    const { syn5, sept7 } = hejiCommasFor(mode, n.q, n.r, mapping, anchor, banded);
+    const rec = recordFromKey(n.pitch, !!n.invert);
+    const commas = rec ? hejiCommasOfRecord(rec, n.fifth) : null;
     /* Comma on a conventionally-natural note: force an explicit natural so the
        HEJI transform sees an @accid and renders the arrow/hook on it. */
-    if (syn5 !== 0 || sept7 !== 0) token = 'n';
+    if (commas && (commas.syn5 !== 0 || commas.sept7 !== 0)) token = 'n';
   }
   const accidAttr = token ? ` accid="${token}"` : '';
   const lightAttr = n.lightColorHex ? ` data-light-color="${escapeAttr(n.lightColorHex)}"` : '';
   return `<note pname="${n.pname}" oct="${n.oct}" color="${escapeAttr(n.colorHex)}"${lightAttr}`
-    + ` data-q="${n.q}" data-r="${n.r}" data-anchor="${anchor}"${accidAttr}/>`;
+    + ` ${PITCH_ATTR}="${escapeAttr(n.pitch)}"${n.invert ? ` ${INV_ATTR}="1"` : ''} ${FIFTH_ATTR}="${n.fifth}"${accidAttr}/>`;
 }
 
 /** Build the content of one staff layer: a whole-note chord, a single whole
  *  note, or an invisible whole-measure space when the staff has no notes (no
  *  rest glyph — this is a live chord view, not an engraved score). */
-function staffContent(notes: StaffChordNote[], mode: TuningMode, mapping: Mapping, anchor: number, banded: boolean, hejiEnabled: boolean): string {
+function staffContent(notes: StaffChordNote[], hejiEnabled: boolean): string {
   if (notes.length === 0) return '<space dur="1"/>';
   if (notes.length === 1) {
     /* Single note still needs dur="1" (whole note). */
-    return noteXml(notes[0], mode, mapping, anchor, banded, hejiEnabled).replace('<note ', '<note dur="1" ');
+    return noteXml(notes[0], hejiEnabled).replace('<note ', '<note dur="1" ');
   }
-  const inner = notes.map(n => noteXml(n, mode, mapping, anchor, banded, hejiEnabled)).join('');
+  const inner = notes.map(n => noteXml(n, hejiEnabled)).join('');
   return `<chord dur="1">${inner}</chord>`;
 }
 
 /** Serialize the held notes into a one-measure grand-staff MEI string, with the
- *  HEJI/stack accidental transform applied (render-only — (q, r) stays truth).
+ *  HEJI/stack accidental transform applied (render-only).
  *  Assumes at least one note; an empty selection should clear the inset
  *  upstream rather than render an empty staff. */
-export function buildChordMei(notes: StaffChordNote[], mode: TuningMode, mapping: Mapping, anchor: number, banded: boolean, hejiEnabled: boolean): string {
+export function buildChordMei(notes: StaffChordNote[], hejiEnabled: boolean): string {
   const sorted = [...notes].sort((a, b) => a.midi - b.midi);
   const treble = sorted.filter(n => n.midi >= MIDDLE_C);
   const bass = sorted.filter(n => n.midi < MIDDLE_C);
@@ -87,14 +91,14 @@ export function buildChordMei(notes: StaffChordNote[], mode: TuningMode, mapping
     </scoreDef>
     <section>
       <measure n="1" right="single">
-        <staff n="1"><layer n="1">${staffContent(treble, mode, mapping, anchor, banded, hejiEnabled)}</layer></staff>
-        <staff n="2"><layer n="1">${staffContent(bass, mode, mapping, anchor, banded, hejiEnabled)}</layer></staff>
+        <staff n="1"><layer n="1">${staffContent(treble, hejiEnabled)}</layer></staff>
+        <staff n="2"><layer n="1">${staffContent(bass, hejiEnabled)}</layer></staff>
       </measure>
     </section>
   </score></mdiv></body></music>
 </mei>`;
 
   const doc = new DOMParser().parseFromString(xml, 'application/xml');
-  transformDocForHeji(doc, mode, mapping, banded, hejiEnabled);
+  transformDocForHeji(doc, hejiEnabled);
   return new XMLSerializer().serializeToString(doc);
 }

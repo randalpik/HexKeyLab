@@ -4,13 +4,16 @@
  * `elementHasTie*` read from existing elements. */
 
 import type { ResolvedNote } from '@hkl/bridge/protocol.js';
-import { coordToMidi } from '@hkl/shared/freq.js';
-import type { Mapping } from '@hkl/shared/mapping.js';
-import { getNoteAlter } from '@hkl/notation/accidentals.js';
+import type { LayoutState } from '@hkl/shared/layout-state.js';
+import { noteAlter } from '@hkl/notation/accidentals.js';
+import { noteRecord, noteFifth } from '@hkl/notation/note-record.js';
+import { internLayoutState, layoutStateOfNote } from '@hkl/notation/layout-table.js';
 import {
   buildNoteElement as meiBuildNote,
   buildChordElement as meiBuildChord,
   buildRestElement as meiBuildRest,
+  noteSpecOf,
+  type NoteSpec,
 } from '@hkl/notation/mei-build.js';
 import {
   el,
@@ -24,25 +27,37 @@ import {
   type Dots,
 } from './index.js';
 
+/** A note Composer writes into a score: the spelled note HKL resolved (its
+ *  record, spelling and colors), and the layout state it was entered in, when
+ *  it has one. The state travels with the note: a held key's is HKL's layout
+ *  at that moment, a note re-built from the score keeps the one it had. */
+export type ScoreNote = ResolvedNote & { state?: LayoutState | null };
+
 /* The note/chord/rest builders live in @hkl/notation/mei-build (shared with
-   HKL's transcription emitter). These thin wrappers pin the Composer-facing
-   signatures (ChordInput / RestInput / ResolvedNote); ResolvedNote is
-   structurally a NoteSpec, so it passes straight through. The tuplet-placeholder
-   and extract* helpers below stay Composer-side — they lean on the cursor/tuplet
-   machinery and tick math that don't belong in the shared package. */
+   HKL's transcription emitter). These wrappers pin the Composer-facing
+   signatures (ChordInput / RestInput / ScoreNote) and intern each note's layout
+   state in the document's table, so the element names its row. The
+   tuplet-placeholder and extract* helpers below stay Composer-side — they lean
+   on the cursor/tuplet machinery and tick math that don't belong in the shared
+   package. */
+
+function specOf(doc: Document, n: ScoreNote): NoteSpec {
+  const { state, velocity: _velocity, ...spec } = n;
+  return state ? { ...spec, layout: internLayoutState(doc, state) } : spec;
+}
 
 export function buildChordElement(doc: Document, input: ChordInput): Element {
-  return meiBuildChord(doc, input);
+  return meiBuildChord(doc, { ...input, notes: input.notes.map((n) => specOf(doc, n)) });
 }
 
 export function buildNoteElement(
   doc: Document,
-  n: ResolvedNote,
+  n: ScoreNote,
   dur: Duration,
   dots: Dots,
   inChord = false,
 ): Element {
-  return meiBuildNote(doc, n, dur, dots, inChord);
+  return meiBuildNote(doc, specOf(doc, n), dur, dots, inChord);
 }
 
 export function buildRestElement(doc: Document, input: RestInput): Element {
@@ -109,27 +124,34 @@ export function extractNoteElements(elem: Element): Element[] {
   return [];
 }
 
-export function extractResolvedFromElement(elem: Element, mapping: Mapping): ResolvedNote[] {
-  const noteEls = extractNoteElements(elem);
-  return noteEls.map((n) => {
-    const q = parseInt(n.getAttribute('data-q') ?? '0', 10);
-    const r = parseInt(n.getAttribute('data-r') ?? '0', 10);
-    const pname = (n.getAttribute('pname') ?? 'c') as ResolvedNote['pname'];
-    /* Reconstruct the count-form accidental string from whatever form the
-       note carries (@accid attr, @accid.ges, or <accid> children). */
-    const alter = getNoteAlter(n);
-    const accid = alter === 0 ? '' : (alter > 0 ? 's' : 'f').repeat(Math.abs(alter));
-    const oct = parseInt(n.getAttribute('oct') ?? '4', 10);
-    const colorHex = n.getAttribute('color') ?? '#000000';
-    /* Light-theme/dark-theme notehead colors. Older .hkc docs predate
-       data-light-color; fall back to the ink color so a re-insert round-trips
-       without inventing a brighter variant we can't derive here. */
-    const lightColorHex = n.getAttribute('data-light-color') ?? colorHex;
-    /* MIDI is not used by buildChordElement except for sort order; reconstruct
-       from coords in the score's mapping. */
-    const midi = coordToMidi(q, r, mapping);
-    return { q, r, pname, accid, oct, midi, colorHex, lightColorHex, velocity: 80 };
-  });
+/** The notes of a <note> / <chord> as Composer writes them, for re-building
+ *  the element elsewhere (a duration change, a grace toggle, a move): each
+ *  with its record, spelling, colors and layout state as stored. A note with
+ *  no record (none exists after load) is skipped. */
+export function extractResolvedFromElement(elem: Element): ScoreNote[] {
+  const out: ScoreNote[] = [];
+  for (const n of extractNoteElements(elem)) {
+    const rec = noteRecord(n), fifth = noteFifth(n);
+    if (!rec || fifth === null) continue;
+    const spec = noteSpecOf(rec, fifth);
+    /* What the element shows wins over what its record derives, so a re-build
+       never changes a note on the page: its letter and octave as stored, and
+       its colors (an import's plain black notehead is not its record's). */
+    const alter = noteAlter(n);
+    const colorHex = n.getAttribute('color') ?? spec.colorHex;
+    out.push({
+      ...spec,
+      invert: rec.invert,
+      pname: (n.getAttribute('pname') ?? spec.pname) as ResolvedNote['pname'],
+      oct: parseInt(n.getAttribute('oct') ?? String(spec.oct), 10),
+      accid: alter === 0 ? '' : (alter > 0 ? 's' : 'f').repeat(Math.abs(alter)),
+      colorHex,
+      lightColorHex: n.getAttribute('data-light-color') ?? colorHex,
+      velocity: 80,
+      state: layoutStateOfNote(n),
+    });
+  }
+  return out;
 }
 
 /** True when any inner note has an outgoing tie ('i' or 'm'). */

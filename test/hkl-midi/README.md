@@ -342,7 +342,7 @@ node test/hkl-midi/anchor.mjs   # requires `pnpm dev`; exits non-zero on failure
 Behavioral gate for the anchor (home band) the live app derives from the
 reference tiers (docs/architecture.md → Tuning modes, Syntonic / Polysyntonic): a Ctrl+click re-anchors and re-pitches
 in place with one deferred fan-out; a composer-source selection never moves it;
-the score-ref drives it unless a manual selection overrides; `setAnchorOverride`
+the manual selection is the only home ref besides A3; `setAnchorOverride`
 pins and releases it; piano input stays in `k = 0` bands; a mid-take re-anchor
 writes `a` on the next note-on; outside S/Y nothing reads it. **Run it before
 declaring any change to `state/reference.ts`, the 88-cell picker, or recording
@@ -356,11 +356,18 @@ node test/hkl-midi/ref-centering.mjs   # requires `pnpm dev`; exits non-zero on 
 
 Behavioral gate for the one-authority reference state (docs/architecture.md →
 Ref-driven layout shift): walks every path that moves a ref tier — a real
-Ctrl+click on the canvas and Composer's `set-reference-note` / `set-score-ref` /
-`composer-bye` / `apply-layout` on the live bridge channel, Sync on and off,
-outline and mapping switches — and checks after each that the effective ref is
-what the tiers call for and the view is centered on it (`view = kbAnchor =
-ref` outside the piano outline, banded or not). Includes a snap landing mid-slide,
+Ctrl+click on the canvas and Composer's `set-reference-note` (a pitch) /
+`score-layout` (a layout state, `load` and `sync`) / `composer-bye` on the live
+bridge channel, Sync automatically on and off, outline and mapping switches —
+and checks after each that the effective ref is what the tiers call for and the
+view is centered on it (`view = kbAnchor = ref` outside the piano outline,
+banded or not). It is also the gate for the two layout syncs on HKL's side: a
+loaded score's state applies only with Sync automatically on, turning the box
+on applies nothing, the Sync layout answer applies whatever the box says (its
+ref to the manual slot; a state without a ref leaves the ref; a null answer
+and an out-of-range ref change nothing), the button sends
+`request-cursor-layout`, and `held-keys` carries the live layout state.
+Includes a sync landing mid-slide,
 a far ref change (beyond one canvas) snapping instead of sliding, and the
 slide's expanded offscreen layer rebuilt at normal size when it lands.
 **Run it before declaring any change to `state/reference.ts`,
@@ -401,6 +408,34 @@ accepted and survives every tuning and banding switch; MIDI 21 and 108 pass and
 Polysyntonic, Vertical Freq and Piano rotations, refs across the range never
 change the canvas height and every footprint fits it. **Run it before declaring
 any change to ref validation, the picker, or `recomputeCanvasBounds` done.**
+
+## Composer playback voices and lights
+
+```sh
+node test/hkl-midi/playback-voices.mjs   # requires `pnpm dev`; exits non-zero on failure
+```
+
+Behavioral gate for Composer playback in HKL (docs/architecture/hkl.md →
+Composer playback: pitches and lights), driven through the live bridge channel
+with oscillator voices. A note sent by cell is filed under its pitch, sounds at
+the key's frequency and lights its key in `selection.playbackKeys`, leaving
+`selection.selectedKeys` empty; a note sent by pitch sounds whether or not the
+layout has a key for it (a 7-limit pitch in Ptolemaic, an Equal note in a just
+layout, a just note in Equal) and lights the key nearest the ref when several
+sound it; a tuning or ref change mid-note keeps the voice's pitch and moves the
+light. Live input during a playback: holding the key the score sounds gives two
+voices and the held one outlives the score's note-off; pressing another key
+starts exactly one voice; a sostenuto locks only held keys; a release and Clear
+leave the score's voice and light. Also the score's pedal (the deferred voice
+stays lit and never enters `audio.sustainedKeys`), a slur glide, a repeated
+pitch and stop mid-note. A console error fails the run. On the code before
+2026-12-03 5 of 49 checks passed. **Run it before declaring any change to the
+playback scheduler in `bridge/hkl-side.ts`, to `syncAudio`, `isLiveVoice`,
+`litKeys` or `relightPlayback` done.**
+
+The instrument-tagged voice form (`instr\0~pitch`) is covered only through
+`isLiveVoice`: the gate loads no sample set, and a per-event instrument plays
+only from a loaded one.
 
 ## Banded layout toggle
 

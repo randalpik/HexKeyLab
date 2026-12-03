@@ -17,7 +17,7 @@ import {
  * measure and line 2's first, so the spanner crosses the 1|2 system break. */
 const CROSS_SYS_DOC = `
   m.setCursor(0, 1);
-  const mk = (p, o) => ({ q: 0, r: 0, pname: p, accid: '', oct: o, midi: 57, colorHex: '#888', lightColorHex: '#fff', velocity: 80 });
+  const mk = (p, o) => (__key({ q: 0, r: 0, pname: p, accid: '', oct: o, midi: 57, colorHex: '#888', lightColorHex: '#fff', velocity: 80 }));
   for (let i = 0; i < 200; i++) {
     const high = (Math.floor(i / 4) % 2) === 0;
     m.insertChordAtCursor({ notes: [mk(high ? 'g' : 'b', high ? 6 : 4)], duration: '4', dots: 0 });
@@ -83,7 +83,7 @@ export const FIXTURES = {
   pageSystemSpliceEdit: {
     setup: `
       m.setCursor(0, 1);
-      const mk = (p, o) => ({ q: 0, r: 0, pname: p, accid: '', oct: o, midi: 57, colorHex: '#888', lightColorHex: '#fff', velocity: 80 });
+      const mk = (p, o) => (__key({ q: 0, r: 0, pname: p, accid: '', oct: o, midi: 57, colorHex: '#888', lightColorHex: '#fff', velocity: 80 }));
       for (let i = 0; i < 96; i++) {
         const high = (Math.floor(i / 4) % 2) === 0;
         m.insertChordAtCursor({ notes: [mk(high ? 'g' : 'b', high ? 6 : 4)], duration: '4', dots: 0 });
@@ -100,7 +100,7 @@ export const FIXTURES = {
   pageSpliceNoHostAttach: {
     setup: `
       m.setCursor(0, 1);
-      const mk = (p, o) => ({ q: 0, r: 0, pname: p, accid: '', oct: o, midi: 57, colorHex: '#888', lightColorHex: '#fff', velocity: 80 });
+      const mk = (p, o) => (__key({ q: 0, r: 0, pname: p, accid: '', oct: o, midi: 57, colorHex: '#888', lightColorHex: '#fff', velocity: 80 }));
       for (let i = 0; i < 96; i++) {
         const high = (Math.floor(i / 4) % 2) === 0;
         m.insertChordAtCursor({ notes: [mk(high ? 'g' : 'b', high ? 6 : 4)], duration: '4', dots: 0 });
@@ -117,7 +117,7 @@ export const FIXTURES = {
   pageSystemSpliceBottomExtent: {
     setup: `
       m.setCursor(0, 1);
-      const mk = (p, o) => ({ q: 0, r: 0, pname: p, accid: '', oct: o, midi: 57, colorHex: '#888', lightColorHex: '#fff', velocity: 80 });
+      const mk = (p, o) => (__key({ q: 0, r: 0, pname: p, accid: '', oct: o, midi: 57, colorHex: '#888', lightColorHex: '#fff', velocity: 80 }));
       for (let i = 0; i < 96; i++) {
         const high = (Math.floor(i / 4) % 2) === 0;
         m.insertChordAtCursor({ notes: [mk(high ? 'g' : 'b', high ? 6 : 4)], duration: '4', dots: 0 });
@@ -132,7 +132,7 @@ export const FIXTURES = {
   pageSystemSpliceDyCascade: {
     setup: `
       m.setCursor(0, 1);
-      const mk = (p, o) => ({ q: 0, r: 0, pname: p, accid: '', oct: o, midi: 57, colorHex: '#888', lightColorHex: '#fff', velocity: 80 });
+      const mk = (p, o) => (__key({ q: 0, r: 0, pname: p, accid: '', oct: o, midi: 57, colorHex: '#888', lightColorHex: '#fff', velocity: 80 }));
       for (let i = 0; i < 96; i++) {
         const high = (Math.floor(i / 4) % 2) === 0;
         m.insertChordAtCursor({ notes: [mk(high ? 'g' : 'b', high ? 6 : 4)], duration: '4', dots: 0 });
@@ -150,7 +150,7 @@ export const FIXTURES = {
   pageSectionHeaderCascade: {
     setup: `
       m.setCursor(0, 1);
-      const mk = (p, o) => ({ q: 0, r: 0, pname: p, accid: '', oct: o, midi: 57, colorHex: '#888', lightColorHex: '#fff', velocity: 80 });
+      const mk = (p, o) => (__key({ q: 0, r: 0, pname: p, accid: '', oct: o, midi: 57, colorHex: '#888', lightColorHex: '#fff', velocity: 80 }));
       for (let i = 0; i < 200; i++) {
         const high = (Math.floor(i / 4) % 2) === 0;
         m.insertChordAtCursor({ notes: [mk(high ? 'g' : 'b', high ? 6 : 4)], duration: '4', dots: 0 });
@@ -169,7 +169,7 @@ export const FIXTURES = {
   pageSectionHeaderOwnLine: {
     setup: `
       m.setCursor(0, 1);
-      const mk = (p, o) => ({ q: 0, r: 0, pname: p, accid: '', oct: o, midi: 57, colorHex: '#888', lightColorHex: '#fff', velocity: 80 });
+      const mk = (p, o) => (__key({ q: 0, r: 0, pname: p, accid: '', oct: o, midi: 57, colorHex: '#888', lightColorHex: '#fff', velocity: 80 }));
       for (let i = 0; i < 200; i++) {
         const high = (Math.floor(i / 4) % 2) === 0;
         m.insertChordAtCursor({ notes: [mk(high ? 'g' : 'b', high ? 6 : 4)], duration: '4', dots: 0 });
@@ -189,7 +189,7 @@ export const FIXTURES = {
   pageScoreStartSplice: {
     setup: `
       m.setCursor(0, 1);
-      const mk = (p, o) => ({ q: 0, r: 0, pname: p, accid: '', oct: o, midi: 57, colorHex: '#888', lightColorHex: '#fff', velocity: 80 });
+      const mk = (p, o) => (__key({ q: 0, r: 0, pname: p, accid: '', oct: o, midi: 57, colorHex: '#888', lightColorHex: '#fff', velocity: 80 }));
       for (let i = 0; i < 96; i++) {
         const high = (Math.floor(i / 4) % 2) === 0;
         m.insertChordAtCursor({ notes: [mk(high ? 'g' : 'b', high ? 6 : 4)], duration: '4', dots: 0 });
@@ -209,7 +209,7 @@ export const FIXTURES = {
     setup: `
       m.setTimeSig(2, 2, { sym: 'cut', beatGroups: null });
       m.setCursor(0, 1);
-      const mk = (p, o) => ({ q: 0, r: 0, pname: p, accid: '', oct: o, midi: 57, colorHex: '#888', lightColorHex: '#fff', velocity: 80 });
+      const mk = (p, o) => (__key({ q: 0, r: 0, pname: p, accid: '', oct: o, midi: 57, colorHex: '#888', lightColorHex: '#fff', velocity: 80 }));
       for (let i = 0; i < 96; i++) {
         const high = (Math.floor(i / 4) % 2) === 0;
         m.insertChordAtCursor({ notes: [mk(high ? 'g' : 'b', high ? 6 : 4)], duration: '4', dots: 0 });
@@ -227,7 +227,7 @@ export const FIXTURES = {
     skipCursorTrace: true,
     setup: `
       m.setCursor(0, 1);
-      const mk = (p, o) => ({ q: 0, r: 0, pname: p, accid: '', oct: o, midi: 57, colorHex: '#888', lightColorHex: '#fff', velocity: 80 });
+      const mk = (p, o) => (__key({ q: 0, r: 0, pname: p, accid: '', oct: o, midi: 57, colorHex: '#888', lightColorHex: '#fff', velocity: 80 }));
       for (let i = 0; i < 96; i++) {
         const high = (Math.floor(i / 4) % 2) === 0;
         m.insertChordAtCursor({ notes: [mk(high ? 'g' : 'b', high ? 6 : 4)], duration: '4', dots: 0 });
@@ -247,7 +247,7 @@ export const FIXTURES = {
     skipCursorTrace: true,
     setup: `
       m.setCursor(0, 1);
-      const mk = (p, o) => ({ q: 0, r: 0, pname: p, accid: '', oct: o, midi: 57, colorHex: '#888', lightColorHex: '#fff', velocity: 80 });
+      const mk = (p, o) => (__key({ q: 0, r: 0, pname: p, accid: '', oct: o, midi: 57, colorHex: '#888', lightColorHex: '#fff', velocity: 80 }));
       for (let i = 0; i < 160; i++) {
         const high = (Math.floor(i / 4) % 2) === 0;
         m.insertChordAtCursor({ notes: [mk(high ? 'g' : 'b', high ? 6 : 4)], duration: '4', dots: 0 });
@@ -261,7 +261,7 @@ export const FIXTURES = {
     skipCursorTrace: true,
     setup: `
       m.setCursor(0, 1);
-      const mk = (p, o) => ({ q: 0, r: 0, pname: p, accid: '', oct: o, midi: 57, colorHex: '#888', lightColorHex: '#fff', velocity: 80 });
+      const mk = (p, o) => (__key({ q: 0, r: 0, pname: p, accid: '', oct: o, midi: 57, colorHex: '#888', lightColorHex: '#fff', velocity: 80 }));
       for (let i = 0; i < 160; i++) {
         const high = (Math.floor(i / 4) % 2) === 0;
         m.insertChordAtCursor({ notes: [mk(high ? 'g' : 'b', high ? 6 : 4)], duration: '4', dots: 0 });
@@ -278,7 +278,7 @@ export const FIXTURES = {
     skipCursorTrace: true,
     setup: `
       m.setCursor(0, 1);
-      const mk = (p, o) => ({ q: 0, r: 0, pname: p, accid: '', oct: o, midi: 57, colorHex: '#888', lightColorHex: '#fff', velocity: 80 });
+      const mk = (p, o) => (__key({ q: 0, r: 0, pname: p, accid: '', oct: o, midi: 57, colorHex: '#888', lightColorHex: '#fff', velocity: 80 }));
       for (let i = 0; i < 160; i++) {
         const high = (Math.floor(i / 4) % 2) === 0;
         m.insertChordAtCursor({ notes: [mk(high ? 'g' : 'b', high ? 6 : 4)], duration: '4', dots: 0 });
@@ -296,7 +296,7 @@ export const FIXTURES = {
   pageSystemSpliceCourtesySig: {
     setup: `
       m.setCursor(0, 1);
-      const mk = (p, o) => ({ q: 0, r: 0, pname: p, accid: '', oct: o, midi: 57, colorHex: '#888', lightColorHex: '#fff', velocity: 80 });
+      const mk = (p, o) => (__key({ q: 0, r: 0, pname: p, accid: '', oct: o, midi: 57, colorHex: '#888', lightColorHex: '#fff', velocity: 80 }));
       for (let i = 0; i < 200; i++) {
         const high = (Math.floor(i / 4) % 2) === 0;
         m.insertChordAtCursor({ notes: [mk(high ? 'g' : 'b', high ? 6 : 4)], duration: '4', dots: 0 });
@@ -315,7 +315,7 @@ export const FIXTURES = {
     skipCursorTrace: true,
     setup: `
       m.setCursor(0, 1);
-      const mk = (p, o) => ({ q: 0, r: 0, pname: p, accid: '', oct: o, midi: 57, colorHex: '#888', lightColorHex: '#fff', velocity: 80 });
+      const mk = (p, o) => (__key({ q: 0, r: 0, pname: p, accid: '', oct: o, midi: 57, colorHex: '#888', lightColorHex: '#fff', velocity: 80 }));
       for (let i = 0; i < 200; i++) {
         const high = (Math.floor(i / 4) % 2) === 0;
         m.insertChordAtCursor({ notes: [mk(high ? 'g' : 'b', high ? 6 : 4)], duration: '4', dots: 0 });
@@ -331,7 +331,7 @@ export const FIXTURES = {
   pageSystemSpliceCourtesyClefOtherStaff: {
     skipCursorTrace: true,
     setup: `
-      const mk = (p, o) => ({ q: 0, r: 0, pname: p, accid: '', oct: o, midi: 57, colorHex: '#888', lightColorHex: '#fff', velocity: 80 });
+      const mk = (p, o) => (__key({ q: 0, r: 0, pname: p, accid: '', oct: o, midi: 57, colorHex: '#888', lightColorHex: '#fff', velocity: 80 }));
       m.setCursor(0, 1);
       for (let i = 0; i < 200; i++) {
         const high = (Math.floor(i / 4) % 2) === 0;
@@ -357,7 +357,7 @@ export const FIXTURES = {
     skipCursorTrace: true,
     setup: `
       m.setCursor(0, 1);
-      const mk = (p, o) => ({ q: 0, r: 0, pname: p, accid: '', oct: o, midi: 57, colorHex: '#888', lightColorHex: '#fff', velocity: 80 });
+      const mk = (p, o) => (__key({ q: 0, r: 0, pname: p, accid: '', oct: o, midi: 57, colorHex: '#888', lightColorHex: '#fff', velocity: 80 }));
       for (let i = 0; i < 200; i++) {
         const high = (Math.floor(i / 4) % 2) === 0;
         m.insertChordAtCursor({ notes: [mk(high ? 'g' : 'b', high ? 6 : 4)], duration: '4', dots: 0 });
@@ -377,7 +377,7 @@ export const FIXTURES = {
     skipCursorTrace: true,
     setup: `
       m.setCursor(0, 1);
-      const mk = (p, o) => ({ q: 0, r: 0, pname: p, accid: '', oct: o, midi: 57, colorHex: '#888', lightColorHex: '#fff', velocity: 80 });
+      const mk = (p, o) => (__key({ q: 0, r: 0, pname: p, accid: '', oct: o, midi: 57, colorHex: '#888', lightColorHex: '#fff', velocity: 80 }));
       for (let i = 0; i < 200; i++) {
         const high = (Math.floor(i / 4) % 2) === 0;
         m.insertChordAtCursor({ notes: [mk(high ? 'g' : 'b', high ? 6 : 4)], duration: '4', dots: 0 });
@@ -398,7 +398,7 @@ export const FIXTURES = {
     skipCursorTrace: true,
     setup: `
       m.setCursor(0, 1);
-      const mk = (p, o) => ({ q: 0, r: 0, pname: p, accid: '', oct: o, midi: 57, colorHex: '#888', lightColorHex: '#fff', velocity: 80 });
+      const mk = (p, o) => (__key({ q: 0, r: 0, pname: p, accid: '', oct: o, midi: 57, colorHex: '#888', lightColorHex: '#fff', velocity: 80 }));
       for (let i = 0; i < 200; i++) {
         const high = (Math.floor(i / 4) % 2) === 0;
         m.insertChordAtCursor({ notes: [mk(high ? 'g' : 'b', high ? 6 : 4)], duration: '4', dots: 0 });
@@ -447,7 +447,7 @@ export const FIXTURES = {
     skipCursorTrace: true,
     setup: `
       m.setCursor(0, 1);
-      const mk = (p, o) => ({ q: 0, r: 0, pname: p, accid: '', oct: o, midi: 57, colorHex: '#888', lightColorHex: '#fff', velocity: 80 });
+      const mk = (p, o) => (__key({ q: 0, r: 0, pname: p, accid: '', oct: o, midi: 57, colorHex: '#888', lightColorHex: '#fff', velocity: 80 }));
       for (let i = 0; i < 64; i++) {
         m.insertChordAtCursor({ notes: [mk('g', 5)], duration: '4', dots: 0 });
       }
@@ -463,7 +463,7 @@ export const FIXTURES = {
   pageSystemSpliceEnsureMount: {
     setup: `
       m.setCursor(0, 1);
-      const mk = (p, o) => ({ q: 0, r: 0, pname: p, accid: '', oct: o, midi: 57, colorHex: '#888', lightColorHex: '#fff', velocity: 80 });
+      const mk = (p, o) => (__key({ q: 0, r: 0, pname: p, accid: '', oct: o, midi: 57, colorHex: '#888', lightColorHex: '#fff', velocity: 80 }));
       for (let i = 0; i < 400; i++) {
         const high = (Math.floor(i / 4) % 2) === 0;
         m.insertChordAtCursor({ notes: [mk(high ? 'g' : 'b', high ? 6 : 4)], duration: '4', dots: 0 });
@@ -483,7 +483,7 @@ export const FIXTURES = {
   pageSystemSpliceCascadeOverflow: {
     setup: `
       m.setCursor(0, 1);
-      const mk = (p, o) => ({ q: 0, r: 0, pname: p, accid: '', oct: o, midi: 57, colorHex: '#888', lightColorHex: '#fff', velocity: 80 });
+      const mk = (p, o) => (__key({ q: 0, r: 0, pname: p, accid: '', oct: o, midi: 57, colorHex: '#888', lightColorHex: '#fff', velocity: 80 }));
       for (let i = 0; i < 400; i++) {
         const high = (Math.floor(i / 4) % 2) === 0;
         m.insertChordAtCursor({ notes: [mk(high ? 'g' : 'b', high ? 6 : 4)], duration: '4', dots: 0 });
@@ -504,7 +504,7 @@ export const FIXTURES = {
   pageSpliceNewLineAtEnd: {
     setup: `
       m.setCursor(0, 1);
-      const mk = (p, o) => ({ q: 0, r: 0, pname: p, accid: '', oct: o, midi: 57, colorHex: '#888', lightColorHex: '#fff', velocity: 80 });
+      const mk = (p, o) => (__key({ q: 0, r: 0, pname: p, accid: '', oct: o, midi: 57, colorHex: '#888', lightColorHex: '#fff', velocity: 80 }));
       for (let i = 0; i < 96; i++) {
         const high = (Math.floor(i / 4) % 2) === 0;
         m.insertChordAtCursor({ notes: [mk(high ? 'g' : 'b', high ? 6 : 4)], duration: '4', dots: 0 });
@@ -520,7 +520,7 @@ export const FIXTURES = {
   pageSpliceNewPageAtEnd: {
     setup: `
       m.setCursor(0, 1);
-      const mk = (p, o) => ({ q: 0, r: 0, pname: p, accid: '', oct: o, midi: 57, colorHex: '#888', lightColorHex: '#fff', velocity: 80 });
+      const mk = (p, o) => (__key({ q: 0, r: 0, pname: p, accid: '', oct: o, midi: 57, colorHex: '#888', lightColorHex: '#fff', velocity: 80 }));
       for (let i = 0; i < 400; i++) {
         const high = (Math.floor(i / 4) % 2) === 0;
         m.insertChordAtCursor({ notes: [mk(high ? 'g' : 'b', high ? 6 : 4)], duration: '4', dots: 0 });
@@ -595,7 +595,7 @@ export const FIXTURES = {
   pageSpliceLineMerge: {
     setup: `
       m.setCursor(0, 1);
-      const mk = (p, o) => ({ q: 0, r: 0, pname: p, accid: '', oct: o, midi: 57, colorHex: '#888', lightColorHex: '#fff', velocity: 80 });
+      const mk = (p, o) => (__key({ q: 0, r: 0, pname: p, accid: '', oct: o, midi: 57, colorHex: '#888', lightColorHex: '#fff', velocity: 80 }));
       for (let i = 0; i < 96; i++) {
         const high = (Math.floor(i / 4) % 2) === 0;
         m.insertChordAtCursor({ notes: [mk(high ? 'g' : 'b', high ? 6 : 4)], duration: '4', dots: 0 });
@@ -612,7 +612,7 @@ export const FIXTURES = {
   pageSplicePageCollapse: {
     setup: `
       m.setCursor(0, 1);
-      const mk = (p, o) => ({ q: 0, r: 0, pname: p, accid: '', oct: o, midi: 57, colorHex: '#888', lightColorHex: '#fff', velocity: 80 });
+      const mk = (p, o) => (__key({ q: 0, r: 0, pname: p, accid: '', oct: o, midi: 57, colorHex: '#888', lightColorHex: '#fff', velocity: 80 }));
       for (let i = 0; i < 400; i++) {
         const high = (Math.floor(i / 4) % 2) === 0;
         m.insertChordAtCursor({ notes: [mk(high ? 'g' : 'b', high ? 6 : 4)], duration: '4', dots: 0 });
@@ -634,7 +634,7 @@ export const FIXTURES = {
   pageSectionHeaderOverflow: {
     setup: `
       m.setCursor(0, 1);
-      const mk = (p, o) => ({ q: 0, r: 0, pname: p, accid: '', oct: o, midi: 57, colorHex: '#888', lightColorHex: '#fff', velocity: 80 });
+      const mk = (p, o) => (__key({ q: 0, r: 0, pname: p, accid: '', oct: o, midi: 57, colorHex: '#888', lightColorHex: '#fff', velocity: 80 }));
       for (let i = 0; i < 400; i++) {
         const high = (Math.floor(i / 4) % 2) === 0;
         m.insertChordAtCursor({ notes: [mk(high ? 'g' : 'b', high ? 6 : 4)], duration: '4', dots: 0 });
@@ -652,7 +652,7 @@ export const FIXTURES = {
   pageSystemSpliceNoopSkip: {
     setup: `
       m.setCursor(0, 1);
-      const mk = (p, o) => ({ q: 0, r: 0, pname: p, accid: '', oct: o, midi: 57, colorHex: '#888', lightColorHex: '#fff', velocity: 80 });
+      const mk = (p, o) => (__key({ q: 0, r: 0, pname: p, accid: '', oct: o, midi: 57, colorHex: '#888', lightColorHex: '#fff', velocity: 80 }));
       for (let i = 0; i < 48; i++) {
         const high = (Math.floor(i / 4) % 2) === 0;
         m.insertChordAtCursor({ notes: [mk(high ? 'g' : 'b', high ? 6 : 4)], duration: '4', dots: 0 });
@@ -669,7 +669,7 @@ export const FIXTURES = {
   pagePlacementOwned: {
     setup: `
       m.setCursor(0, 1);
-      const mk = (p, o) => ({ q: 0, r: 0, pname: p, accid: '', oct: o, midi: 57, colorHex: '#888', lightColorHex: '#fff', velocity: 80 });
+      const mk = (p, o) => (__key({ q: 0, r: 0, pname: p, accid: '', oct: o, midi: 57, colorHex: '#888', lightColorHex: '#fff', velocity: 80 }));
       for (let i = 0; i < 400; i++) {
         const high = (Math.floor(i / 4) % 2) === 0;
         m.insertChordAtCursor({ notes: [mk(high ? 'g' : 'b', high ? 6 : 4)], duration: '4', dots: 0 });
@@ -695,7 +695,7 @@ export const FIXTURES = {
   pagePaginationIdentityUnderMountAndZoom: {
     setup: `
       m.setCursor(0, 1);
-      const mk = (p, o) => ({ q: 0, r: 0, pname: p, accid: '', oct: o, midi: 57, colorHex: '#888', lightColorHex: '#fff', velocity: 80 });
+      const mk = (p, o) => (__key({ q: 0, r: 0, pname: p, accid: '', oct: o, midi: 57, colorHex: '#888', lightColorHex: '#fff', velocity: 80 }));
       for (let i = 0; i < 400; i++) {
         const high = (Math.floor(i / 4) % 2) === 0;
         m.insertChordAtCursor({ notes: [mk(high ? 'g' : 'b', high ? 6 : 4)], duration: '4', dots: 0 });
@@ -717,7 +717,7 @@ export const FIXTURES = {
   pagePlacementTextTopped: {
     setup: `
       m.setCursor(0, 1);
-      const mk = (p, o) => ({ q: 0, r: 0, pname: p, accid: '', oct: o, midi: 57, colorHex: '#888', lightColorHex: '#fff', velocity: 80 });
+      const mk = (p, o) => (__key({ q: 0, r: 0, pname: p, accid: '', oct: o, midi: 57, colorHex: '#888', lightColorHex: '#fff', velocity: 80 }));
       for (let i = 0; i < 400; i++) {
         const high = (Math.floor(i / 4) % 2) === 0;
         m.insertChordAtCursor({ notes: [mk(high ? 'g' : 'b', high ? 6 : 4)], duration: '4', dots: 0 });
@@ -736,7 +736,7 @@ export const FIXTURES = {
   pageSpliceNoPbPins: {
     setup: `
       m.setCursor(0, 1);
-      const mk = (p, o) => ({ q: 0, r: 0, pname: p, accid: '', oct: o, midi: 57, colorHex: '#888', lightColorHex: '#fff', velocity: 80 });
+      const mk = (p, o) => (__key({ q: 0, r: 0, pname: p, accid: '', oct: o, midi: 57, colorHex: '#888', lightColorHex: '#fff', velocity: 80 }));
       for (let i = 0; i < 400; i++) {
         const high = (Math.floor(i / 4) % 2) === 0;
         m.insertChordAtCursor({ notes: [mk(high ? 'g' : 'b', high ? 6 : 4)], duration: '4', dots: 0 });
@@ -756,7 +756,7 @@ export const FIXTURES = {
   pageCascadePredictedFold: {
     setup: `
       m.setCursor(0, 1);
-      const mk = (p, o) => ({ q: 0, r: 0, pname: p, accid: '', oct: o, midi: 57, colorHex: '#888', lightColorHex: '#fff', velocity: 80 });
+      const mk = (p, o) => (__key({ q: 0, r: 0, pname: p, accid: '', oct: o, midi: 57, colorHex: '#888', lightColorHex: '#fff', velocity: 80 }));
       for (let i = 0; i < 400; i++) {
         const high = (Math.floor(i / 4) % 2) === 0;
         m.insertChordAtCursor({ notes: [mk(high ? 'g' : 'b', high ? 6 : 4)], duration: '4', dots: 0 });
@@ -775,7 +775,7 @@ export const FIXTURES = {
   pageCascadeArithmeticPastMount: {
     setup: `
       m.setCursor(0, 1);
-      const mk = (p, o) => ({ q: 0, r: 0, pname: p, accid: '', oct: o, midi: 57, colorHex: '#888', lightColorHex: '#fff', velocity: 80 });
+      const mk = (p, o) => (__key({ q: 0, r: 0, pname: p, accid: '', oct: o, midi: 57, colorHex: '#888', lightColorHex: '#fff', velocity: 80 }));
       for (let i = 0; i < 400; i++) {
         const high = (Math.floor(i / 4) % 2) === 0;
         m.insertChordAtCursor({ notes: [mk(high ? 'g' : 'b', high ? 6 : 4)], duration: '4', dots: 0 });
@@ -794,7 +794,7 @@ export const FIXTURES = {
   pageExtentsJobEditDuring: {
     setup: `
       m.setCursor(0, 1);
-      const mk = (p, o) => ({ q: 0, r: 0, pname: p, accid: '', oct: o, midi: 57, colorHex: '#888', lightColorHex: '#fff', velocity: 80 });
+      const mk = (p, o) => (__key({ q: 0, r: 0, pname: p, accid: '', oct: o, midi: 57, colorHex: '#888', lightColorHex: '#fff', velocity: 80 }));
       for (let i = 0; i < 400; i++) {
         const high = (Math.floor(i / 4) % 2) === 0;
         m.insertChordAtCursor({ notes: [mk(high ? 'g' : 'b', high ? 6 : 4)], duration: '4', dots: 0 });
@@ -812,7 +812,7 @@ export const FIXTURES = {
   pageExtentsJobScrollDuring: {
     setup: `
       m.setCursor(0, 1);
-      const mk = (p, o) => ({ q: 0, r: 0, pname: p, accid: '', oct: o, midi: 57, colorHex: '#888', lightColorHex: '#fff', velocity: 80 });
+      const mk = (p, o) => (__key({ q: 0, r: 0, pname: p, accid: '', oct: o, midi: 57, colorHex: '#888', lightColorHex: '#fff', velocity: 80 }));
       for (let i = 0; i < 400; i++) {
         const high = (Math.floor(i / 4) % 2) === 0;
         m.insertChordAtCursor({ notes: [mk(high ? 'g' : 'b', high ? 6 : 4)], duration: '4', dots: 0 });
@@ -835,7 +835,7 @@ export const FIXTURES = {
   pageSpliceClipsToMountedBand: {
     setup: `
       m.setCursor(0, 1);
-      const mk = (p, o) => ({ q: 0, r: 0, pname: p, accid: '', oct: o, midi: 57, colorHex: '#888', lightColorHex: '#fff', velocity: 80 });
+      const mk = (p, o) => (__key({ q: 0, r: 0, pname: p, accid: '', oct: o, midi: 57, colorHex: '#888', lightColorHex: '#fff', velocity: 80 }));
       for (let i = 0; i < 400; i++) {
         const high = (Math.floor(i / 4) % 2) === 0;
         m.insertChordAtCursor({ notes: [mk(high ? 'g' : 'b', high ? 6 : 4)], duration: '4', dots: 0 });
@@ -856,7 +856,7 @@ export const FIXTURES = {
   pageRenumberIsRedrawOnly: {
     setup: `
       m.setCursor(0, 1);
-      const mk = (p, o) => ({ q: 0, r: 0, pname: p, accid: '', oct: o, midi: 57, colorHex: '#888', lightColorHex: '#fff', velocity: 80 });
+      const mk = (p, o) => (__key({ q: 0, r: 0, pname: p, accid: '', oct: o, midi: 57, colorHex: '#888', lightColorHex: '#fff', velocity: 80 }));
       for (let i = 0; i < 400; i++) {
         const high = (Math.floor(i / 4) % 2) === 0;
         m.insertChordAtCursor({ notes: [mk(high ? 'g' : 'b', high ? 6 : 4)], duration: '4', dots: 0 });
@@ -875,7 +875,7 @@ export const FIXTURES = {
   pageExtentsJobWarmsDeferred: {
     setup: `
       m.setCursor(0, 1);
-      const mk = (p, o) => ({ q: 0, r: 0, pname: p, accid: '', oct: o, midi: 57, colorHex: '#888', lightColorHex: '#fff', velocity: 80 });
+      const mk = (p, o) => (__key({ q: 0, r: 0, pname: p, accid: '', oct: o, midi: 57, colorHex: '#888', lightColorHex: '#fff', velocity: 80 }));
       for (let i = 0; i < 400; i++) {
         const high = (Math.floor(i / 4) % 2) === 0;
         m.insertChordAtCursor({ notes: [mk(high ? 'g' : 'b', high ? 6 : 4)], duration: '4', dots: 0 });
@@ -1013,7 +1013,7 @@ export const ASSERTIONS = {
         }
         if (cur < 0) return { ok: false, detail: 'no note in the last measure to replace' };
         m.setCursor(cur, 1);
-        const deep = { q: 0, r: 0, pname: 'c', accid: '', oct: 1, midi: 24, colorHex: '#888', lightColorHex: '#fff', velocity: 80 };
+        const deep = __key({ q: 0, r: 0, pname: 'c', accid: '', oct: 1, midi: 24, colorHex: '#888', lightColorHex: '#fff', velocity: 80 });
         if (m.replaceChordAtCursor({ notes: [deep], duration: '4', dots: 0 }) === null) return { ok: false, detail: 'replace rejected' };
         /* Mark line 0's system: it is never replaced, so it survives a splice
            and disappears if a full refill render rebuilt the page DOM. */
@@ -1062,7 +1062,7 @@ export const ASSERTIONS = {
         const marker = document.querySelector('#score .score-page g.system');
         marker.setAttribute('data-hkl-test-marker', '1');
         m.setCursor(cur, 1);
-        const deep = { q: 0, r: 0, pname: 'c', accid: '', oct: 2, midi: 36, colorHex: '#888', lightColorHex: '#fff', velocity: 80 };
+        const deep = __key({ q: 0, r: 0, pname: 'c', accid: '', oct: 2, midi: 36, colorHex: '#888', lightColorHex: '#fff', velocity: 80 });
         if (m.replaceChordAtCursor({ notes: [deep], duration: '4', dots: 0 }) === null) return { ok: false, detail: 'replace rejected' };
         H.reRender();   /* HKL_INDEX_CHECK reference gate throws on divergence */
         if (ps.lastOutcome !== 'spliced') return { ok: false, detail: 'expected a splice, got "' + ps.lastOutcome + '" (' + ps.lastSkipReason + ')' };
@@ -1088,7 +1088,7 @@ export const ASSERTIONS = {
         for (let i = 0; i < 3 && !pb.ownershipActive(); i++) H.reRender();
         await window.__waitForRender();
         if (!pb.ownershipActive()) return { ok: false, detail: 'ownership not engaged (lastDeriveReason=' + pb.lastDeriveReason + ')' };
-        const mk = (p, o) => ({ q: 0, r: 0, pname: p, accid: '', oct: o, midi: 57, colorHex: '#888', lightColorHex: '#fff', velocity: 80 });
+        const mk = (p, o) => (__key({ q: 0, r: 0, pname: p, accid: '', oct: o, midi: 57, colorHex: '#888', lightColorHex: '#fff', velocity: 80 }));
         const title = document.querySelector('#score text.hkl-section-header');
         if (!title) return { ok: false, detail: 'no section title rendered' };
         if (!isFinite(Number(title.getAttribute('data-reserve')))) {
@@ -1190,7 +1190,7 @@ export const ASSERTIONS = {
         for (let i = 0; i < 3 && !pb.ownershipActive(); i++) H.reRender();
         await window.__waitForRender();
         if (!pb.ownershipActive()) return { ok: false, detail: 'ownership not engaged (lastDeriveReason=' + pb.lastDeriveReason + ')' };
-        const mk = (p, o) => ({ q: 0, r: 0, pname: p, accid: '', oct: o, midi: 57, colorHex: '#888', lightColorHex: '#fff', velocity: 80 });
+        const mk = (p, o) => (__key({ q: 0, r: 0, pname: p, accid: '', oct: o, midi: 57, colorHex: '#888', lightColorHex: '#fff', velocity: 80 }));
         const title0 = document.querySelector('#score text.hkl-section-header');
         if (!title0) return { ok: false, detail: 'no section title rendered' };
         /* Both attributes together ARE the placement rule; without them the
@@ -1308,7 +1308,7 @@ export const ASSERTIONS = {
         const marker = allSys[allSys.length - 1];
         marker.setAttribute('data-hkl-test-marker', '1');
         m.setCursor(cur, 1);
-        const deep = { q: 0, r: 0, pname: 'c', accid: '', oct: 2, midi: 36, colorHex: '#888', lightColorHex: '#fff', velocity: 80 };
+        const deep = __key({ q: 0, r: 0, pname: 'c', accid: '', oct: 2, midi: 36, colorHex: '#888', lightColorHex: '#fff', velocity: 80 });
         if (m.replaceChordAtCursor({ notes: [deep], duration: '4', dots: 0 }) === null) return { ok: false, detail: 'replace rejected' };
         H.reRender();   /* HKL_INDEX_CHECK verifies page 1 against a full re-engrave */
         if (ps.lastOutcome !== 'spliced') return { ok: false, detail: 'expected a splice, got "' + ps.lastOutcome + '" (' + ps.lastSkipReason + ')' };
@@ -2480,7 +2480,7 @@ export const ASSERTIONS = {
         if (!pb.ownershipActive()) return { ok: false, detail: 'ownership not engaged (lastDeriveReason=' + pb.lastDeriveReason + ')' };
         if (!pb.paginationOwned()) return { ok: false, detail: 'pagination not owned (pages=' + pb.pageStarts().length + ')' };
         const st0 = H.renderer['pageVirt'];
-        const mk = (p, o) => ({ q: 0, r: 0, pname: p, accid: '', oct: o, midi: 57, colorHex: '#888', lightColorHex: '#fff', velocity: 80 });
+        const mk = (p, o) => (__key({ q: 0, r: 0, pname: p, accid: '', oct: o, midi: 57, colorHex: '#888', lightColorHex: '#fff', velocity: 80 }));
         const overflowing = () => {
           const bad = [];
           for (const pageEl of document.querySelectorAll('#score .score-page:not(.score-page-pending)')) {
@@ -2589,7 +2589,7 @@ export const ASSERTIONS = {
         await window.__waitForRender();
         if (!pb.ownershipActive()) return { ok: false, detail: 'ownership not engaged (lastDeriveReason=' + pb.lastDeriveReason + ')' };
         const st0 = H.renderer['pageVirt'];
-        const mk = (p, o) => ({ q: 0, r: 0, pname: p, accid: '', oct: o, midi: 57, colorHex: '#888', lightColorHex: '#fff', velocity: 80 });
+        const mk = (p, o) => (__key({ q: 0, r: 0, pname: p, accid: '', oct: o, midi: 57, colorHex: '#888', lightColorHex: '#fff', velocity: 80 }));
         const overflowing = () => [...document.querySelectorAll('#score .score-page:not(.score-page-pending)')].filter((pg) => {
           const svg = pg.querySelector('svg'); const s = [...pg.querySelectorAll('g.system')];
           return svg && s.length && s[s.length - 1].getBoundingClientRect().bottom > svg.getBoundingClientRect().bottom + 2;
@@ -2627,7 +2627,7 @@ export const ASSERTIONS = {
         if (!pb.ownershipActive()) return { ok: false, detail: 'ownership not engaged (lastDeriveReason=' + pb.lastDeriveReason + ')' };
         const st0 = H.renderer['pageVirt'];
         if (!st0 || !pb.paginationOwned()) return { ok: false, detail: 'pagination not owned (pages=' + pb.pageStarts().length + ')' };
-        const mk = (p, o) => ({ q: 0, r: 0, pname: p, accid: '', oct: o, midi: 57, colorHex: '#888', lightColorHex: '#fff', velocity: 80 });
+        const mk = (p, o) => (__key({ q: 0, r: 0, pname: p, accid: '', oct: o, midi: 57, colorHex: '#888', lightColorHex: '#fff', velocity: 80 }));
         const overflowing = () => [...document.querySelectorAll('#score .score-page:not(.score-page-pending)')].filter((pg) => {
           const svg = pg.querySelector('svg'); const s = [...pg.querySelectorAll('g.system')];
           return svg && s.length && s[s.length - 1].getBoundingClientRect().bottom > svg.getBoundingClientRect().bottom + 2;
@@ -2696,7 +2696,7 @@ export const ASSERTIONS = {
           const hd = pg.querySelector('g.pgHead');
           return { p: pg.dataset.page, head: hd ? (hd.textContent || '').trim() : null, sys: pg.querySelectorAll('g.system').length };
         });
-        const mk = (p, o) => ({ q: 0, r: 0, pname: p, accid: '', oct: o, midi: 57, colorHex: '#888', lightColorHex: '#fff', velocity: 80 });
+        const mk = (p, o) => (__key({ q: 0, r: 0, pname: p, accid: '', oct: o, midi: 57, colorHex: '#888', lightColorHex: '#fff', velocity: 80 }));
         if (pageEls().length !== 1) return { ok: false, detail: 'expected a one-page blank document, got ' + pageEls().length };
         let grewAt = -1, created = 0;
         for (let step = 0; step < 80 && grewAt < 0; step++) {
@@ -2744,7 +2744,7 @@ export const ASSERTIONS = {
         if (pbCount() !== 1) return { ok: false, detail: 'setup left ' + pbCount() + ' user <pb> in the model, expected 1' };
         if (pages() !== 2) return { ok: false, detail: 'expected 2 pages after the page break, got ' + pages() };
         m.setCursor(m['flatChildren'](1).length, 1);
-        if (!m.insertChordAtCursor({ notes: [{ q: 0, r: 0, pname: 'b', accid: '', oct: 4, midi: 57, colorHex: '#888', lightColorHex: '#fff', velocity: 80 }], duration: '4', dots: 0 })) return { ok: false, detail: 'append rejected' };
+        if (!m.insertChordAtCursor({ notes: [__key({ q: 0, r: 0, pname: 'b', accid: '', oct: 4, midi: 57, colorHex: '#888', lightColorHex: '#fff', velocity: 80 })], duration: '4', dots: 0 })) return { ok: false, detail: 'append rejected' };
         H.reRender();
         await window.__waitForRender();
         if (pbCount() !== 1) return { ok: false, detail: 'the edit removed the user <pb> from the MODEL (a different bug from the render losing it)' };
@@ -3284,7 +3284,7 @@ export const ASSERTIONS = {
         if (!pb.ownershipActive()) return { ok: false, detail: 'ownership not engaged (lastDeriveReason=' + pb.lastDeriveReason + ')' };
         if (!H.renderer.lastCascade || typeof H.renderer.runExtentsJobNow !== 'function') return { ok: false, detail: 'renderer has no cascade diagnostics / extents job — Phase 2 not built' };
         H.renderer.setMountWindowEnabled(false);
-        const mk = (p, o) => ({ q: 0, r: 0, pname: p, accid: '', oct: o, midi: 57, colorHex: '#888', lightColorHex: '#fff', velocity: 80 });
+        const mk = (p, o) => (__key({ q: 0, r: 0, pname: p, accid: '', oct: o, midi: 57, colorHex: '#888', lightColorHex: '#fff', velocity: 80 }));
         const pageEl = (p) => document.querySelector('#score .score-page[data-page="' + p + '"]');
         const mountAll = () => { for (const page of document.querySelectorAll('#score .score-page.score-page-pending')) H.renderer['mountPage'](+page.dataset.page); };
         const mountedPages = () => [...document.querySelectorAll('#score .score-page:not(.score-page-pending)')];
@@ -3366,7 +3366,7 @@ export const ASSERTIONS = {
         H.renderer.setMountWindowEnabled(false);
         const as = H.renderer['pageVirt'];
         if (!as) return { ok: false, detail: 'no page assembler' };
-        const mk = (p, o) => ({ q: 0, r: 0, pname: p, accid: '', oct: o, midi: 57, colorHex: '#888', lightColorHex: '#fff', velocity: 80 });
+        const mk = (p, o) => (__key({ q: 0, r: 0, pname: p, accid: '', oct: o, midi: 57, colorHex: '#888', lightColorHex: '#fff', velocity: 80 }));
         const pageEl = (p) => document.querySelector('#score .score-page[data-page="' + p + '"]');
         const mountedPages = () => [...document.querySelectorAll('#score .score-page:not(.score-page-pending)')];
         const systemsOf = (pg) => { const margin = pg.querySelector('svg g.page-margin'); return margin ? [...margin.children].filter((c) => c.classList.contains('system')) : []; };
@@ -3439,7 +3439,7 @@ export const ASSERTIONS = {
         H.renderer.setMountWindowEnabled(false);
         const as = H.renderer['pageVirt'];
         if (!as) return { ok: false, detail: 'no page assembler' };
-        const mk = (p, o) => ({ q: 0, r: 0, pname: p, accid: '', oct: o, midi: 57, colorHex: '#888', lightColorHex: '#fff', velocity: 80 });
+        const mk = (p, o) => (__key({ q: 0, r: 0, pname: p, accid: '', oct: o, midi: 57, colorHex: '#888', lightColorHex: '#fff', velocity: 80 }));
         const pageEl = (p) => document.querySelector('#score .score-page[data-page="' + p + '"]');
         const mountedPages = () => [...document.querySelectorAll('#score .score-page:not(.score-page-pending)')];
         const systemsOf = (pg) => { const margin = pg.querySelector('svg g.page-margin'); return margin ? [...margin.children].filter((c) => c.classList.contains('system')) : []; };
@@ -3494,7 +3494,7 @@ export const ASSERTIONS = {
         H.renderer.setMountWindowEnabled(false);
         const as = H.renderer['pageVirt'];
         if (!as) return { ok: false, detail: 'no page assembler' };
-        const mk = (p, o) => ({ q: 0, r: 0, pname: p, accid: '', oct: o, midi: 57, colorHex: '#888', lightColorHex: '#fff', velocity: 80 });
+        const mk = (p, o) => (__key({ q: 0, r: 0, pname: p, accid: '', oct: o, midi: 57, colorHex: '#888', lightColorHex: '#fff', velocity: 80 }));
         const pageEl = (p) => document.querySelector('#score .score-page[data-page="' + p + '"]');
         const mountedPages = () => [...document.querySelectorAll('#score .score-page:not(.score-page-pending)')];
         const systemsOf = (pg) => { const margin = pg.querySelector('svg g.page-margin'); return margin ? [...margin.children].filter((c) => c.classList.contains('system')) : []; };

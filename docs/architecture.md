@@ -183,8 +183,9 @@ syntonic commas around the **home band**, which is always unaltered. Offset `k` 
 - **The anchor** (home band) is `anchorOf(refQ, refR, mapping)` = the (spatial) band of the *anchor
   reference*, so the clicked band becomes home. A borrowed chromatic key keeps its comma relative
   to home: clicked in another band, it makes that band home and stays one comma below
-  Pythagorean; clicked in the home band, it just becomes the ref. The anchor reference is
-  manual Ctrl+click selection ?? score-ref ?? A3. Composer's cursor prior-note selection never
+  Pythagorean; clicked in the home band, it just becomes the ref. The anchor reference is the
+  home ref: the manual selection (a Ctrl+click, or the ref of a layout state a sync applied) ??
+  A3. Composer's cursor prior-note selection never
   moves it (it can sit in another band, and one entered note must not retune the layout and the
   score). Ctrl+clicking an altered key makes its band home, so that key's own pitch changes by its
   comma count — no comma drift. Moving the anchor re-anchors: pitch, HEJI arrows and color
@@ -197,7 +198,8 @@ syntonic commas around the **home band**, which is always unaltered. Offset `k` 
   `onTuningChanged`: held voices ramp in place, re-render, Lumatone color diff, Composer
   rebroadcast) in a microtask, after the synchronous ref fan-out (`onRefChanged`) has run. The
   anchor is part of the
-  piano-outline cache key, the `hkl-layout-state` signature and the overlay structure signature.
+  piano-outline cache key and the overlay structure signature; Composer hears of it through the
+  home ref in the layout state every `held-keys` carries.
   Recording playback and the overlay mirror pin it (`setAnchorOverride`). Piano input follows the
   one 88-cell picker rule (below) under S/Y's own ratios, so it plays 5-limit wherever the bands
   offer it.
@@ -206,7 +208,8 @@ syntonic commas around the **home band**, which is always unaltered. Offset `k` 
   schisma per band counted from A3's band, a fixed-anchor stacking.
 - Gates: `test/syntonic/oracle.mjs` (pitch, k, band steps, re-anchoring, color, HEJI),
   `test/hkl-midi/anchor.mjs` (live tiers, re-anchor fan-out, piano input, `.hkr`), the Composer
-  `syntonic` fixtures. Decisions: decisions.md 2026-10-26.
+  `syntonic` fixtures (a note keeps the pitch its home gave it). Decisions: decisions.md
+  2026-10-26.
 
 Persistence has no back-compat shims: any unrecognized `tuning` value reverts to `'5'`. `tuning.mode`
 is canonical; `tuning.equalEnabled` / `tuning.septimalEnabled` are derived booleans kept in lockstep
@@ -215,10 +218,10 @@ by `setTuning()` (`apps/hkl/src/ui/controls.ts`) and still carried in the `.hkr`
 ### Unbanded layout
 
 **Status (2026-10-29)**: `banded` threads through every pitch, spelling, color and HEJI primitive,
-and rides prefs, the `.hkr` snapshot, the bridge and overlay messages and `<hkl:layoutReq
-banded="false">`. HKL's *Banded layout* checkbox sets it (hkl.md → toolbar); Composer has no Setup
-control yet and doesn't yet respell on key changes or pastes. Rulings: decisions.md 2026-10-29
-(the model, then HKL's toggle).
+and rides prefs, the `.hkr` snapshot, the overlay messages and the layout state a Composer note
+records. HKL's *Banded layout* checkbox sets it (hkl.md → toolbar). A Composer score needs no
+control for it: a note entered from an unbanded layout is stored as the pitch and the spelling it
+had there (*The note record*). Rulings: decisions.md 2026-10-29 (the model, then HKL's toggle).
 
 With `banded` false the octave bands no longer exist. Every seam is retuned to one of the mode's own
 in-band q-steps, so no interval occurs only at a seam, and each band is respelled 12 fifths from its
@@ -257,7 +260,7 @@ ref's band is exactly the banded layout and a ref far from A3 starts with no arr
     unaffected.
 - **Re-anchoring** shifts the whole board by one comma per band and respells it 12 fifths per band.
   So unbanded, the anchor matters in every mode: `readsAnchor(mode, banded)` gates the anchor
-  fan-out, per-note `.hkr` anchors, playback pinning and Composer's per-measure `data-anchor`.
+  fan-out, per-note `.hkr` anchors and playback pinning.
 - **Properties** (`test/unbanded/oracle.mjs` pins each):
   - Wicki-Hayden Pythagorean is isomorphic and unimodular, with every 3-limit pitch on exactly one
     key; `(−1, 2)` is a spelled, exact octave.
@@ -345,6 +348,10 @@ Everything shown or sounded for a note follows from its record and its spelling,
 | Color | `recordKeyColor`, `recordKeyHex`, `recordLightHex`, `recordInkHex` (`keycolor.js`; the cell functions and these share one core) |
 | Comma arrows | `hejiCommasOfRecord(rec, fifth)` (`heji.js`): the commas between the pitch and the Pythagorean pitch of its spelling, `fifth` fifths from A |
 
+HKL plays a Composer score by record: every note of a `play-score` is a pitch from arrival on,
+sounded at `recordFreq` and lit on `cellOfRecord` (architecture/hkl.md → Composer playback:
+pitches and lights).
+
 Rules on records:
 
 - **Same pitch** (`samePitch`): equal vectors, or equal MIDI notes. A just record and an Equal
@@ -373,16 +380,54 @@ per pitch and orientation anywhere; the inverse against a brute-force search of 
 150 steps away. It also pins what the lattice's `(±7, ∓4)` hop does in Ptolemaic Euler: a syntonic
 comma on the 475 of 703 cells where it keeps the note's name, another interval where it respells.
 
-No app reads a record yet: it is the first phase of Composer's layout-free scores.
+**A stored note** (a `<note>` of a `.hkc`; `@hkl/notation/note-record.js` is the only code that
+knows the attribute names) is its record, its spelling and where it came from:
+
+| Attribute | Holds |
+|---|---|
+| `data-pitch` | the pitch, as `pitchKey` writes it |
+| `data-inv` | `"1"` when the note came from an inverted layout; else absent |
+| `data-fifth` | the spelling's place on the line of fifths, A = 0 (`fifthIndex`). `@pname`, `@oct` and the capped `@accid` follow from it and the pitch (`spellingOf`); an alteration of any size is read from here |
+| `data-layout` | the id of the note's layout state in the header table; absent when it has none |
+
+A score therefore has no tuning, no mapping and no home ref of its own, and holds notes from any
+layout side by side. A key signature decides which accidentals are drawn and nothing else.
+
+**A layout state** (`LayoutState`, `@hkl/shared/layout-state.js`) is everything that decides which
+key sounds what and where the keyboard sits: `{ mode, mapping, banded, alignment?, ref? }`, the
+ref being HKL's home ref as a cell of `mapping`. A Composer note records the state it was entered
+in, as provenance for the two sync paths (composer.md → Sync): no pitch, color or spelling is ever
+read from it, and an edit that changes a note's pitch keeps its state. States are interned in the
+score's header, one `<hkl:layout>` row per distinct state (`@hkl/notation/layout-table.js`):
+
+```xml
+<hkl:config>
+  <hkl:layouts>
+    <hkl:layout id="1" mode="5" mapping="randal" banded="true" alignment="vertical" ref="0,0"/>
+  </hkl:layouts>
+</hkl:config>
+```
+
+A state lacks a property its source cannot know (a migrated legacy score has no alignment, a
+transcribed take no alignment and no home ref), and applying a state leaves such a property of
+HKL's layout alone. Any mapping can be stored, a layout-builder custom one included. Rows a
+document no longer uses are dropped when it is saved, never from the live document (an undo can
+bring a note back), and a copied fragment carries the rows its notes name.
+
+HKL applies a state through one function (`applyLayoutState`, `apps/hkl/src/ui/layout-state.ts`:
+tuning → mapping → banded → alignment → ref, the toolbar's own setters, the ref to the manual
+slot), and reads its own as `currentLayoutState()`.
 
 ### Ref-driven layout shift
 
-The reference note (Ctrl+click any hex, or set from Composer) slides the lattice under the static
-outline so the ref lands exactly at the outline center, banded or unbanded.
+The reference note (Ctrl+click any hex, a layout sync from Composer, or in the piano outline
+Composer's cursor note) slides the lattice under the static outline so the ref lands exactly at the
+outline center, banded or unbanded.
 
 **One authority** (`state/reference.ts`). The tiers are a selection — two slots, the user's
-Ctrl+click and Composer's cursor note — then the score-ref, then A3. The *home ref* is Ctrl+click ??
-score-ref ?? A3; the *effective ref* is the home ref, except in the piano outline, where the cursor
+Ctrl+click (the manual slot, which a layout sync also writes) and Composer's cursor note — then A3.
+The *home ref* is the manual slot ?? A3; the *effective ref* is the home ref, except in the piano
+outline, where the cursor
 note is the ref when it is newer than the Ctrl+click (elsewhere the cursor note is ignored and never
 displaces a Ctrl+click). The keyboard anchor `kbAnchor` = the home ref itself — where the
 Lumatone/QWERTY layout sits and where every non-piano view centers — and the S/Y `tuning.anchor` are
@@ -479,13 +524,10 @@ inverted): 1 to 12 semitones and not equal to the column step `c`. That allows 4
 (`isValidSpec`, `shearRange`, `clampShear`, `allMappings`). `isMapping` accepts any of them,
 `isPresetMapping` only the eight. HKL accepts any layout wherever it reads a mapping (prefs,
 `.hkr`, the overlay snapshot, bridge messages in) and builds custom ones in its layout builder
-(docs/architecture/hkl.md → Layout builder). **A score's mapping is one of the eight presets**
-(Composer's `LayoutReq.mapping` is a `PresetMapping`; Setup offers the eight): Composer cannot
-build a custom layout, so it never stores one. It does accept any layout id on a bridge message
-and converts from it into the score's frame (`convertCell`), and HKL's Export to Composer
-re-expresses a custom-layout recording in the finest preset of its orientation, Chromatic for a
-plain layout and Park for an inverted one (best effort: docs/architecture/hkl.md → `.hkr` → `.hkc`
-transcription).
+(docs/architecture/hkl.md → Layout builder). **A score has no mapping**: its notes are pitch
+records (*The note record*), so a note entered from any layout, a custom one included, is stored
+as it is and nothing is converted on the way in. HKL's Export to Composer writes a take's notes
+the same way, from the take's own layout.
 
 **The layout matrix.** Every layout samples the chromatic frame: cell `(q, r)` is the chromatic
 cell `(c·q + s·r, r)` — or, inverted, `(c·q + s·r, −r)` raised `r` exact octaves (`toChromatic`).
@@ -537,14 +579,15 @@ occupies the middle four columns.
   note lie on one line (`sameNoteStep`: (7, −4) Euler, (7, −2) Wicki-Hayden, (5, −4) Randal),
   along which the pitch drifts by commas, so the search walks that line both ways from the
   structural counterpart. An optional test limits the candidates to a live Lumatone outline, and
-  the result is then null when the outline holds no key of the note: HKL drops such a note,
-  Composer never drops one and searches the whole lattice. It is what converts a septimal note
+  the result is then null when the outline holds no key of the note, and HKL drops such a note.
+  It is what converts a septimal note
   between a three-wide band and a wider one, where `convertCell` alone lands 36/35 off (Septimal's
   copy rule). Every note conversion uses it: HKL's mapping switch (held mouse, piano and pedal
   notes; under the live Lumatone outline, and dropping what the outline no longer holds:
-  `lumatoneOutlineTest`, `state/reference.ts`), score notes played through HKL (the outline first,
-  then the whole lattice), the recording export, and in Composer the retune, the paste across
-  mappings and HKL's held keys and footprint (always the whole lattice). References and anchors
+  `lumatoneOutlineTest`, `state/reference.ts`). Nothing between HKL and Composer converts a note
+  any more: a score's notes are records, played and lit by pitch. Composer's whole-score retune
+  (`apps/composer/src/notation/retune.ts`) used it and is kept, unreachable since Setup lost its
+  Tuning and Mapping, for a later Equal → just conversion. References and anchors
   stay on `convertCell`: a reference is a spine key, which sounds the same in every tuning.
   `test/layout-presets/oracle.mjs` (section N) pins it against a brute-force search.
 - **Frame conversion** (`convertCell`), the structural counterpart: Euler → Wicki-Hayden exact (original column `(2q, r)`).
@@ -552,10 +595,9 @@ occupies the middle four columns.
   an Euler cell in 5/P/D/7). In the band-indexed modes every copy is off, because its
   Euler-equivalent sits one band lower: in Schismatic by one schisma (1.95¢), in Syntonic /
   Polysyntonic by a syntonic comma (1025/2075 cells exact in V, S and Y alike, i.e. the originals).
-  Used by Composer
-  retune (as the seed of its search — a taxicab tiebreak means nothing across frames), the bridge
-  (every coordinate-bearing message carries its `mapping`; receivers convert on use), and
-  cross-score paste. Lattice *vectors* (transpose buttons, SC shifts, harmonics) map via `vecFromEuler`
+  Used by the mapping switch for the reference tiers and anchors, and as the seed of the note
+  search above (a taxicab tiebreak means nothing across frames). No bridge message carries a
+  coordinate. Lattice *vectors* (transpose buttons, SC shifts, harmonics) map via `vecFromEuler`
   (q doubles — parity-preserving, so the step means the same interval from originals and copies).
 - **Reference**: centered exactly, copy or original, as in every mapping (Ref-driven layout shift).
   **Picker / resolver**: candidates satisfy
@@ -563,8 +605,8 @@ occupies the middle four columns.
   stepping along the isotone `(ρ, −c)` over ±⌈80/c⌉ steps centered on the ref's row (the same
   ±80-row span in every mapping); projection `ρΔq − c·Δr`; copies are candidates like any cell.
 - **Switching mapping** (`applyMapping(id)`, `apps/hkl/src/ui/controls.ts`, the one path for every
-  writer: the toolbar select, the layout builder, a recording's snapshot, Composer's layout request,
-  Reset): the reference and anchor convert by the frame formula, first; then held mouse /
+  writer: the toolbar select, the layout builder, a recording's snapshot, a layout sync from
+  Composer, Reset): the reference and anchor convert by the frame formula, first; then held mouse /
   piano-input / pedal-sustained notes convert by pitch (Note conversion, above), limited to the
   live Lumatone outline when HKL shows one, where a note the outline no longer holds is dropped;
   held Lumatone / QWERTY voices keep their `(q,r)` and retune in place (they release through the
@@ -592,7 +634,7 @@ occupies the middle four columns.
   columns instead of 3.
 - Gates: `test/wh-layout/oracle.mjs` (structure, names, colors, frame round trips, 280 distinct
   Lumatone cells), `test/hkl-midi/mapping-switch.mjs` (held keys across a switch), the Composer
-  `mapping` fixtures. Decisions: decisions.md 2026-10-26 "Wicki-Hayden note-name mapping".
+  `records` fixtures (notes from several layouts in one score). Decisions: decisions.md 2026-10-26 "Wicki-Hayden note-name mapping".
 
 #### Chromatic
 
@@ -717,15 +759,14 @@ left neighbor.
 - `test/chromatic-layout/oracle.mjs`;
 - the chromatic rows of `test/syntonic/oracle.mjs`, `test/color-gate/`, `test/picker/` and
   `test/hkl-midi/mapping-switch.mjs`;
-- the Composer `mapping` and `syntonic` fixtures.
+- the Composer `records` and `syntonic` fixtures.
 
 #### Sheared and inverted layouts
 
-The matrix defines five more layouts, selectable in HKL and in a Composer score's Setup alongside
-the three (`MAPPINGS` lists all eight in dropdown order). Composer's notation paths go through the
-shared primitives (spelling, `fromEuler` for the key-tonic ref, `vecFromEuler` for SC shifts and
-harmonics, `bandWidth` for an ottava's band per octave), so a score in any of the eight is
-first-class; HKL coordinates in another mapping reach it converted (`convertCell`).
+The matrix defines five more layouts, selectable in HKL alongside the three (`MAPPINGS` lists all
+eight in dropdown order). Composer needs nothing per layout: a note from any of them reaches it as
+its pitch record, and its comma adjustment, harmonics and ottavas are arithmetic on records
+(`shiftComma`, `shiftOctave`), not lattice vectors.
 
 | layout | (c, s, invert) | q / r / (−1,1) | band W | pure line |
 |---|---|---|---|---|
@@ -874,7 +915,7 @@ the way from orange's ink to yellow's (`#cc7c0a`) and 1/3 of the way from green'
 | `.hkr` | Native recording: layout snapshot + flat coordinate-event stream. Source of identity is lattice coords, not pitch. | hkl.md "Recording & playback" |
 | `.mid` | MPE export/import of a recording (manager ch 1, members 2–16, ±48st bend) so per-voice JI survives a DAW round-trip. | hkl.md |
 | `.hki` | Instrument bundle (manifest + audio) produced by the Analyzer CLI, consumed by `@hkl/engine`; imported ones persist in IndexedDB. | engine.md, analyzer.md |
-| `.hkc` | Composer document: MEI XML with HKL attrs (`data-q`, `data-r`) on each note. Also the output of the `.hkr` → sheet-music transcription pipeline (colored noteheads), which builds it via the shared `@hkl/notation/mei-build` builder. | composer.md, hkl.md "Transcription" |
+| `.hkc` | Composer document: MEI XML with each note's pitch record (`data-pitch`, `data-inv`, `data-fifth`) and the layout state it was entered in (`data-layout`, a row of the header's `<hkl:layouts>`): *The note record*. A file written before 2026-12-03 holds lattice cells and one layout in its header, and is migrated when loaded (composer.md). Also the output of the `.hkr` → sheet-music transcription pipeline (colored noteheads), which builds it via the shared `@hkl/notation/mei-build` builder. | composer.md, hkl.md "Transcription" |
 | `.musicxml` | Composer one-way export: one `<part>` per instrument, per-measure sigs/clefs, lattice color on noteheads. Lossy on dynamics/hairpins/repeats. | composer.md "Save / load / export" |
 | `.pdf` | Composer one-way export: vector, WYSIWYG (PDFKit + embedded Bravura OTF), honors the single-part view. | composer.md "PDF export" |
 
@@ -886,9 +927,12 @@ the way from orange's ink to yellow's (`#cc7c0a`) and 1/3 of the way from green'
   as a `.hkr` coordinate stream → playback drives the same engine path → the transcription pipeline
   turns a `.hkr` into a Composer-native `.hkc`, which is either downloaded or bridged straight to
   Composer (`import-score`) for editing. (Emit is HKL-side — see hkl.md.)
-- **HKL ↔ Composer**: same-origin `BroadcastChannel('hkl-composer-bridge')`. HKL sends resolved
-  held-chord records (`{q,r,pname,accid,oct,midi,colorHex,velocity}`); Composer holds MEI state and
-  emits `play-score` requests that HKL plays through `@hkl/engine`. Composer imports none of HKL's
+- **HKL ↔ Composer**: same-origin `BroadcastChannel('hkl-composer-bridge')`. Notes cross as
+  pitches, never as cells. HKL sends its held keys resolved
+  (`{pitch, invert, fifth, pname, accid, oct, midi, colorHex, lightColorHex, velocity}`) with the
+  layout state they are held in; Composer holds MEI state and emits `play-score` requests of
+  pitches that HKL plays through `@hkl/engine`. HKL's layout follows a score only through the two
+  syncs, each a layout state stored on a note (`score-layout`). Composer imports none of HKL's
   audio/MIDI/state — only `@hkl/bridge`/`@hkl/notation`/`@hkl/shared`. See composer.md.
 - **Analyzer → HKL**: the Analyzer CLI generates instrument blocks (spliced into
   `apps/hkl/src/audio/samples-data.ts`) and `.hki` bundles; the Analyzer tab writes imported

@@ -47,7 +47,7 @@ Paths are under `apps/composer/src/` unless noted.
 | Wiring | `main.ts` (startup, the `window.__hkl_composer` handle, render orchestration, injected page text, transport), `input.ts` (key dispatch, `InputState`), `click.ts`, `keybindings.ts` (help catalog) |
 | Model | `model/index.ts` (`ComposerModel`), `cursor-location.ts`, `voice-index.ts`, `insertion-plan.ts`, `placeholders.ts`, `ties.ts`, `tuplet-ops.ts`, `measure-ops.ts`, `clef-slot.ts`, `clef-seats.ts`, `empty-flags.ts`, `multirest.ts`, `note-elements.ts`, `restfill.ts`, `ticks.ts` |
 | Control events | `expressions.ts` (dynamics, hairpins, text, tempo, tstamp math, `<hkl:config>`), `pedal.ts`, `slurs.ts`, `articulations.ts` |
-| Render-clone rules | `notation/`: `accidentals.ts`, `beams.ts`, `measurerests.ts`, `restlayout.ts`, `parts.ts`, `sectionRestart.ts`, `slurSides.ts`, `slurStems.ts`, `unstack.ts`, `staffpos.ts`, `staffclefs.ts`; edit helpers `retune.ts`, `scTranspose.ts` |
+| Render-clone rules | `notation/`: `accidentals.ts`, `beams.ts`, `measurerests.ts`, `restlayout.ts`, `parts.ts`, `sectionRestart.ts`, `slurSides.ts`, `slurStems.ts`, `unstack.ts`, `staffpos.ts`, `staffclefs.ts`; edit helper `scTranspose.ts` (the comma adjustment); `retune.ts` (unreachable, kept: Notation features) |
 | Renderer | `render/render.ts` (`Renderer`: toolkits, both views, post-processing, mounting) |
 | Scroll view | `render/splice.ts` (`ScrollSplicer`), `render/scrollbox.ts` |
 | Page view | `render/linebreaks.ts` (`PageLineBreaks`), `balance.ts`, `sigranges.ts`, `pagesplice.ts` (`PageSystemSplicer`), `pagefit.ts` (placement, `ExtentsStore`), `pageassembly.ts` (`PageAssembler`), `systemrender.ts`, `pageshell.ts`, `pageheader.ts`, `hiddenstaves.ts`, `lockmarks.ts` |
@@ -68,45 +68,57 @@ unions (with doc comments). The channel is `'hkl-composer-bridge'`
 `'hkl-orchestrator-bridge'`; all three are created in
 `apps/hkl/src/bridge/hkl-side.ts`.
 
-- **HKL → Composer**: `hkl-hello`/`hkl-bye`; `held-keys` (an array of
-  `ResolvedNote`); `player-note-struck` (performance mode); `playback-position`
+- **HKL → Composer**: `hkl-hello`/`hkl-bye`; `held-keys` (`{keys, layout}`:
+  an array of `ResolvedNote` and the layout state they are held in);
+  `player-note-struck` (performance mode); `playback-position`
   (`{meiId, timeMs, voice?}` — a null `meiId` with a voice clears that voice's
-  bar); `playback-finished`; `tuning-changed`; `hkl-layout-state`;
-  `footprint-changed`; `import-score` (a transcription handed to Composer).
+  bar); `playback-finished`; `request-cursor-layout` (the Sync layout button);
+  `import-score` (a transcription handed to Composer).
 - **Composer → HKL**: `composer-hello`/`composer-bye`/`request-state`;
-  `play-score` (`{events, pedalEvents?}`) / `stop-playback`;
-  `start-performance`/`stop-performance`; `set-reference-note` /
-  `set-score-ref`; `layout-req-changed` / `apply-layout` (tuning mode +
-  note-name mapping);
+  `play-score` (`{events, pedalEvents?}`; a note of an event is a pitch,
+  `PitchRef` `{pitch, invert?}`) / `stop-playback`;
+  `start-performance`/`stop-performance`; `set-reference-note` (`{pitch}`);
+  `score-layout` (`{layout, reason}`: a layout state stored on a note, for one
+  of the two syncs);
   `composer-active-instrument` / `composer-instruments`; `composer-score` /
   `composer-cursor` / `composer-playback` / `composer-zoom` (HKL's read-only
   Composer-view frame).
-- **`ResolvedNote`** `{q, r, pname, accid, oct, midi, colorHex, lightColorHex,
-  velocity}` is fully resolved by HKL from `(q, r)` and the tuning, so
-  Composer never needs the tuning to render. `accid` is count-form (`''`,
+- **Notes cross as pitches, never as cells.** A cell means nothing without its
+  layout, and a score holds notes from any layout, so no message carries a
+  coordinate and neither side converts one.
+- **`ResolvedNote`** `{pitch, invert, fifth, pname, accid, oct, midi, colorHex,
+  lightColorHex, velocity}` is a key of HKL's live layout, fully resolved by
+  HKL, so Composer never needs the tuning to store or render it. `pitch` and
+  `invert` are the note record (architecture.md → The note record) and `fifth`
+  the spelling's place on the line of fifths. `accid` is count-form (`''`,
   `'s'`, `'ss'`, `'f'`, …, `'n'`), unclamped. `colorHex` is the ink variant
   (light theme), `lightColorHex` the light-source variant (dark theme).
-- **Coordinate frames**: every coordinate-bearing message also carries the
-  `mapping` its `(q, r)` are in (HKL's live mapping, or the score's). Composer
-  keeps HKL's held keys and footprint raw and converts them into the score's
-  frame on use (`heldKeysInScoreFrame`, `footprintInScoreFrame` in `main.ts`);
-  HKL converts `play-score` notes and both refs into its own frame on receipt
-  (`fromComposer`, `hkl-side.ts`). An absent `mapping` (older peer) is Euler.
+- **The layout state** rides on `held-keys` (`LayoutState`: tuning mode,
+  mapping, banding, alignment, home ref). It is what Composer stamps on a note
+  it enters and everything Composer is told about HKL's layout: HKL sends
+  `held-keys` on a layout change even with no key held, and on every hello.
+  Composer keeps the last one (`heldLayout`, `main.ts`) and never compares it
+  with anything.
 - **Handshake**: Composer answers `hkl-hello` with `composer-hello` only on a
   fresh connection (answering every hello loops). The `#connStatus` badge
   reads `no HKL`, `HKL connected`, or `standalone` after 1 s without a hello.
 - **HKL's broadcasts are event-driven**, from the effects fan-outs, and
-  signature-diffed; `held-keys` is suppressed while HKL is playing Composer's
-  score, or Composer would record its own playback.
-- **Reference notes**: `set-reference-note` carries the note before the
-  cursor (sent only when there is one). `set-score-ref` carries the
-  key-signature tonic at the cursor's measure — or the sounding measure while
-  a transport runs — on the Pythagorean spine nearest C4
-  (`computeSongKeyRefAt`, `cursor/refNote.ts`; where a tonic's key lies is `findTonicCoord` in `@hkl/shared/tonic.js`, which HKL's lattice shape guide reads for its starting note too). It is derived, never stored,
-  and diff-gated. In HKL the cursor note fills its own selection slot: in the
-  `piano` outline it is the ref when newer than the user's Ctrl+click,
-  elsewhere it is ignored (a cursor move never displaces a Ctrl+click); with
-  "Sync to Composer" on, a score ref clears both slots.
+  signature-diffed; `held-keys` is not sent while HKL is playing Composer's
+  score. (HKL's playback no longer lights keys through the held set, so it
+  could not echo; the gate stays until note entry is checked against input
+  arriving mid-playback.)
+- **The reference note**: `set-reference-note` carries the pitch of the note
+  before the cursor (sent only when there is one, and diff-gated:
+  `cursor/refNote.ts`). In HKL it fills the cursor slot of the selection, on
+  the key of the live layout that sounds it (the one nearest the home ref when
+  several do; a pitch the layout has no key for sets nothing). In the `piano`
+  outline it is the ref when newer than the manual slot; elsewhere it is
+  ignored (a cursor move never displaces a Ctrl+click). Composer sets no other
+  ref: a key signature sends HKL nothing (until 2026-12-03 its tonic was HKL's
+  home ref, `set-score-ref`).
+- **Sync**: HKL's layout follows a score in two ways only, each a layout state
+  stored on a note and applied through HKL's one `applyLayoutState`
+  (`score-layout`; *Sync*, under Playback and performance).
 - **Composer view in HKL**: `composer-score` carries the cursor instrument's
   MEI; `composer-cursor` carries a render-agnostic `VoiceCursorAnchor` that
   both sides draw with the shared `computeVoiceCursorRect`
@@ -114,9 +126,12 @@ unions (with doc comments). The channel is `'hkl-composer-bridge'`
   `composer-playback` does the same for playback bars.
 
 **HKL-side playback** (`hkl-side.ts`): a lookahead scheduler plays `play-score`
-through the engine. `playbackOwnedKeys` means only keys playback lit are
-unlit; `playbackVoiceCount` refcounts each coordinate, and every light is
-unlit exactly once, even when a later event re-articulated the voice's audio.
+through the engine. Every note is a pitch: its voice is filed under the pitch and keeps it
+whatever HKL's layout does afterwards, and the key that sounds it lights
+through `selection.playbackKeys`, apart from the keys the player holds
+(hkl.md → Composer playback: pitches and lights). A light is counted per pitch
+(`playbackLights`), and every hold is released exactly once, even when a later
+event re-articulated the voice's audio.
 Finish and abort sweep whatever is still held (`sweepOrphanedVoices`, which
 warns — reaching it means a scheduling bug).
 
@@ -126,17 +141,45 @@ warns — reaching it means a scheduling bug).
 and mutates it directly. A new document (`mei-build.ts`) is one measure, a
 braced grand staff (staff 1 treble, 2 bass), two layers per staff, a `<tempo>`
 in measure 1, and `<meiHead><extMeta><hkl:config>` (namespace
-`https://hexkeylab.com/ns/mei`) holding the tuning requirement, the dynamic →
+`https://hexkeylab.com/ns/mei`) holding the table of layout states its notes
+name (`<hkl:layouts>`), the dynamic →
 velocity map and the document flags (`heji`, `ignore-color`, `page-scale`).
 A new document's velocity map is generated from `DEFAULT_DYNAMIC_MAP`
 (`@hkl/shared/dynamics`), never copied; loading a document only fills in
 missing levels (`seedDefaults`, `expressions.ts`), so an existing `.hkc`'s map
 is never rewritten. `.hkc` is this MEI, saved as is.
 
-**Identity.** Every `<note>` carries `data-q`/`data-r` (its lattice cell — the
-pitch's source of truth); every note, staff and measure has an `xml:id`, set
+**Identity.** Every `<note>` carries its pitch record (`data-pitch`, plus
+`data-inv` from an inverted layout), its spelling's place on the line of fifths
+(`data-fifth`) and the layout state it was entered in (`data-layout`, a row of
+`<hkl:layouts>`): architecture.md → The note record. The record is the pitch's
+source of truth, in every tuning; no note holds a lattice cell and the score
+has no layout of its own. `@pname`, `@oct`, `@accid` and the two colors are
+what the record and the spelling give, stored so the file reads in any MEI
+viewer. `@hkl/notation/note-record.js` is the only code that knows the
+attribute names (`noteRecord`, `noteFifth`, `noteMidi`, `noteIdentity`).
+Every note, staff and measure has an `xml:id`, set
 with `setAttributeNS(XML_NS, …)` so `[*|id]` selectors resolve. MEI ignores
 unknown attributes, so `.hkc` opens in other viewers.
+
+**Entering a note.** A held key arrives resolved (`ResolvedNote`) and is
+stored as it is, with the layout state the `held-keys` carried
+(`heldKeysForEntry` in `main.ts` adds it as `ScoreNote.state`; `specOf` in
+`model/note-elements.ts` interns it). Nothing is checked against the score
+first: there is no layout to match. Two notes of a chord are the same note
+when their pitch, orientation and spelling are equal (`noteIdentity`), and a
+chord is ordered by nominal MIDI note (`noteMidi`).
+
+**Legacy files.** A `.hkc` written before 2026-12-03 holds each note as a
+lattice cell (`data-q`/`data-r`) of one layout pinned in the header
+(`<hkl:layoutReq>`), with the Syntonic and Polysyntonic home band taken per
+measure from the key signature. `migrateLegacyCells` (run by the constructor
+and by `replaceDocument`) turns each cell into the record it sounded there,
+with the layout state of the file's mode, mapping and banding and the ref at
+its measure's key tonic (`findTonicCoord`); a note with no cell (an import's)
+becomes an Equal note from its spelling, with no state. It is the one place
+key-signature anchoring survives, once, and the cells and the header block are
+gone afterwards.
 
 **Instruments and voices.** `Voice` is a flat index over all instruments.
 `instrumentTable()` (cached) walks the head `<staffGrp>`: a root group with
@@ -487,8 +530,11 @@ markers — as `data-*` attributes. Verovio prefixes `data-`, so
 
 `computeAccidentalDisplay` (`notation/accidentals.ts`) decides which
 accidentals show, per measure and staff with all layers merged in time order.
-The alteration comes from `(q, r)`, not `@accid` (which is a ±3 display cache
-only — there is no clamp anywhere in capability). Carry state is keyed by
+The alteration comes from the note's spelling (`data-fifth`, its place on the
+line of fifths: `noteAlter`, `@hkl/notation/accidentals`), not `@accid` (which
+is a ±3 display cache only — there is no clamp anywhere in capability), and
+the commas from its record (`noteCommas`: the record's distance from the
+Pythagorean note of that spelling; an Equal note has none). Carry state is keyed by
 `pname:oct` on the full HEJI identity `{alter, syn5, sept7}`, so with HEJI on,
 F♯ and F♯↑ are different accidentals. Rules, in order: a parenthesized
 cautionary (`P`) always shows; a tie destination hides but updates the carry;
@@ -1014,9 +1060,10 @@ measure's own meter. Slurs, fermatas, trills and octaves are note-attached
   (refused on the last measure, which is locked to `@right="end"`), insert
   measure `M` (at the next barline after the cursor, or at the cursor when it
   sits on one), ottava
-  `Ctrl+8` (sounds `q ± 3` per octave; a note's stored `data-q`/`oct` stay the
-  written pitch, and playback and performance acceptance shift each note of the
-  staff whose onset tick lies in `[data-hkl-t0, data-hkl-t1)`), trill/tremolo `Ctrl+R` (a tremolo
+  `Ctrl+8` (each octave doubles or halves the sounding pitch: `shiftOctave` on
+  the note's record; the stored record and `oct` stay the written pitch, and
+  playback and performance acceptance shift each note of the staff whose onset
+  tick lies in `[data-hkl-t0, data-hkl-t1)`), trill/tremolo `Ctrl+R` (a tremolo
   occupies one wrapped note's value; playback alternates), page break
   `Ctrl+B`, section header `Ctrl+Shift+H` (measure numbering restarts).
   Playback expands repeats and endings (`expandPlayOrder`).
@@ -1024,61 +1071,55 @@ measure's own meter. Slurs, fermatas, trills and octaves are note-attached
   instrument's staves; it is owned and balanced like the full score (its own
   partition and widths) and exported to PDF as that part. "pizz."/"arco" text
   switches playback to a pizzicato sample set. `Alt+H` marks a string
-  harmonic (diamond head; sounds at the harmonic's pitch). *Ignore color*
-  drops notehead color on the render clone.
-- **Retune**: changing the score's tuning mode or note-name mapping in Setup
-  rewrites each note's `(q, r)` to keep its frequency (`notation/retune.ts`),
-  by the shared pitch search (`convertNote`, docs/architecture.md → Note
-  conversion; Max, 2026-11-19): the cell of the note's MIDI note with the
-  closest pitch, however far, the whole lattice, enharmonics allowed, and no
-  note ever dropped for want of a key (a chord's notes that land on one cell
-  still collapse). Exact wherever the new layout holds the pitch. In
-  Schismatic a pitch within a schisma of the closest is as good, so a
-  Wicki-Hayden or chromatic copy going toward Euler stays beside where it was,
-  a schisma (≈1.95¢) low, and the prompt reports it; in Syntonic /
-  Polysyntonic the closest pitch is taken wherever it lies. A paste across scores of different mappings (`parseClipboard`)
-  and HKL's held keys and footprint shown in the score's frame (`main.ts`,
-  `cellToScoreFrame`) convert the same way. Not built: preferring HKL's live
-  Lumatone outline here, which needs the footprint message to say which
-  outline it is. Afterwards
-  `model.recolorNotes()` rewrites every baked color from the note's pitch
-  under the new layout (color is one function of the pitch,
-  `@hkl/shared/keycolor.js`), so an inexact relocation no longer keeps a stale
-  color. A note whose `@color` isn't a lattice ink (an import's black) keeps it.
-  The baked colors are a cache, so loading a document recolors too
-  (`replaceDocument`): a file written under an earlier color rule opens in the
-  current one.
-- **Syntonic / Polysyntonic anchor**: each note sounds under the anchor of the
-  key signature at its measure — `model.anchorAt(mi)` = the band of the same
-  key-tonic cell `set-score-ref` carries (`findTonicCoord`, always an original
-  spine column, so never a chromatic borrowed column), so Composer and
-  HKL agree by construction. Derived, never stored (no `.hkc` change). Render
-  clones get a render-only `data-anchor` per note (`stampAnchors`, S/Y only;
-  never on the save path) for the HEJI transform and accidental pass
-  (`noteAnchor`, `@hkl/notation/heji-render`); retune and the performance
-  matcher take it per measure. A key-signature edit (`setKeySigAt`) re-anchors
-  the measures it governs, so their notes re-sound, re-arrow and recolor
-  (`recolorNotes`). The ✓/⚠ indicator and the entry-mismatch gate also compare
-  HKL's anchor (`hkl-layout-state.anchor`) with the score's at the
-  position/cursor; `apply-layout` in S/Y drops HKL's manual Ctrl+click
-  selection so the score-ref drives the anchor. The gate itself is a
-  `window.confirm` at note entry (`hklLayoutMismatch`, `input.ts`) offering to
-  apply the score's layout to HKL.
-- **Note-name mapping**: `<hkl:layoutReq mapping="…">`, any of the eight (absent =
-  Euler, so Euler scores serialize exactly as before), is the frame of every
-  `data-q`/`data-r`. Spelling, MIDI, HEJI, accidental display, harmonics,
-  SC shifts (refused with a status message where a layout has no SC step; every
-  preset has one), an
-  ottava's playback shift (one band, `bandWidth`, per octave) and the
-  performance matcher all read it; MusicXML import makes Euler scores, and an
-  HKL transcription writes the recording's own mapping, or Chromatic / Park for a recording made on a custom layout. The mapping is always one of the eight presets (`LayoutReq.mapping: PresetMapping`): bridge messages may name any layout HKL is on, a layout-builder custom one included (`mappingOf` in `main.ts` accepts `isMapping`), and Composer converts from it, but never stores it. On a custom layout the entry gate reports a mismatch ("Ptolemaic · Custom") like any other, and a blank score adopts HKL's tuning but keeps its own mapping. The clipboard records its source mapping and a paste into a
-  score of another mapping converts coordinates (`selection/clipboard.ts`).
-- **Banding**: `<hkl:layoutReq banded="false">` (absent = banded, so banded
-  scores serialize exactly as before) selects the unbanded layout
-  (architecture.md → Unbanded layout). Spelling, pitch, HEJI and color read it,
-  each note under its measure's anchor (`anchorOfNote`); render clones stamp
-  `data-anchor` wherever `readsAnchor(mode, banded)`. Setup has no control for
-  it yet: a score keeps its own value.
+  harmonic (diamond head; sounds at the harmonic's pitch, an exact multiple of
+  the reference note's or the diamond's record; which harmonic it is comes
+  from the two notes' nominal MIDI notes, 5 semitones or 4, so it does not
+  depend on a layout or on which comma variant was written:
+  `harmonicSoundingRecord`). *Ignore color* drops notehead color on the render
+  clone.
+- **A score has no layout**: a note is its record (Document model →
+  Identity), so no property of a score is a tuning mode, a mapping, a banding
+  or a home band, and nothing retunes a score. Setup offers none of them.
+  Every reader takes the record: spelling and MIDI note (`data-fifth`, `pname`,
+  `oct`), the accidental and HEJI passes (the comma count is the record's
+  distance from the Pythagorean note of its spelling), harmonics, an ottava's
+  shift, playback and the performance matcher. A layout enters in three places
+  only: HKL's, when a key is held (the record and the state arrive made); the
+  layout state a note names, which sync reads and nothing else does; and the
+  legacy migration, once. Notes from any number of layouts, a layout-builder
+  custom one included, sit in one score, and a paste carries records and their
+  layout states into whatever score it lands in (`carryLayoutStates` /
+  `adoptLayoutStates`, `@hkl/notation/layout-table`). MusicXML import makes
+  Equal notes (the MIDI note of the spelling, no state); an HKL transcription
+  writes each note's record under the recording's layout and names that layout
+  (mode, mapping, banding; a take records no ref and no alignment) as its
+  state.
+- **`notation/retune.ts` is unreachable**, and kept on purpose (Max,
+  2026-12-03): it relocates lattice cells from one layout to another by the
+  shared pitch search (`convertNote`, docs/architecture.md → Note conversion),
+  which a loaded score no longer has. A later conversion (an Equal score to
+  just intonation) would start from it; its header says how.
+- **Color** is baked on the note (`@color` ink, `data-light-color`) and is a
+  cache of one function of the record, its pitch and the orientation of the
+  layout it came from (`recordInkHex` / `recordLightHex`,
+  `@hkl/shared/keycolor.js`). `model.recolorNotes()` rewrites it on load
+  (`replaceDocument`), so a file written under an earlier color rule opens in
+  the current one. A note whose `@color` isn't a lattice ink (an import's
+  black) keeps it.
+- **Comma adjustment** (`Alt+←` raises, `Alt+→` lowers; `notation/scTranspose.ts`):
+  the selected note's record is multiplied by 81/80 or 80/81 (`shiftComma`).
+  The spelling stays; the arrow and the color follow from the new record.
+  Nothing bounds it: no layout takes part, so it can make a pitch no layout
+  has a key for. An Equal note has no comma and is refused with a status
+  message.
+- **Syntonic / Polysyntonic**: the home band is HKL's (the band of its home
+  ref) and reaches a score only through the pitch a key sounded when it was
+  entered, and through the `ref` of that note's layout state. The same key
+  entered from two homes is two notes a comma apart, each with its own arrow
+  and color, in one score. A key signature changes no note (`setKeySigAt`
+  writes the signature and nothing else) and sends HKL nothing. Until
+  2026-12-03 a key signature set the home band of the measures it governed
+  and HKL's home ref with it; that survives only in the legacy migration.
 
 ## Playback and performance
 
@@ -1110,12 +1151,14 @@ voice's bar advances as its notes are struck (one instrument only; no audio is
 sent).
 
 - A step is a voice's set of notes attacking at one onset (tied-in notes are
-  absent). Identity is pitch name and octave plus color, the expected color
-  looked up by octave-invariant lattice class; a sounding note with no written
-  color matches on pitch alone. The duplicate-key modes — Pythagorean and
-  Semiditonal (comma siblings), Syntonic and Polysyntonic (equally-shifted
-  bands) — also accept any same-pitch variant, pitched under each measure
-  occurrence's anchor.
+  absent). Identity is the note record (`recordsMatch`,
+  `@hkl/shared/record.js`; Max, 2026-12-03): a strike matches an expected just
+  note when their vectors are equal and their layouts' orientations are equal,
+  which makes their colors equal by construction (color is never compared);
+  it matches an expected Equal note when their MIDI notes are equal, whatever
+  the orientation; a just note and an Equal note never match. No layout takes
+  part: the strike may come from any layout that has the pitch, on any key of
+  it that sounds the pitch.
 - A voice advances only when its whole step is struck; voices advance
   independently; an unmatched strike changes nothing. When several voices
   would take a strike, only those at the earliest onset do.
@@ -1138,6 +1181,31 @@ sent).
 - **Invariant**: the take is performed correctly and in order, and a deviation
   halts the follow by design. No recovery, resync or tolerance
   (decisions.md "Performance mode halts on deviation, by design").
+
+### Sync
+
+HKL's layout follows a score in exactly two ways, both the layout state stored
+on one note (`layoutStateOfNote`, `@hkl/notation/layout-table`), sent as
+`score-layout` and applied by HKL's `applyLayoutState` (hkl.md → Composer
+group). Nothing else in a score moves HKL's layout: not the cursor, not
+playback, not a key signature.
+
+- **On load** (`reason: 'load'`; `applyLoadedDocument` → `sendScoreLayout`,
+  and once when HKL connects to a Composer that has a score open, `hkl-hello`
+  on a fresh connection): the state of the score's first note, the note of the lowest voice number at
+  the first moment that has any note (`firstNoteLayout`; Max, 2026-12-03).
+  HKL applies it only while its *Sync automatically* checkbox is on. Not sent
+  when the score has no note or that note has no state (an import's Equal
+  note), so such a load leaves HKL as it is, silently.
+- **Sync layout** (`reason: 'sync'`): HKL's button sends
+  `request-cursor-layout`; Composer answers with the state of the note before
+  the cursor, else the first after it (`noteNearCursor`), or `null` when
+  there is none or it has no state, which HKL reports in its info line. The
+  checkbox does not gate it.
+
+A state applies whatever it holds: mode, mapping and banding always, alignment
+and home ref when the note has them (a transcribed note has neither). Turning
+*Sync automatically* on applies nothing by itself; the next load does.
 
 ## Files and export
 
@@ -1205,9 +1273,8 @@ sent).
 
 ## Setup and help
 
-**Setup** (`setupDialog.ts`) edits title, subtitle, composer, footer, tuning
-mode and note-name mapping (either retunes on change), HEJI, ignore color,
-page size, the dynamic map,
+**Setup** (`setupDialog.ts`) edits title, subtitle, composer, footer, HEJI,
+ignore color, page size, the dynamic map,
 gradual-tempo percentages and instruments, applied as one undo entry. Buttons
 open the signature modal and the tempo modal at measure 1 and run *Fill
 incomplete measures*. The modals share `ui/textEntryModal.ts` (Enter submits

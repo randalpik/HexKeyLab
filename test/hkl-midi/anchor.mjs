@@ -13,8 +13,8 @@
 //   N2  Ctrl+click in band 1 re-anchors: that cell becomes Pythagorean, its
 //       color changes, and the fan-out (onAnchorChanged) runs once
 //   N3  a composer-source selection in another band never moves the anchor
-//   N4  the score-ref drives the anchor when there is no manual selection;
-//       a manual selection overrides it
+//   N4  the manual selection is the only home ref besides A3 (until
+//       2026-12-03 a Composer score's key was a tier between them)
 //   N5  setAnchorOverride pins it (playback / overlay) and null releases it
 //   N6  piano input ranks by TH under the mode's own ratios, then key steps:
 //       C#4 resolves to the 5-limit 5/4 (one band left), A4 to the pure
@@ -85,7 +85,7 @@ const SCRIPT = `(async () => {
   /* ── setup: Syntonic, Wicki-Hayden, ref A3 ── */
   setMapping('wickiHayden');
   setMode('S');
-  refState.clearSelection(); refState.clearScoreRef();
+  refState.clearSelection();
   await tick(); fanouts = 0;
   check('N1a: anchor 0 at A3', tuning.anchor, 0);
   /* (6,0) = A4 in band 1: one comma up in Syntonic */
@@ -107,22 +107,23 @@ const SCRIPT = `(async () => {
   check('N3: composer-source selection leaves the anchor on the Ctrl+click', tuning.anchor, 1);
   refState.clearSelection();
 
-  /* N4: score-ref in band 2, no manual selection → anchor 2; manual overrides */
-  refState.setScoreRef(12, -3);
-  check('N4a: score-ref drives the anchor', tuning.anchor, 2);
+  /* N4: the manual selection is the home ref; cleared, it is A3 */
+  refState.setSelectionFromManual(12, -3);
+  check('N4a: a manual selection in band 2 → anchor 2', tuning.anchor, 2);
   refState.setSelectionFromManual(6, 0);
-  check('N4b: manual selection overrides it', tuning.anchor, 1);
+  check('N4b: a newer one replaces it', tuning.anchor, 1);
   refState.clearSelection();
-  check('N4c: cleared → back to the score-ref', tuning.anchor, 2);
+  check('N4c: cleared → A3, anchor 0', tuning.anchor, 0);
 
   /* N5: override */
   refState.setAnchorOverride(5);
   check('N5a: override pins', tuning.anchor, 5);
-  refState.setScoreRef(0, 0);
+  refState.setSelectionFromManual(12, -3);
   check('N5b: tiers ignored while pinned', tuning.anchor, 5);
   refState.setAnchorOverride(null);
-  check('N5c: released → tiers again', tuning.anchor, 0);
-  refState.clearScoreRef();
+  check('N5c: released → tiers again', tuning.anchor, 2);
+  refState.clearSelection();
+  check('N5d: cleared → anchor 0', tuning.anchor, 0);
   await tick();
 
   /* N6: piano footprint (ref A3, home band 0) */

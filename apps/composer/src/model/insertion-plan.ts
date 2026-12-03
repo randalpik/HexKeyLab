@@ -9,7 +9,7 @@
  * insertRestAtCursor; it routes in-tuplet vs. layer-level inserts and
  * applies the plan from `planInsert`. */
 
-import type { ResolvedNote } from '@hkl/bridge/protocol.js';
+import type { ScoreNote } from './note-elements.js';
 import { realTicks, writtenTicks, isGrace } from './ticks.js';
 import { locateCursor } from './cursor-location.js';
 import {
@@ -193,7 +193,7 @@ export function insertWithSplit(
   input: {
     duration: Duration;
     dots?: Dots;
-    notes: ReadonlyArray<ResolvedNote>;
+    notes: ReadonlyArray<ScoreNote>;
   },
   isRest: boolean,
   /** Place THIS element (its value set from the plan) instead of building

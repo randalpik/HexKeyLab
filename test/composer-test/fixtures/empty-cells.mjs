@@ -142,7 +142,7 @@ export const FIXTURES = {
   eflag_nonempty_excluded: {
     setup: `
       m.setCursor(0, 1);
-      m.insertChordAtCursor({ notes: [{ q: 0, r: 0, pname: 'c', accid: '', oct: 5, midi: 72, colorHex: '#888', velocity: 80 }], duration: '4', dots: 0 });
+      m.insertChordAtCursor({ notes: [__key({ q: 0, r: 0, pname: 'c', accid: '', oct: 5, midi: 72, colorHex: '#888', velocity: 80 })], duration: '4', dots: 0 });
       m.appendMeasure(); m.appendMeasure();
       m.setCursor(0, 1);
     `,
@@ -185,7 +185,7 @@ export const FIXTURES = {
   /* Render: 4 rendered measures, one g.multiRest, the run's first id kept. */
   mrest_collapse_render: {
     setup: `
-      const N = (q, rr, oct, midi) => ({ q, r: rr, pname: 'a', accid: '', oct, midi, colorHex: '#888', velocity: 80 });
+      const N = (q, rr, oct, midi) => (__key({ q, r: rr, pname: 'a', accid: '', oct, midi, colorHex: '#888', velocity: 80 }));
       m.addInstrument({ name: 'Violin', staffCount: 1 });
       m.setVoice(5); m.setCursor(0, 5); m.insertChordAtCursor({ notes: [N(0, 1, 5, 81)], duration: '4', dots: 0 });
       for (let i = 0; i < 5; i++) m.appendMeasure();                 /* m1 note, m2..m6 empty */
@@ -205,7 +205,7 @@ export const FIXTURES = {
   /* The same flags in the FULL score (3 staves) collapse nothing. */
   mrest_not_in_full_score: {
     setup: `
-      const N = (q, rr, oct, midi) => ({ q, r: rr, pname: 'a', accid: '', oct, midi, colorHex: '#888', velocity: 80 });
+      const N = (q, rr, oct, midi) => (__key({ q, r: rr, pname: 'a', accid: '', oct, midi, colorHex: '#888', velocity: 80 }));
       m.addInstrument({ name: 'Violin', staffCount: 1 });
       m.setVoice(5); m.setCursor(0, 5); m.insertChordAtCursor({ notes: [N(0, 1, 5, 81)], duration: '4', dots: 0 });
       for (let i = 0; i < 5; i++) m.appendMeasure();                 /* m1 note, m2..m6 empty */
@@ -222,7 +222,7 @@ export const FIXTURES = {
      the run (m2), never on an interior measure. */
   mrest_cursor_skip: {
     setup: `
-      const N = (q, rr, oct, midi) => ({ q, r: rr, pname: 'a', accid: '', oct, midi, colorHex: '#888', velocity: 80 });
+      const N = (q, rr, oct, midi) => (__key({ q, r: rr, pname: 'a', accid: '', oct, midi, colorHex: '#888', velocity: 80 }));
       m.addInstrument({ name: 'Violin', staffCount: 1 });
       m.setVoice(5); m.setCursor(0, 5); m.insertChordAtCursor({ notes: [N(0, 1, 5, 81)], duration: '4', dots: 0 });
       for (let i = 0; i < 5; i++) m.appendMeasure();                 /* m1 note, m2..m6 empty */
@@ -243,7 +243,7 @@ export const FIXTURES = {
   },
   mrest_cursor_skip_back: {
     setup: `
-      const N = (q, rr, oct, midi) => ({ q, r: rr, pname: 'a', accid: '', oct, midi, colorHex: '#888', velocity: 80 });
+      const N = (q, rr, oct, midi) => (__key({ q, r: rr, pname: 'a', accid: '', oct, midi, colorHex: '#888', velocity: 80 }));
       m.addInstrument({ name: 'Violin', staffCount: 1 });
       m.setVoice(5); m.setCursor(0, 5); m.insertChordAtCursor({ notes: [N(0, 1, 5, 81)], duration: '4', dots: 0 });
       for (let i = 0; i < 5; i++) m.appendMeasure();                 /* m1 note, m2..m6 empty */
@@ -267,7 +267,7 @@ export const FIXTURES = {
      fewest = OFF) clears every flag → no multirest, 6 rendered measures. */
   mrest_select_run_toggle_off: {
     setup: `
-      const N = (q, rr, oct, midi) => ({ q, r: rr, pname: 'a', accid: '', oct, midi, colorHex: '#888', velocity: 80 });
+      const N = (q, rr, oct, midi) => (__key({ q, r: rr, pname: 'a', accid: '', oct, midi, colorHex: '#888', velocity: 80 }));
       m.addInstrument({ name: 'Violin', staffCount: 1 });
       m.setVoice(5); m.setCursor(0, 5); m.insertChordAtCursor({ notes: [N(0, 1, 5, 81)], duration: '4', dots: 0 });
       for (let i = 0; i < 5; i++) m.appendMeasure();                 /* m1 note, m2..m6 empty */
@@ -290,7 +290,7 @@ export const FIXTURES = {
      member is empty on every staff): 3 measures remain. */
   mrest_delete_run: {
     setup: `
-      const N = (q, rr, oct, midi) => ({ q, r: rr, pname: 'a', accid: '', oct, midi, colorHex: '#888', velocity: 80 });
+      const N = (q, rr, oct, midi) => (__key({ q, r: rr, pname: 'a', accid: '', oct, midi, colorHex: '#888', velocity: 80 }));
       m.addInstrument({ name: 'Violin', staffCount: 1 });
       m.setVoice(5); m.setCursor(0, 5); m.insertChordAtCursor({ notes: [N(0, 1, 5, 81)], duration: '4', dots: 0 });
       for (let i = 0; i < 5; i++) m.appendMeasure();                 /* m1 note, m2..m6 empty */
@@ -312,7 +312,7 @@ export const FIXTURES = {
   /* …but refused when another part has content in the run (piano note in m3). */
   mrest_delete_run_refused: {
     setup: `
-      const N = (q, rr, oct, midi) => ({ q, r: rr, pname: 'a', accid: '', oct, midi, colorHex: '#888', velocity: 80 });
+      const N = (q, rr, oct, midi) => (__key({ q, r: rr, pname: 'a', accid: '', oct, midi, colorHex: '#888', velocity: 80 }));
       m.addInstrument({ name: 'Violin', staffCount: 1 });
       m.setVoice(5); m.setCursor(0, 5); m.insertChordAtCursor({ notes: [N(0, 1, 5, 81)], duration: '4', dots: 0 });
       for (let i = 0; i < 5; i++) m.appendMeasure();                 /* m1 note, m2..m6 empty */
@@ -335,7 +335,7 @@ export const FIXTURES = {
      m2–m4 into m2 alone (no run) + m3–m4 (a run of 2). */
   mrest_run_breaks_at_scoreDef: {
     setup: `
-      const N = (q, rr, oct, midi) => ({ q, r: rr, pname: 'a', accid: '', oct, midi, colorHex: '#888', velocity: 80 });
+      const N = (q, rr, oct, midi) => (__key({ q, r: rr, pname: 'a', accid: '', oct, midi, colorHex: '#888', velocity: 80 }));
       m.addInstrument({ name: 'Violin', staffCount: 1 });
       m.setVoice(5); m.setCursor(0, 5); m.insertChordAtCursor({ notes: [N(0, 1, 5, 81)], duration: '4', dots: 0 });
       for (let i = 0; i < 5; i++) m.appendMeasure();                 /* m1 note, m2..m6 empty */
@@ -356,7 +356,7 @@ export const FIXTURES = {
      violin dynamic in an interior bar does. */
   mrest_other_staff_dynamic_keeps_run: {
     setup: `
-      const N = (q, rr, oct, midi) => ({ q, r: rr, pname: 'a', accid: '', oct, midi, colorHex: '#888', velocity: 80 });
+      const N = (q, rr, oct, midi) => (__key({ q, r: rr, pname: 'a', accid: '', oct, midi, colorHex: '#888', velocity: 80 }));
       m.addInstrument({ name: 'Violin', staffCount: 1 });
       m.setVoice(5); m.setCursor(0, 5); m.insertChordAtCursor({ notes: [N(0, 1, 5, 81)], duration: '4', dots: 0 });
       for (let i = 0; i < 5; i++) m.appendMeasure();
@@ -374,7 +374,7 @@ export const FIXTURES = {
      must not break it either — its staff is resolved through its notes. */
   mrest_other_staff_slur_keeps_run: {
     setup: `
-      const N = (q, rr, oct, midi) => ({ q, r: rr, pname: 'a', accid: '', oct, midi, colorHex: '#888', velocity: 80 });
+      const N = (q, rr, oct, midi) => (__key({ q, r: rr, pname: 'a', accid: '', oct, midi, colorHex: '#888', velocity: 80 }));
       m.addInstrument({ name: 'Violin', staffCount: 1 });
       m.setVoice(5); m.setCursor(0, 5); m.insertChordAtCursor({ notes: [N(0, 1, 5, 81)], duration: '4', dots: 0 });
       for (let i = 0; i < 5; i++) m.appendMeasure();
@@ -394,7 +394,7 @@ export const FIXTURES = {
   /* The run's LAST measure's @right rides on the collapsed measure. */
   mrest_last_measure_barline: {
     setup: `
-      const N = (q, rr, oct, midi) => ({ q, r: rr, pname: 'a', accid: '', oct, midi, colorHex: '#888', velocity: 80 });
+      const N = (q, rr, oct, midi) => (__key({ q, r: rr, pname: 'a', accid: '', oct, midi, colorHex: '#888', velocity: 80 }));
       m.addInstrument({ name: 'Violin', staffCount: 1 });
       m.setVoice(5); m.setCursor(0, 5); m.insertChordAtCursor({ notes: [N(0, 1, 5, 81)], duration: '4', dots: 0 });
       for (let i = 0; i < 5; i++) m.appendMeasure();                 /* m1 note, m2..m6 empty */
@@ -419,7 +419,7 @@ export const FIXTURES = {
      everything. The system range is computed at setup (window.__hideSys). */
   hide_staff_system: {
     setup: `
-      const N = (q, rr, oct, midi) => ({ q, r: rr, pname: 'a', accid: '', oct, midi, colorHex: '#888', velocity: 80 });
+      const N = (q, rr, oct, midi) => (__key({ q, r: rr, pname: 'a', accid: '', oct, midi, colorHex: '#888', velocity: 80 }));
       const KEY = (k, mods) => document.dispatchEvent(new KeyboardEvent('keydown', Object.assign({ key: k, bubbles: true, cancelable: true }, mods || {})));
       m.addInstrument({ name: 'Violin', staffCount: 1 });
       m.setVoice(5); m.setCursor(0, 5);
@@ -446,7 +446,7 @@ export const FIXTURES = {
   /* One bar of the system left unflagged → the piano stays on that system. */
   hide_partial_not_hidden: {
     setup: `
-      const N = (q, rr, oct, midi) => ({ q, r: rr, pname: 'a', accid: '', oct, midi, colorHex: '#888', velocity: 80 });
+      const N = (q, rr, oct, midi) => (__key({ q, r: rr, pname: 'a', accid: '', oct, midi, colorHex: '#888', velocity: 80 }));
       const KEY = (k, mods) => document.dispatchEvent(new KeyboardEvent('keydown', Object.assign({ key: k, bubbles: true, cancelable: true }, mods || {})));
       m.addInstrument({ name: 'Violin', staffCount: 1 });
       m.setVoice(5); m.setCursor(0, 5);
@@ -471,7 +471,7 @@ export const FIXTURES = {
   /* Scroll view never hides — the rescue path. */
   hide_scroll_shows_all: {
     setup: `
-      const N = (q, rr, oct, midi) => ({ q, r: rr, pname: 'a', accid: '', oct, midi, colorHex: '#888', velocity: 80 });
+      const N = (q, rr, oct, midi) => (__key({ q, r: rr, pname: 'a', accid: '', oct, midi, colorHex: '#888', velocity: 80 }));
       const KEY = (k, mods) => document.dispatchEvent(new KeyboardEvent('keydown', Object.assign({ key: k, bubbles: true, cancelable: true }, mods || {})));
       m.addInstrument({ name: 'Violin', staffCount: 1 });
       m.setVoice(5); m.setCursor(0, 5);
@@ -500,7 +500,7 @@ export const FIXTURES = {
      the whole hidden run and lands in the next system. */
   hide_cursor_skips: {
     setup: `
-      const N = (q, rr, oct, midi) => ({ q, r: rr, pname: 'a', accid: '', oct, midi, colorHex: '#888', velocity: 80 });
+      const N = (q, rr, oct, midi) => (__key({ q, r: rr, pname: 'a', accid: '', oct, midi, colorHex: '#888', velocity: 80 }));
       const KEY = (k, mods) => document.dispatchEvent(new KeyboardEvent('keydown', Object.assign({ key: k, bubbles: true, cancelable: true }, mods || {})));
       m.addInstrument({ name: 'Violin', staffCount: 1 });
       m.setVoice(5); m.setCursor(0, 5);
@@ -530,7 +530,7 @@ export const FIXTURES = {
      actions run inside the (async) assertions so the render ledger sees them. */
   hide_toggle_splices: {
     setup: `
-      const N = (q, rr, oct, midi) => ({ q, r: rr, pname: 'a', accid: '', oct, midi, colorHex: '#888', velocity: 80 });
+      const N = (q, rr, oct, midi) => (__key({ q, r: rr, pname: 'a', accid: '', oct, midi, colorHex: '#888', velocity: 80 }));
       const KEY = (k, mods) => document.dispatchEvent(new KeyboardEvent('keydown', Object.assign({ key: k, bubbles: true, cancelable: true }, mods || {})));
       m.addInstrument({ name: 'Violin', staffCount: 1 });
       m.setVoice(5); m.setCursor(0, 5);
@@ -548,7 +548,7 @@ export const FIXTURES = {
   },
   hide_edit_unhides_and_splices: {
     setup: `
-      const N = (q, rr, oct, midi) => ({ q, r: rr, pname: 'a', accid: '', oct, midi, colorHex: '#888', velocity: 80 });
+      const N = (q, rr, oct, midi) => (__key({ q, r: rr, pname: 'a', accid: '', oct, midi, colorHex: '#888', velocity: 80 }));
       const KEY = (k, mods) => document.dispatchEvent(new KeyboardEvent('keydown', Object.assign({ key: k, bubbles: true, cancelable: true }, mods || {})));
       m.addInstrument({ name: 'Violin', staffCount: 1 });
       m.setVoice(5); m.setCursor(0, 5);
@@ -573,7 +573,7 @@ export const FIXTURES = {
   /* Every staff flagged on the system → the top staff is kept (guard). */
   hide_all_staves_guard: {
     setup: `
-      const N = (q, rr, oct, midi) => ({ q, r: rr, pname: 'a', accid: '', oct, midi, colorHex: '#888', velocity: 80 });
+      const N = (q, rr, oct, midi) => (__key({ q, r: rr, pname: 'a', accid: '', oct, midi, colorHex: '#888', velocity: 80 }));
       const KEY = (k, mods) => document.dispatchEvent(new KeyboardEvent('keydown', Object.assign({ key: k, bubbles: true, cancelable: true }, mods || {})));
       m.addInstrument({ name: 'Violin', staffCount: 1 });
       m.setVoice(5); m.setCursor(0, 5);
@@ -598,7 +598,7 @@ export const FIXTURES = {
      run in a multi-system part view must splice, never derive. */
   mrest_toggle_splices: {
     setup: `
-      const N = (q, rr, oct, midi) => ({ q, r: rr, pname: 'a', accid: '', oct, midi, colorHex: '#888', velocity: 80 });
+      const N = (q, rr, oct, midi) => (__key({ q, r: rr, pname: 'a', accid: '', oct, midi, colorHex: '#888', velocity: 80 }));
       m.addInstrument({ name: 'Violin', staffCount: 1 });
       m.setVoice(5); m.setCursor(0, 5);
       for (let i = 0; i < 160; i++) m.insertChordAtCursor({ notes: [N(0, 1, 5, 81)], duration: '4', dots: 0 });   /* 40 bars */

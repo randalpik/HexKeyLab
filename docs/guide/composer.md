@@ -31,12 +31,12 @@ The **Help** button lists every key. This guide covers the ones you need and how
 
 The status line shows what HKL is holding (`held: A3 C4`). Composer starts in insert mode, where new notes go in at the cursor. In overwrite mode, held notes and a digit replace the note or chord at the cursor instead. A note longer than the room left in its bar is split and tied across the bar line.
 
-Each note remembers the HKL key you played, so its spelling, tuning and color stay the same through every edit, save and reload.
+Each note is written as the exact pitch you played, with its spelling and color, so it stays the same through every edit, save and reload, whatever HKL is set to later. You can change HKL's tuning, mapping or reference at any point and keep writing: the notes already in the score don't change, and one score can hold notes from any number of layouts. Each note also remembers the layout it was entered in, which HKL can return to (see [HKL's layout](#hkls-layout)).
 
 ### Chord notes and comma adjustments
 
 - `Alt+↑` / `Alt+↓` select one note of the chord at the cursor (`Alt+↑` starts from the bottom, `Alt+↓` from the top; repeat to step through). `Backspace` then deletes just that note and `=` ties just that note.
-- `Alt+→` / `Alt+←` move the selected note up or down by a syntonic comma: the same letter name with a different comma arrow, retuned to match. On a single note it is selected automatically.
+- `Alt+←` / `Alt+→` raise or lower the selected note by a syntonic comma: the same letter name with a different comma arrow and color, retuned to match. On a single note it is selected automatically. Any just note can be moved, as far as you like, even to a pitch HKL has no key for; an Equal note (from a MusicXML import, or played in Equal tuning) has no comma to move by.
 
 ### Tuplets
 
@@ -163,7 +163,6 @@ The **Setup** button opens the score's settings:
 - **Title**, **Subtitle**, **Composer** and **Footer**: printed on the pages (page view and PDF).
 - **Time / key…** and **Tempo…**: measure 1's signature and tempo. These two and **Fill incomplete measures with rests** apply at once; undo them with `Ctrl+Z`, not Cancel.
 - **Instruments**: see [Instruments](#instruments).
-- **Tuning** and **Mapping**: the tuning system and HKL key arrangement the score is written in. Changing either on a score with notes offers to retune them, keeping each pitch where it can and listing any note that moves by a comma or schisma. If HKL is set differently, entering notes or playing offers to switch HKL to match.
 - **Page size** (%): a larger page fits more bars per line, so the notation looks smaller on the page.
 - **HEJI accidentals**: comma arrows and septimal accidentals. On by default.
 - **Ignore color**: black noteheads instead of lattice colors.
@@ -171,7 +170,13 @@ The **Setup** button opens the score's settings:
 - **Gradual tempo change (%)**: how much *rit.* and *accel.* change the tempo for *poco*, plain and *molto* (20, 40 and 60 % by default).
 - **Fill incomplete measures with rests**: pads every short measure in one step.
 
-While you work, HKL centers its keyboard on the root of the key signature at the cursor (a piece in B minor centers on B3), following key changes, and during playback it follows the music. In **Syntonic** and **Polysyntonic** scores the key also sets the home band (see the [HKL guide](core.md)), so changing a key signature retunes the notes under it.
+### HKL's layout
+
+A score has no tuning or mapping of its own: each note is its own pitch. So Composer never changes HKL's layout while you work, and nothing asks you to match one. A key signature decides which accidentals are drawn and nothing else; it retunes no note and doesn't move HKL's keyboard.
+
+To get back to the layout a note was written in, use HKL's toolbar (its Composer group): **Sync layout** sets HKL to the layout of the note at Composer's cursor (the note before it, or the next one if there is none), and **Sync automatically** does the same with the score's first note whenever a score is opened (or HKL connects to a Composer that already has one open). A note from a MusicXML import has no layout to return to.
+
+In HKL's Piano outline, the note before the cursor is HKL's reference, as before.
 
 ---
 
@@ -199,9 +204,12 @@ Over a selection, `Ctrl+H` and `Ctrl+M` switch every empty bar in it together. A
 
 **Playback**: `Space` plays from the cursor (click **Rewind** first to start from the beginning). A bar follows each sounding voice. `Space` again stops and returns the cursor to where playback started; `←` / `→` stop and leave the cursor where you heard; `Ctrl+←` / `Ctrl+→` skip back or forward a measure. Playback follows the tempo, dynamics, articulations, slurs, pedal and repeats.
 
+HKL sounds each note at its own pitch and lights the key that plays it, if HKL's current layout has one; a note with no key still sounds. You can play along on HKL: your keys and the score's are separate, even on the same key. Changing HKL's tuning, mapping or reference while the score plays does not retune it.
+
 **Performance mode** (`Shift+Space`, or **Perform**): you play the score live on HKL and the cursor follows you, for recording a video with the score moving along. It works on one-instrument scores.
 
 - Each voice's bar moves on when you play its next note; any other note is ignored.
+- The note to play is the written pitch, comma for comma, on any key that sounds it; HKL can be in any layout that has it. A just note also wants a layout of the same orientation as the one it was written in, which is what gives it the same color. An Equal-tempered note is matched by its piano key alone.
 - A voice shows a bar only where something is written for it (notes or visible rests), so a voice that enters later appears when you play its first note.
 - You don't restrike tied notes. A trill counts as one note, however many times you alternate. A note two voices share is played once.
 - At the end of the score the mode stays on; press **Perform** or `Space` to leave it.
@@ -215,7 +223,7 @@ Over a selection, `Ctrl+H` and `Ctrl+M` switch every empty bar in it together. A
 | **Save .hkc** / **Load .hkc** | `.hkc` | Composer's own format. Keeps everything. |
 | **Export ▾ → .musicxml** | MusicXML | For MuseScore, Finale or Sibelius; one part per instrument. Carries everything Composer writes except movement titles, HEJI comma accidentals and cautionary (parenthesized) accidentals. |
 | **Export ▾ → .pdf** | PDF | The page view exactly as on screen (only the shown part, if one is selected), on US Letter. |
-| **Import .musicxml** | MusicXML | A score from another program, as a starting point: it opens in Equal tuning with HEJI off and colors ignored, ready to retune toward just intonation, and every note keeps its spelling. Percussion parts are skipped and compressed `.mxl` files aren't supported; Composer lays the score out anew. |
+| **Import .musicxml** | MusicXML | A score from another program, as a starting point: its notes are Equal-tempered, with HEJI off and colors ignored, and every note keeps its spelling. Notes you add from HKL are written at their own pitches beside them. Percussion parts are skipped and compressed `.mxl` files aren't supported; Composer lays the score out anew. |
 
 HKL's **Export to Composer** also sends a recording here as a score (see the [HKL guide](core.md#export-to-composer)).
 

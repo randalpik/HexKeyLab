@@ -9,7 +9,8 @@
 // strike the note.
 //
 // Hook: syncPianoOut() is driven from syncOutput() (the audio/MIDI fan-out
-// convergence point) and tracks selectedKeys ∪ sustainedKeys. It self-gates on
+// convergence point) and tracks the lit keys (`litKeys`: the player's and a
+// Composer playback's) ∪ sustainedKeys. It self-gates on
 // the enabled flag and is independent of audioEnabled, so the external synth
 // can be the sole sound source (mute Audio, enable Piano output). Sustain works
 // for free because HKL defers engine note-off until pedal release — the synth
@@ -17,7 +18,7 @@
 
 import { midi } from '../state/midi.js';
 import { audio } from '../state/audio.js';
-import { selection } from '../state/selection.js';
+import { litKeys } from '../state/selection.js';
 import { keyFreq } from '../tuning/frequency.js';
 import { loadPrefs, savePrefs } from '../state/persistence.js';
 import { MpeAllocator } from '../midi-io/allocator.js';
@@ -184,14 +185,16 @@ function clearVoices(): void {
 
 /* ── public sync ───────────────────────────────────────────────────────────── */
 
-/** Reconcile the synth's sounding notes with selectedKeys ∪ sustainedKeys.
- *  Called from syncOutput() on every selection change. */
+/** Reconcile the synth's sounding notes with the lit keys ∪ sustainedKeys.
+ *  Called from syncOutput() on every selection change, and by the Composer
+ *  playback scheduler as its notes light and unlight. A playback pitch that no
+ *  key of the live layout sounds is not lit, so it is not sent. */
 export function syncPianoOut(): void {
   if (!enabled || !midi.pianoOut) {
     if (voiceNote.size || shed.size) clearVoices();
     return;
   }
-  const want = new Set<KeyId>(selection.selectedKeys);
+  const want = new Set<KeyId>(litKeys());
   audio.sustainedKeys.forEach((k) => want.add(k));
 
   for (const key of [...voiceNote.keys()]) {

@@ -29,8 +29,8 @@ import { convertNote, type NoteFrame } from '@hkl/shared/convert.js';
 import { remapPhysicalInputs } from '../effects/onRefChanged.js';
 import { onTuningChanged } from '../effects/onTuningChanged.js';
 import { onSelectionChanged } from '../effects/onSelectionChanged.js';
-import { broadcastFootprint } from '../bridge/hkl-side.js';
-import { coordOf } from '../types.js';
+import { broadcastHeldKeys } from '../bridge/hkl-side.js';
+import { isLiveVoice } from '../types.js';
 import { clearAllHeld, rekeyHeld, isHeldKey, moveVoices } from '../input/held.js';
 import type { KeyId, Voice } from '../types.js';
 
@@ -105,8 +105,8 @@ export function setMapping(): void {
 
 /** Switch the note-name mapping (docs/architecture.md → Note-name mapping) to
  *  any layout, preset or custom: the one path every writer takes (the toolbar
- *  select, the layout builder, a recording's snapshot, Composer's layout
- *  request, Reset). Every coordinate is in the active mapping's frame, so the
+ *  select, the layout builder, a recording's snapshot, a layout sync,
+ *  Reset). Every coordinate is in the active mapping's frame, so the
  *  switch re-expresses the reference, the keyboard anchor, and held mouse /
  *  piano-input / pedal-sustained notes in the new frame.
  *  - The reference tiers and anchors convert by the frame formula: a reference
@@ -133,12 +133,13 @@ export function applyMapping(val: Mapping): void {
   };
   const from: NoteFrame = { mode: tuning.mode, mapping: prev, anchor: tuning.anchor, banded: tuning.banded };
   /* Notes that convert: everything live except keys a Lumatone / QWERTY key
-     is physically holding (playback voices are composite VoiceIds, owned by
-     the scheduler). Collected in the OLD frame. */
+     is physically holding. Both sets are the player's (a Composer playback
+     keeps its own, and its voices are pitches, which no mapping moves).
+     Collected in the OLD frame. */
   const stays = (k: KeyId): boolean => isHeldKey('lumatone', k) || isHeldKey('qwerty', k);
   const converting = new Set<KeyId>();
-  selection.selectedKeys.forEach((k) => { if (coordOf(k) === k && !stays(k)) converting.add(k); });
-  audio.sustainedKeys.forEach((k) => { if (coordOf(k) === k && !stays(k)) converting.add(k); });
+  selection.selectedKeys.forEach((k) => { if (!stays(k)) converting.add(k); });
+  audio.sustainedKeys.forEach((k) => { if (!stays(k)) converting.add(k); });
 
   tuning.mapping = val;
   /* Reference tiers + both anchors in the new frame, a tier that fails
@@ -250,8 +251,8 @@ export function setAlignmentFromDom(): void {
   remapPhysicalInputs();
   draw();
   savePrefs({ alignment: a });
-  /* The Lumatone / QWERTY footprint Composer constrains entry to moved. */
-  broadcastFootprint();
+  /* The alignment is part of the layout state Composer records with a note. */
+  broadcastHeldKeys();
 }
 
 export function setHexSizeFromDom(): void {
@@ -280,10 +281,6 @@ export function setOutline(): void {
   applyOutlineRender(newOutline);
   sel.blur();
   savePrefs({ outline: newOutline });
-  /* Outline switches the active footprint set Composer sees as the
-     constraint overlay. Previously this rode along on the rAF poll; with
-     event-driven broadcasts the switch must be announced explicitly. */
-  broadcastFootprint();
 }
 
 export function transposeSelection(dq: number, dr: number, kind?: string): void {
@@ -306,9 +303,9 @@ export function transposeSelection(dq: number, dr: number, kind?: string): void 
   if (blocked) return;
   /* re-key audio */
   if (audio.audioEnabled && audio.audioCtx) {
-    /* Transpose the user's LIVE voices only (VoiceId === coord); playback
-       voices (composite VoiceIds) are owned by the scheduler and left in place. */
-    const liveKeys = Object.keys(audio.activeOscs).filter((k) => coordOf(k) === k);
+    /* Transpose the player's voices only; playback voices are the
+       scheduler's and stay where they are. */
+    const liveKeys = Object.keys(audio.activeOscs).filter(isLiveVoice);
     if (instrReplaysOnTranspose()) {
       /* decaying instrument or opt-in replayOnTranspose (organs):
          stop old, let syncAudio retrigger after selection shift */
@@ -370,15 +367,13 @@ export function transposeSelection(dq: number, dr: number, kind?: string): void 
 
 export function clearSelection(): void {
   selection.selectedKeys.clear();
-  /* Only the user's live sustained/sounding voices are cleared; playback voices
-     (composite VoiceIds) are owned by the scheduler and left untouched. */
-  for (const k of Array.from(audio.sustainedKeys)) {
-    if (coordOf(k) === k) audio.sustainedKeys.delete(k);
-  }
+  /* Only the player's sustained and sounding voices are cleared; a Composer
+     playback's voices and lights are the scheduler's and are left untouched. */
+  audio.sustainedKeys.clear();
   if (audio.audioCtx) {
     const now = audio.audioCtx.currentTime;
     for (const k in audio.activeOscs) {
-      if (coordOf(k) !== k) continue; /* skip playback voices */
+      if (!isLiveVoice(k)) continue; /* skip playback voices */
       const e = audio.activeOscs[k];
       if (e.type === 'sample') {
         const v = (SampleEngine.getActiveVoices() as Record<string, any>)[k];

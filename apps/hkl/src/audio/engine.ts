@@ -29,8 +29,8 @@ import {
   recordOn, recordOff, recordPa, recordDamper, recordSostenuto,
 } from '../recording/capture.js';
 import { DEFAULT_DYNAMIC_MAP } from '@hkl/shared/dynamics.js';
-import { voiceId, coordOf } from '../types.js';
-import type { KeyId } from '../types.js';
+import { voiceId, isLiveVoice } from '../types.js';
+import type { KeyId, Voice, VoiceId } from '../types.js';
 
 /* Damper smoothing time-constant for setTargetAtTime. CC4 arrives as 0–127
    integer steps (~127 distinct values); ~25ms exponential smoothing tracks
@@ -135,28 +135,28 @@ export function initAudio(): void {
   void initCapture(audio.audioCtx);
 }
 
-/** `startAt` (AudioContext seconds, optional): anchor the attack on the audio
- *  clock instead of "now". Used by the playback lookahead scheduler in
- *  hkl-side.ts so score-driven notes time on the sample-accurate audio clock
- *  rather than JS-timer firing. Live-input paths (Lumatone, QWERTY, MIDI in)
- *  omit it and get the existing immediate-attack behavior. */
-export function noteOn(key: KeyId, velocity?: number, startAt?: number, instrumentKey?: string): void {
-  if (!audio.audioEnabled || !audio.audioCtx) return;
-  /* VoiceId — bare KeyId for live/single-instrument, `instr\0q,r` when an
-     instrument is specified — so two instruments can hold the same (q, r). */
-  const vid = voiceId(key, instrumentKey);
-  if (audio.activeOscs[vid]) return;
-  const parts = key.split(','), q = +parts[0], r = +parts[1];
-  const freq = keyFreq(q, r);
+/* Start one voice at `freq` under `vid`, on the instrument `instrumentKey` (a
+   per-event instrument of a multi-instrument playback) or, absent, on HKL's
+   active instrument. `q`, `r`: the cell of a live voice, which a layout change
+   retunes it by; absent for a playback voice, which keeps its pitch. No-op when
+   `vid` is already sounding. Returns the voice it started, if any.
+   `startAt` (AudioContext seconds, optional): anchor the attack on the audio
+   clock instead of "now" (the playback lookahead scheduler in hkl-side.ts, so
+   score-driven notes time on the sample-accurate audio clock rather than on
+   JS-timer firing). */
+function startVoice(vid: VoiceId, freq: number, q: number | undefined, r: number | undefined,
+  velocity: number | undefined, startAt: number | undefined, instrumentKey: string | undefined): Voice | undefined {
+  if (!audio.audioCtx) return undefined;
+  if (audio.activeOscs[vid]) return undefined;
   /* Per-event instrument (multi-instrument playback): play ONLY with the
      requested instrument — never fall back to a DIFFERENT timbre. If its
      sample-set isn't loaded (load failed, or somehow not awaited), skip the
      note entirely rather than sound the wrong instrument. A note with no
      instrumentKey (single-instrument scores / live input) uses HKL's active
-     instrument as before. */
+     instrument. */
   let wf: string;
   if (instrumentKey) {
-    if (!SampleEngine.isInstrumentLoaded(instrumentKey)) return;
+    if (!SampleEngine.isInstrumentLoaded(instrumentKey)) return undefined;
     wf = instrumentKey;
   } else {
     wf = audio.activeWaveform;
@@ -220,6 +220,18 @@ export function noteOn(key: KeyId, velocity?: number, startAt?: number, instrume
     osc.start(now);
     audio.activeOscs[vid] = { type: 'osc', q, r, osc, gain, damperGain, pressureGain, vol, vel: adjVel, startTime: now };
   }
+  return audio.activeOscs[vid];
+}
+
+/** Strike the key `key` (a live note: Lumatone, QWERTY, piano input, mouse,
+ *  `.hkr` playback) at its frequency in the live layout. `startAt`
+ *  (AudioContext seconds, optional) anchors the attack on the audio clock;
+ *  live-input paths omit it and attack immediately. */
+export function noteOn(key: KeyId, velocity?: number, startAt?: number): void {
+  if (!audio.audioEnabled || !audio.audioCtx) return;
+  if (audio.activeOscs[key]) return;
+  const parts = key.split(','), q = +parts[0], r = +parts[1];
+  const v = startVoice(key, keyFreq(q, r), q, r, velocity, startAt, undefined);
   /* Seed PA from the held filter state when a voice is recreated under a
      still-pressed key — e.g. instrument switch via changeWaveform, or any
      other noteOff→noteOn while paFilter[key] is live. Lumatone fires PA only
@@ -231,26 +243,32 @@ export function noteOn(key: KeyId, velocity?: number, startAt?: number, instrume
      the next incoming PA uses the short AFTERTOUCH_RAMP_S smoothing rather
      than the longer first-arrival handover ramp. Decaying instruments are
      skipped via handleAftertouch's instrDecays() early return. */
-  const v = audio.activeOscs[vid];
   const filt = audio.paFilter[key];
   if (v && filt && filt.open && filt.v > 0) {
     v.aftertouchSeen = true;
     handleAftertouch(key, filt.v);
   }
-  /* Recording hook — fires only when a new voice was committed (the early
-     returns above ensure this). Capture the velocity actually used by the
-     audio engine, so playback reproduces the same dynamics. */
+  /* Recording hook. Capture the velocity actually used by the audio engine, so
+     playback reproduces the same dynamics. */
   recordOn(key, velocity ?? 100);
 }
 
-/** `releaseAt` (AudioContext seconds, optional): anchor the release on the
- *  audio clock instead of "now". Used by the playback lookahead scheduler
- *  for sample-accurate off timing; live-input paths omit it. */
-export function noteOff(key: KeyId, releaseAt?: number, instrumentKey?: string): void {
-  /* Resolve the VoiceId. Callers pass either (coord, instrumentKey) — the
-     playback scheduler — or a bare VoiceId as `key` with no instrumentKey
-     (teardown loops iterating activeOscs); both yield the same vid. */
-  const vid = voiceId(key, instrumentKey);
+/** Sound a pitch for a Composer playback: `freq` Hz, filed under
+ *  `voiceId(pitch, instrumentKey)`, where `pitch` is the playback voice key
+ *  (`~` + pitchKey). The voice belongs to the scheduler: it has no cell, a
+ *  layout change does not retune it, no aftertouch reaches it, the live-input
+ *  reconciliation (syncAudio) skips it, and a recording does not capture it (a
+ *  `.hkr` records keys, and a pitch need not have one). */
+export function noteOnPitch(pitch: KeyId, freq: number, velocity?: number, startAt?: number, instrumentKey?: string): void {
+  if (!audio.audioEnabled || !audio.audioCtx) return;
+  startVoice(voiceId(pitch, instrumentKey), freq, undefined, undefined, velocity, startAt, instrumentKey);
+}
+
+/** Release the voice `vid`: a key for a live voice, a playback voice's full id
+ *  for the scheduler. `releaseAt` (AudioContext seconds, optional): anchor the
+ *  release on the audio clock instead of "now" (the playback lookahead
+ *  scheduler); live-input paths omit it. */
+export function noteOff(vid: VoiceId, releaseAt?: number): void {
   const e = audio.activeOscs[vid]; if (!e) return;
   if (e.type === 'sample') {
     SampleEngine.noteOff(vid, releaseAt);
@@ -274,35 +292,33 @@ export function noteOff(key: KeyId, releaseAt?: number, instrumentKey?: string):
      (handler.ts unsustained note-off, releaseSustainedKey). Deleting on
      every voice teardown would wipe held-pressure state across instrument
      switches and leave the new voice playing at PA=0 forever. */
-  recordOff(coordOf(vid));
+  if (isLiveVoice(vid)) recordOff(vid);
 }
 
 export function stopAllNotes(): void { for (const k in audio.activeOscs) noteOff(k); }
 
-/** Glide sounding voices from their old keys to new keys over `rampMs`,
- *  reusing the same voice (no re-attack) — the "transpose effect". This is the
- *  same handoff the live pitch-transpose performs (keyboard-notes.ts sustained
- *  branch): osc voices ramp `frequency`; sample voices crossfade via
- *  `slideAndFadeOut` → `noteOnFaded`. Two-pass for samples so every old voice
- *  is told to fade before any new voice starts (avoids key collisions when a
- *  pair's newKey equals another pair's oldKey). Re-keys `activeOscs` old→new;
- *  the voice carries its strike velocity (`vel`) along. Pairs whose oldKey
- *  isn't sounding are skipped.
+/** Glide sounding playback voices to new pitches over `rampMs`, reusing the
+ *  same voice (no re-attack): a slur on a sustained instrument. Osc voices ramp
+ *  `frequency`; sample voices crossfade via `slideAndFadeOut` → `noteOnFaded`,
+ *  the same handoff the live pitch-transpose performs. Two-pass for samples so
+ *  every old voice is told to fade before any new voice starts (avoids id
+ *  collisions when a pair's newKey equals another pair's oldKey). Re-files
+ *  `activeOscs` old→new; the voice carries its strike velocity (`vel`) along.
+ *  Pairs whose oldKey isn't sounding are skipped.
  *
- *  Only the audio voice is migrated here; callers own any higher-level
- *  per-key bookkeeping (selection highlight, playback voice tags). */
-export function glideVoices(pairs: ReadonlyArray<{ oldKey: KeyId; newKey: KeyId }>, rampMs: number, atTime?: number): void {
+ *  Only the audio voice is migrated here; the caller owns the rest (the
+ *  playback light, the voice tags). */
+export function glideVoices(pairs: ReadonlyArray<{ oldKey: VoiceId; newKey: VoiceId; newFreq: number }>, rampMs: number, atTime?: number): void {
   if (!audio.audioEnabled || !audio.audioCtx) return;
   /* Multi-instrument playback: a slur is within one voice = one instrument, so
      the glide's new voice (noteOnFaded below) is created from THAT instrument —
      carried per-voice on the old voice's `instr` and passed explicitly to the
      engine, so a concurrently-sounding other instrument can't steal it. */
   /* `atTime` (AudioContext seconds, optional): anchor the glide on the audio
-   *  clock at a planned future moment instead of currentTime. Used by the
-   *  playback lookahead scheduler so slur boundaries are sample-accurate
-   *  even when consecutive notes pack tightly enough that the visual-on
-   *  setTimeouts fire on top of each other (a trill at fast tempo). Live-
-   *  input transpose paths omit it and get the immediate-glide behavior. */
+   *  clock at a planned future moment instead of currentTime, so slur
+   *  boundaries are sample-accurate even when consecutive notes pack tightly
+   *  enough that the visual-on setTimeouts fire on top of each other (a trill
+   *  at fast tempo). */
   const ctxNow = audio.audioCtx.currentTime;
   const anchor = atTime != null ? Math.max(atTime, ctxNow + 0.001) : ctxNow;
   const rampDur = Math.max(0.001, rampMs / 1000);
@@ -311,44 +327,33 @@ export function glideVoices(pairs: ReadonlyArray<{ oldKey: KeyId; newKey: KeyId 
      the new pitch in lockstep with sSlideAndFadeOut's ramp on the old
      voice. Two pitch-matched sources, equal-power crossfade — no chord
      artifact at fast trill tempos. */
-  const sampleMoves: { oldKey: KeyId; newKey: KeyId; nq: number; nr: number; newFreq: number; fromFreq: number; instr: string; vel: number; vol?: number }[] = [];
+  const sampleMoves: { oldKey: VoiceId; newKey: VoiceId; newFreq: number; fromFreq: number; instr: string; vel: number; vol?: number }[] = [];
   for (const p of pairs) {
     if (p.oldKey === p.newKey) continue;
     const e = audio.activeOscs[p.oldKey];
     if (!e) continue;
-    /* oldKey/newKey are VoiceIds (playback slur — one instrument); the lattice
-       coord is the VoiceId's key portion. */
-    const np = coordOf(p.newKey).split(','), nq = +np[0], nr = +np[1];
-    const newFreq = keyFreq(nq, nr);
     if (e.type === 'osc') {
       e.osc.frequency.cancelScheduledValues(anchor);
       e.osc.frequency.setValueAtTime(e.osc.frequency.value, anchor);
-      e.osc.frequency.exponentialRampToValueAtTime(newFreq, anchor + rampDur);
-      e.q = nq; e.r = nr;
+      e.osc.frequency.exponentialRampToValueAtTime(p.newFreq, anchor + rampDur);
       audio.activeOscs[p.newKey] = e;
       delete audio.activeOscs[p.oldKey];
     } else {
       /* e.freq tracks the voice's current target pitch (set at sNoteOn /
-         sNoteOnFaded creation; updated by glideVoices' own re-key for
+         sNoteOnFaded creation; updated by glideVoices' own re-file for
          sample voices on completion of a prior glide). For voices that
          have just been faded-in by an earlier glide step in this same
          tick, e.freq is already the post-ramp pitch — the right "from"
          value for the next glide. */
-      sampleMoves.push({ oldKey: p.oldKey, newKey: p.newKey, nq, nr, newFreq, fromFreq: e.freq, instr: e.instr, vel: e.vel });
+      sampleMoves.push({ oldKey: p.oldKey, newKey: p.newKey, newFreq: p.newFreq, fromFreq: e.freq, instr: e.instr, vel: e.vel });
     }
   }
   /* `atTime` propagates to both halves so the predecessor's fade-out and the
-     new voice's fade-in line up sample-accurately at the slur boundary.
-     `fromFreq` propagates only to noteOnFaded so the new voice's playbackRate
-     ramps from the old pitch to the new in lockstep with sSlideAndFadeOut's
-     ramp on the old voice. When `atTime` is undefined (live transpose),
-     fromFreq still flows through harmlessly — but live callers (handler.ts,
-     keyboard-notes.ts) build sampleMoves directly and don't go through this
-     path, so the live-input behavior is unchanged. */
+     new voice's fade-in line up sample-accurately at the slur boundary. */
   for (const mv of sampleMoves) mv.vol = SampleEngine.slideAndFadeOut(mv.oldKey, mv.newFreq, rampDur, atTime);
   for (const mv of sampleMoves) {
     SampleEngine.noteOnFaded(mv.newKey, mv.newFreq, mv.vol!, rampDur, mv.instr, atTime, mv.fromFreq);
-    audio.activeOscs[mv.newKey] = { type: 'sample', freq: mv.newFreq, instr: mv.instr, q: mv.nq, r: mv.nr, vel: mv.vel };
+    audio.activeOscs[mv.newKey] = { type: 'sample', freq: mv.newFreq, instr: mv.instr, vel: mv.vel };
     delete audio.activeOscs[mv.oldKey];
   }
 }
@@ -388,10 +393,9 @@ export function handleAftertouch(key: KeyId, pressure: number): void {
 }
 
 export function replayActiveNotes(): void {
-  /* Live-input reconciliation: only touch live voices (VoiceId === coord).
-     Playback voices are owned by the scheduler and re-noteOn'ing a composite
-     VoiceId would mis-parse it as a coord. */
-  const keys = Object.keys(audio.activeOscs).filter((k) => coordOf(k) === k);
+  /* Live-input reconciliation: only live voices. Playback voices are the
+     scheduler's, and they are pitches, not keys to strike again. */
+  const keys = Object.keys(audio.activeOscs).filter(isLiveVoice);
   keys.forEach(function (k) { noteOff(k); });
   keys.forEach(function (k) { noteOn(k, audio.keyVelocity[k]); });
 }
@@ -399,9 +403,9 @@ export function replayActiveNotes(): void {
 export function syncAudio(): void {
   if (!audio.audioEnabled) { stopAllNotes(); return; }
   for (const k in audio.activeOscs) {
-    /* Skip playback voices (composite VoiceIds) — the scheduler owns them; live
-       selection reconciliation must not tear them down. */
-    if (coordOf(k) !== k) continue;
+    /* Skip playback voices: the scheduler owns them, and their keys are lit
+       through selection.playbackKeys, which this reconciliation never reads. */
+    if (!isLiveVoice(k)) continue;
     if (!selection.selectedKeys.has(k) && !audio.sustainedKeys.has(k)) noteOff(k);
   }
   selection.selectedKeys.forEach(function (k) {
@@ -459,7 +463,7 @@ export function changeWaveform(): void {
       wfFinishLoading(sel, true);
       audio.activeWaveform = wf;
       /* Live voices only — playback voices keep their own instrument. */
-      const playing = Object.keys(audio.activeOscs).filter((k) => coordOf(k) === k);
+      const playing = Object.keys(audio.activeOscs).filter(isLiveVoice);
       playing.forEach(function (k) { noteOff(k); });
       playing.forEach(function (k) { noteOn(k, audio.keyVelocity[k]); });
     }).catch(function (err: unknown) {
@@ -469,9 +473,10 @@ export function changeWaveform(): void {
     });
     return;
   }
-  /* already loaded or oscillator — switch immediately */
+  /* already loaded or oscillator — switch immediately (live voices only, as
+     above) */
   audio.activeWaveform = wf;
-  const playing = Object.keys(audio.activeOscs);
+  const playing = Object.keys(audio.activeOscs).filter(isLiveVoice);
   playing.forEach(function (k) { noteOff(k); });
   playing.forEach(function (k) { noteOn(k, audio.keyVelocity[k]); });
 }
@@ -621,11 +626,11 @@ export function rampActiveFreqs(dur: number): void {
   if (!audio.audioEnabled || !audio.audioCtx) return;
   if (instrDecays()) { replayActiveNotes(); return; }
   const now = audio.audioCtx.currentTime;
-  /* Retunes ALL sounding voices (live + playback). Read the coord from the
-     voice, not the map key — the key is now a VoiceId (may carry an instrument
-     prefix) so `k.split(',')` would mis-parse a playback voice. */
+  /* Retunes the live voices: each to its key's pitch in the new layout. A
+     Composer playback voice has no cell and keeps its pitch. */
   for (const k in audio.activeOscs) {
     const e = audio.activeOscs[k];
+    if (e.q === undefined || e.r === undefined) continue;
     const f = keyFreq(e.q, e.r);
     if (e.type === 'osc') {
       e.osc.frequency.setValueAtTime(e.osc.frequency.value, now);

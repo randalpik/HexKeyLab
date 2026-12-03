@@ -6,13 +6,13 @@ import {
   A_NOTE,
 } from './_helpers.mjs';
 
-const B_NOTE = `{ q: 0, r: 1, pname: 'e', accid: '', oct: 4, midi: 64, colorHex: '#888', velocity: 80 }`;
+const B_NOTE = `__key({ q: 0, r: 1, pname: 'e', accid: '', oct: 4, midi: 64, colorHex: '#888', velocity: 80 })`;
 
 /* ── Tie clearance (2026-09-22, render/tielayout.ts) ──
    Verovio draws a tie from its two noteheads alone; a tie through another
    voice's glyph is re-arched to the lowest clear height within its width, or
    kept as Verovio drew it. */
-const TIE_P = `const P = (pname, oct, midi) => ({ q: 0, r: 0, pname, accid: '', oct, midi, colorHex: '#888', velocity: 80 });`;
+const TIE_P = `const P = (pname, oct, midi) => (__key({ q: 0, r: 0, pname, accid: '', oct, midi, colorHex: '#888', velocity: 80 }));`;
 
 export const FIXTURES = {
 
@@ -154,8 +154,8 @@ export const FIXTURES = {
       m.setMeterAt(1, 3, 4);
       m.setCursor(m.getMeasureStartCursor(1, 1), 1);
       m.createTupletAtCursor({ num: 3, numbase: 2, atomicDur: '4', spanDur: '2', spanDots: 0 });
-      for (let i = 0; i < 3; i++) m.insertChordAtCursor({ notes: [{ q: 0, r: 0, pname: 'c', accid: '', oct: 5, midi: 72, colorHex: '#888', velocity: 80 }], duration: '4', dots: 0 });
-      m.insertChordAtCursor({ notes: [{ q: 0, r: 0, pname: 'a', accid: '', oct: 4, midi: 69, colorHex: '#888', velocity: 80 }], duration: '8', dots: 0 });
+      for (let i = 0; i < 3; i++) m.insertChordAtCursor({ notes: [__key({ q: 0, r: 0, pname: 'c', accid: '', oct: 5, midi: 72, colorHex: '#888', velocity: 80 })], duration: '4', dots: 0 });
+      m.insertChordAtCursor({ notes: [__key({ q: 0, r: 0, pname: 'a', accid: '', oct: 4, midi: 69, colorHex: '#888', velocity: 80 })], duration: '8', dots: 0 });
       m.toggleTieOnCurrent('insert');  /* no next measure note → pending stub */
       r();
     `,
@@ -170,8 +170,8 @@ export const FIXTURES = {
       m.setMeterAt(1, 3, 4);
       m.setCursor(m.getMeasureStartCursor(1, 1), 1);
       m.createTupletAtCursor({ num: 3, numbase: 2, atomicDur: '4', spanDur: '2', spanDots: 0 });
-      for (let i = 0; i < 3; i++) m.insertChordAtCursor({ notes: [{ q: 0, r: 0, pname: 'c', accid: '', oct: 5, midi: 72, colorHex: '#888', velocity: 80 }], duration: '4', dots: 0 });
-      m.insertChordAtCursor({ notes: [{ q: 0, r: 0, pname: 'a', accid: '', oct: 4, midi: 69, colorHex: '#888', velocity: 80 }], duration: '8', dots: 0 });
+      for (let i = 0; i < 3; i++) m.insertChordAtCursor({ notes: [__key({ q: 0, r: 0, pname: 'c', accid: '', oct: 5, midi: 72, colorHex: '#888', velocity: 80 })], duration: '4', dots: 0 });
+      m.insertChordAtCursor({ notes: [__key({ q: 0, r: 0, pname: 'a', accid: '', oct: 4, midi: 69, colorHex: '#888', velocity: 80 })], duration: '8', dots: 0 });
       m.toggleTieOnCurrent('insert');
       const xml = m.serialize().replace(/(<lv\\b[^>]*tstamp2=")[^"]*(")/, '$10m+1.5$2');
       if (!/tstamp2="0m\\+1\\.5"/.test(xml)) throw new Error('fixture: stale tstamp2 not planted');

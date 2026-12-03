@@ -10,7 +10,12 @@
 // structurally assignable to `NoteSpec`, so Composer call sites pass it directly.
 
 import { tokenFromAlter, alterFromCount } from './accidentals.js';
+import { PITCH_ATTR, INV_ATTR, FIFTH_ATTR, LAYOUT_ATTR } from './note-record.js';
 import { DYNAMIC_NAMES, DEFAULT_DYNAMIC_MAP } from '@hkl/shared/dynamics.js';
+import { recordAt, recordMidi, pitchKey, type NoteRecord } from '@hkl/shared/record.js';
+import { recordInkHex, recordLightHex } from '@hkl/shared/keycolor.js';
+import { noteName, fifthIndex, spellingOf, valToAcc } from '@hkl/shared/notes.js';
+import type { NoteFrame } from '@hkl/shared/convert.js';
 
 export const MEI_NS = 'http://www.music-encoding.org/ns/mei';
 export const XML_NS = 'http://www.w3.org/XML/1998/namespace';
@@ -19,12 +24,21 @@ export type Duration = '1' | '2' | '4' | '8' | '16' | '32' | '64';
 export type Dots = 0 | 1 | 2;
 
 /** Structural note params for the element builders. A subset of the bridge's
- *  ResolvedNote (everything but `velocity`), so HKL's resolveNoteSpec output and
- *  Composer's ResolvedNote both satisfy it. `accid` is count-form
- *  ('', 's', 'ff', 'sss', 'n' …); `midi` is used only for chord sort order. */
+ *  ResolvedNote (everything but `velocity` and HKL's own cell), so HKL's
+ *  resolveNoteSpec output and Composer's ResolvedNote both satisfy it. `pitch`,
+ *  `invert` and `fifth` are the note's record and spelling (note-record.ts);
+ *  `pname`, `oct` and `accid` are that spelling as MEI draws it. `accid` is
+ *  count-form ('', 's', 'ff', 'sss', 'n' …); `midi` is used only for chord sort
+ *  order. */
 export interface NoteSpec {
-  q: number;
-  r: number;
+  /** `pitchKey` of the note's record. */
+  pitch: string;
+  /** Whether the layout the note came from is inverted. */
+  invert?: boolean;
+  /** The spelling's place on the line of fifths, A = 0. */
+  fifth: number;
+  /** Id of the note's layout state in the score's header table, if it has one. */
+  layout?: string;
   pname: 'a' | 'b' | 'c' | 'd' | 'e' | 'f' | 'g';
   accid: string;
   oct: number;
@@ -33,8 +47,43 @@ export interface NoteSpec {
   /** Bright "light source" notehead color for dark-theme rendering. Optional:
    *  producers that never render in dark theme (e.g. transcription emit) may
    *  omit it. When present it is baked as `data-light-color` so a themed
-   *  renderer can swap the notehead fill without re-deriving from (q, r). */
+   *  renderer can swap the notehead fill without re-deriving it. */
   lightColorHex?: string;
+}
+
+/** The spelled note of a record: `fifth` is its spelling's place on the line
+ *  of fifths. Letter, octave, alteration (count-form, any size), MIDI note and
+ *  both colors follow from the two. */
+export function noteSpecOf(rec: NoteRecord, fifth: number): NoteSpec {
+  const midi = recordMidi(rec), sp = spellingOf(fifth, midi);
+  return {
+    pitch: pitchKey(rec),
+    invert: rec.invert,
+    fifth,
+    pname: sp.letter.toLowerCase() as NoteSpec['pname'],
+    accid: sp.alter === 0 ? '' : (sp.alter > 0 ? 's' : 'f').repeat(Math.abs(sp.alter)),
+    oct: sp.oct,
+    midi,
+    colorHex: recordInkHex(rec),
+    lightColorHex: recordLightHex(rec),
+  };
+}
+
+/** The spelled note of cell (q, r) in `frame`: the cell's record, spelled as
+ *  the layout names the cell (`noteName`). */
+export function noteSpecAt(q: number, r: number, frame: NoteFrame): NoteSpec {
+  return noteSpecOf(recordAt(q, r, frame), fifthIndex(noteName(q, r, frame.mapping, frame.anchor, frame.banded)));
+}
+
+/* semitones of each natural letter above C */
+const LETTER_SEMIS: Record<string, number> = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
+
+/** The spelled note of a bare spelling (letter, alteration, scientific
+ *  octave), as an Equal note: its MIDI note is the spelling's, and it comes
+ *  from no layout. A MusicXML import's notes are these. */
+export function noteSpecOfSpelling(letter: string, alter: number, oct: number): NoteSpec {
+  const L = letter.toUpperCase();
+  return noteSpecOf({ midi: 12 * (oct + 1) + LETTER_SEMIS[L] + alter, invert: false }, fifthIndex(L + valToAcc(alter)));
 }
 
 export function el(
@@ -91,8 +140,10 @@ export function buildNoteElement(
     oct: n.oct,
     color: n.colorHex,
     'data-light-color': n.lightColorHex,
-    'data-q': n.q,
-    'data-r': n.r,
+    [PITCH_ATTR]: n.pitch,
+    [INV_ATTR]: n.invert ? '1' : undefined,
+    [FIFTH_ATTR]: n.fifth,
+    [LAYOUT_ATTR]: n.layout,
   };
   if (!inChord) {
     attrs.dur = dur;
@@ -159,17 +210,13 @@ export interface ScoreSkeletonSetup {
   tempoUnit?: '1' | '2' | '4' | '8';
   tempoDots?: 0 | 1;
   tempoText?: string;
-  /* Required layout for this score. Tuning mode only — the reference note is
-     derived from the key signature, not stored. Default Ptolemaic. */
-  /** `mapping` is written only when it is not the default 'euler', and
-   *  `banded` only when false, so Euler / banded scores serialize exactly as
-   *  before either existed. */
-  layoutReq?: { tuningMode: string; mapping?: string; banded?: boolean };
 }
 
 /** Build a complete empty `.hkc` document as an XML string: meiHead with the
- *  HKL-namespaced config (layoutReq + dynamic→velocity map), scoreDef, and one
- *  empty grand-staff measure. */
+ *  HKL-namespaced config (the dynamic→velocity map), scoreDef, and one empty
+ *  grand-staff measure. A score pins no layout: each note carries its own
+ *  record, and the table of layout states (layout-table.ts) grows as notes are
+ *  entered. */
 export function buildScoreSkeletonXml(setup: ScoreSkeletonSetup = {}): string {
   const title = setup.title ?? 'Untitled';
   const composer = setup.composer ?? '';
@@ -186,10 +233,6 @@ export function buildScoreSkeletonXml(setup: ScoreSkeletonSetup = {}): string {
     : '';
   const tempoTextSpan = tempoText ? escapeXml(tempoText) + ' ' : '';
   const tempoDotsAttr = tempoDots > 0 ? ` mm.dots="${tempoDots}"` : '';
-  const lr = setup.layoutReq ?? { tuningMode: '5' };
-  const mappingAttr = lr.mapping && lr.mapping !== 'euler' ? ` mapping="${lr.mapping}"` : '';
-  const bandedAttr = lr.banded === false ? ' banded="false"' : '';
-  const layoutReqBlock = `<hkl:layoutReq tuningMode="${lr.tuningMode}"${mappingAttr}${bandedAttr}/>`;
   /* Dynamic→velocity defaults are sourced from @hkl/shared so they track the
      house curve; hardcoding them here let them go stale once already. */
   const dynamicLevelsBlock = DYNAMIC_NAMES
@@ -208,7 +251,6 @@ export function buildScoreSkeletonXml(setup: ScoreSkeletonSetup = {}): string {
     </fileDesc>
     <extMeta>
       <hkl:config>
-        ${layoutReqBlock}
         <hkl:dynamicMap>
           ${dynamicLevelsBlock}
         </hkl:dynamicMap>

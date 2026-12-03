@@ -18,7 +18,7 @@ import {
    decisions.md "Layer cursors step through marks". Marks are injected straight
    into the MEI (as kbd_p1_ctrlRight_* do) so placement is explicit. */
 const LC_SETUP = `
-  const lcN = (p, o) => ({ q: 0, r: 0, pname: p, accid: '', oct: o, midi: 57, colorHex: '#888', lightColorHex: '#fff', velocity: 80 });
+  const lcN = (p, o) => (__key({ q: 0, r: 0, pname: p, accid: '', oct: o, midi: 57, colorHex: '#888', lightColorHex: '#fff', velocity: 80 }));
   const lcNotes = (v, n, dur, p, o) => { m.setVoice(v); m.setCursor(0, v); for (let i = 0; i < n; i++) m.insertChordAtCursor({ notes: [lcN(p, o)], duration: dur, dots: 0 }); };
   const lcMark = (mi, name, attrs, text) => {
     const doc = m.getDoc();

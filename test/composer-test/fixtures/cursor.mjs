@@ -105,7 +105,7 @@ export const FIXTURES = {
   m1NoteA4Quarter: { setup: `
     m.setCursor(0, 1);
     m.insertChordAtCursor({
-      notes: [{ q: 0, r: 0, pname: 'a', accid: '', oct: 3, midi: 57, colorHex: '#888888', velocity: 80 }],
+      notes: [__key({ q: 0, r: 0, pname: 'a', accid: '', oct: 3, midi: 57, colorHex: '#888888', velocity: 80 })],
       duration: '4', dots: 0,
     });
   ` },
@@ -115,9 +115,9 @@ export const FIXTURES = {
     m.setCursor(0, 1);
     m.insertChordAtCursor({
       notes: [
-        { q: -4, r: -2, pname: 'c', accid: '', oct: 4, midi: 60, colorHex: '#888888', velocity: 80 },
-        { q:  1, r:  0, pname: 'e', accid: '', oct: 4, midi: 64, colorHex: '#888888', velocity: 80 },
-        { q:  0, r:  1, pname: 'g', accid: '', oct: 4, midi: 67, colorHex: '#888888', velocity: 80 },
+        __key({ q: -4, r: -2, pname: 'c', accid: '', oct: 4, midi: 60, colorHex: '#888888', velocity: 80 }),
+        __key({ q:  1, r:  0, pname: 'e', accid: '', oct: 4, midi: 64, colorHex: '#888888', velocity: 80 }),
+        __key({ q:  0, r:  1, pname: 'g', accid: '', oct: 4, midi: 67, colorHex: '#888888', velocity: 80 }),
       ],
       duration: '4', dots: 0,
     });
@@ -135,7 +135,7 @@ export const FIXTURES = {
     m.setCursor(0, 1);
     for (let i = 0; i < 3; i++) m.insertRestAtCursor({ duration: "4", dots: 0 });
     m.insertChordAtCursor({
-      notes: [{ q: 0, r: 0, pname: 'a', accid: '', oct: 3, midi: 57, colorHex: '#888888', velocity: 80 }],
+      notes: [__key({ q: 0, r: 0, pname: 'a', accid: '', oct: 3, midi: 57, colorHex: '#888888', velocity: 80 })],
       duration: '2', dots: 1,
     });
   ` },
@@ -255,9 +255,9 @@ export const FIXTURES = {
    * V_2 must SELECT V_2's note (cursor past it), not drop to the measure start. */
   voiceSwitch_sameOnset_selectsNote: { setup: `
     m.setVoice(1); m.setCursor(0, 1);
-    m.insertChordAtCursor({ notes: [{ q: 0, r: 0, pname: 'a', accid: '', oct: 3, midi: 57, colorHex: '#888', velocity: 80 }], duration: '4', dots: 0 });
+    m.insertChordAtCursor({ notes: [__key({ q: 0, r: 0, pname: 'a', accid: '', oct: 3, midi: 57, colorHex: '#888', velocity: 80 })], duration: '4', dots: 0 });
     m.setVoice(2); m.setCursor(0, 2);
-    m.insertChordAtCursor({ notes: [{ q: -4, r: -2, pname: 'c', accid: '', oct: 4, midi: 60, colorHex: '#888', velocity: 80 }], duration: '4', dots: 0 });
+    m.insertChordAtCursor({ notes: [__key({ q: -4, r: -2, pname: 'c', accid: '', oct: 4, midi: 60, colorHex: '#888', velocity: 80 })], duration: '4', dots: 0 });
     /* Select the V_1 note (cursor past it = 1 quarter into the bar), then switch down. */
     m.setVoice(1);
     m.setCursor(m.findCursorByTickPosition(1, m.measureTicks() / 4), 1);

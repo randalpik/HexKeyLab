@@ -5,13 +5,16 @@
 // holds the per-voice "frontier" and advances each voice's playback cursor when
 // its current note/chord has been fully played.
 //
-// Identity match (per Max): exact frequency, expressed as (note name, octave)
-// — `pitchKey` — plus the note's color. This is exact in Equal/JI modes
-// (enharmonic/comma variants stay distinct) and, in the duplicate-key layouts
-// (Pythagorean 'P' / Semiditonal 'D'), a frequency fallback additionally
-// accepts any same-pitch variant ("allow any variant"). Strict otherwise: a
-// voice advances only when its full expected set is struck; a strike matching
-// no expected voice is silently ignored (no failure state).
+// Identity match (Max, 2026-12-03): the note record (`recordsMatch`,
+// @hkl/shared/record.js). A strike matches an expected just note when their
+// vectors are equal and their layouts' orientations are equal, which makes
+// their colors equal by construction (color is never compared); it matches an
+// expected Equal note when their MIDI notes are equal, whatever the
+// orientation. A just note and an Equal note never match. Nothing of a layout
+// takes part: the strike may come from any layout that has the pitch, and any
+// key of it that sounds the pitch will do. Strict otherwise: a voice advances
+// only when its full expected set is struck; a strike matching no expected
+// voice is silently ignored (no failure state).
 //
 // A chord expects only the notes that ATTACK on it: a member tied in from the
 // previous chord emits no attack (buildPlayback coalesces it into its
@@ -65,37 +68,20 @@
 // notes there. Without this gate the matcher kept no position information at
 // all, so a voice entering at m20 was matchable — and drew a bar — from m1.
 //
-// Reuses buildPlayback for structure (per-voice ordered attacks, sounding
-// coords post-8va, tie-chain coalescing, rest-skipping). Color — which
-// buildPlayback doesn't carry and Composer can't recompute from (q,r) (the
-// darkColorHex helper lives in apps/hkl) — is read off each written <note>'s
-// @color via extractResolvedFromElement; it's octave-invariant so it's correct
-// even under an 8va sounding shift.
+// Reuses buildPlayback for structure (per-voice ordered attacks, tie-chain
+// coalescing, rest-skipping) and for the expected notes themselves: each
+// attack's notes are the SOUNDING records (post-8va, a harmonic's sounding
+// pitch, a trill's two pitches), which is what the player strikes.
 
 import type { ComposerModel, Voice } from '../model/index.js';
 import type { ResolvedNote } from '@hkl/bridge/protocol.js';
 import { buildPlayback } from './playback.js';
-import { extractResolvedFromElement } from '../model/note-elements.js';
-import { noteName, keyOctave } from '@hkl/shared/notes.js';
-import { freqAt, readsAnchor, type TuningMode } from '@hkl/shared/freq.js';
-import { eulerOf, type Mapping } from '@hkl/shared/mapping.js';
+import { recordFromKey, recordsMatch, type NoteRecord } from '@hkl/shared/record.js';
 import type { PlaybackBarEdge } from '@hkl/shared/cursor-geom.js';
 
-/** Relative frequency tolerance for the duplicate-key (P/D) freq fallback.
- *  Duplicate keys compute to identical Hz, so this only guards float noise. */
-const HZ_REL_EPS = 1e-4;
-
 interface ExpectedNote {
-  /** (note name, octave) identity. */
-  pitchKey: string;
-  /** The written note's @color, or null when the element has no written note
-   *  at this sounding pitch class (a string harmonic's sounding coord, a
-   *  trill's alternation cell) — null means "any color", so an
-   *  underdetermined color degrades to a pitch-only match instead of a
-   *  never-matching one that would wedge the voice. */
-  color: string | null;
-  /** Sounding frequency under the score's tuning, for the P/D variant match. */
-  hz: number;
+  /** The sounding note: what a strike is matched against. */
+  rec: NoteRecord;
   satisfied: boolean;
   /** Whether the strike that satisfied this note was also a member of the
    *  preceding ornament's set — i.e. could equally have been a trill
@@ -179,25 +165,6 @@ export interface PerfAdvance {
   edge: PlaybackBarEdge;
 }
 
-/** (note name, octave) identity key. Both sides compute it from (q, r) via
- *  @hkl/shared so the form is identical. Color is matched separately (from
- *  @color for expected notes, from ResolvedNote.colorHex for played notes —
- *  both are darkColorHex(q,r), so equal for the same note). */
-function pitchKeyFor(q: number, r: number, mapping: Mapping, anchor: number, banded: boolean): string {
-  return noteName(q, r, mapping, anchor, banded) + '|' + keyOctave(q, r, mapping, anchor, banded);
-}
-
-/** Octave-invariant lattice class. An Euler octave is q ± 3 at the same r, and
- *  key color is octave-invariant, so (q mod 3, r) of the Euler-equivalent
- *  identifies a color — which lets a SOUNDING coord (post-8va) find its written
- *  note's @color. Two chord members an exact octave apart collide here,
- *  harmlessly: same color (as do a Wicki-Hayden copy and its pitch-equal
- *  original). */
-function octClass(q: number, r: number, mapping: Mapping): string {
-  const e = eulerOf(q, r, mapping);
-  return (((e.q % 3) + 3) % 3) + '|' + e.r;
-}
-
 /** Ids whose playback is an ornament EXPANSION (buildPlayback's
  *  emitAlternation): a `<trill>`'s startid, or an `<fTrem>`/`<bTrem>` wrapper,
  *  whose own id is the meiId those events carry. Used alongside the structural
@@ -226,33 +193,17 @@ function stepComplete(step: Step): boolean {
     : step.notes.every((n) => n.satisfied);
 }
 
-/** A @color lookup for the chord/note at `meiId`, keyed by octave-invariant
- *  lattice class, plus the index of the measure it lives in. Keyed rather than
- *  positional (2026-09-20): buildPlayback's event.notes do NOT zip 1:1 with the
- *  element's <note> children — a tie continuation emits no attack and so is
- *  absent from event.notes, and a partial-tie chord is split into several
- *  same-onset events that each start at index 0. A positional zip therefore
- *  handed a note its neighbor's color, whose idKey then matched no strike at
- *  all, wedging the voice on any chord mixing tied and untied members.
- *  One findElement lookup serves both results, and the measure comes off the
- *  cached voice index (O(1)) rather than getMeasureIdxForId's per-call scan. */
-function elementInfo(
-  model: ComposerModel, meiId: string,
-): { colorOf: (q: number, r: number) => string | null; mi: number; grace: boolean } {
-  const miss = { colorOf: () => null, mi: -1, grace: false };
+/** The measure the chord/note at `meiId` lives in, and whether it is a grace.
+ *  The measure comes off the cached voice index (O(1)) rather than
+ *  getMeasureIdxForId's per-call scan. */
+function elementInfo(model: ComposerModel, meiId: string): { mi: number; grace: boolean } {
+  const miss = { mi: -1, grace: false };
   const loc = model.findElement(meiId);
   if (!loc) return miss;
   const el = model.flatChildren(loc.voice)[loc.index];
   if (!el) return miss;
   const info = model.getFlatStopInfo(loc.voice, loc.index);
-  const byClass = new Map<string, string>();
-  const mapping = model.getLayoutReq().mapping;
-  for (const n of extractResolvedFromElement(el, mapping)) byClass.set(octClass(n.q, n.r, mapping), n.colorHex);
-  return {
-    colorOf: (q, r) => byClass.get(octClass(q, r, mapping)) ?? null,
-    mi: info ? info.measureIdx : -1,
-    grace: el.hasAttribute('grace'),
-  };
+  return { mi: info ? info.measureIdx : -1, grace: el.hasAttribute('grace') };
 }
 
 export class PerformanceMatcher {
@@ -263,24 +214,8 @@ export class PerformanceMatcher {
   private present = new Map<Voice, Set<number>>();
   /** Voices currently showing a bar, so a hide is emitted once, not per strike. */
   private shown = new Set<Voice>();
-  private mode: TuningMode;
-  private mapping: Mapping;
-  private banded: boolean;
-  private dupMode: boolean;
-  /** Per measure occurrence, the anchor of its key (model.anchorAt) where the
-   *  layout reads it (readsAnchor) — 0 otherwise. */
-  private occAnchor: number[] = [];
 
   constructor(model: ComposerModel) {
-    this.mode = model.getLayoutReq().tuningMode as TuningMode;
-    this.mapping = model.getLayoutReq().mapping;
-    this.banded = model.getLayoutReq().banded;
-    const anchored = readsAnchor(this.mode, this.banded);
-    /* Duplicate-key layouts: P/D's comma siblings, and S/Y's equally-shifted
-       bands (Syntonic's return bands), hold the same pitch on two keys.
-       Unbanded layouts take it too: matching an identical pitch is always safe. */
-    this.dupMode = this.mode === 'P' || this.mode === 'D' || anchored;
-
     const ornaments = ornamentIds(model);
 
     /* buildPlayback returns attacks sorted by atMs, tie-chains coalesced, rests
@@ -304,26 +239,19 @@ export class PerformanceMatcher {
     const byVoice = new Map<Voice, { atMs: number; step: Step }[]>();
     for (const e of events) {
       const v = e.voice as Voice;
-      const { colorOf, mi, grace } = elementInfo(model, e.meiId!);
+      const { mi, grace } = elementInfo(model, e.meiId!);
       /* A grace never opens an occurrence (it may sound in the previous bar's
          time — see GRACE NOTES); its window is resolved after the walk. */
       if (!grace && mi !== prevMi) {
         occ++;
         occMeasure.push(mi);
-        this.occAnchor.push(anchored ? model.anchorAt(mi, this.mapping) : 0);
         prevMi = mi;
       }
-      /* A grace's pitch identity is its own measure's, wherever it sounds. */
-      const anchor = grace
-        ? (anchored ? model.anchorAt(mi, this.mapping) : 0)
-        : this.occAnchor[this.occAnchor.length - 1];
-      const notes: ExpectedNote[] = e.notes.map((c) => ({
-        pitchKey: pitchKeyFor(c.q, c.r, this.mapping, anchor, this.banded),
-        color: colorOf(c.q, c.r),
-        hz: freqAt(c.q, c.r, this.mode, this.mapping, anchor, this.banded),
-        satisfied: false,
-        fromP: false,
-      }));
+      const notes: ExpectedNote[] = [];
+      for (const c of e.notes) {
+        const rec = recordFromKey(c.pitch, !!c.invert);
+        if (rec) notes.push({ rec, satisfied: false, fromP: false });
+      }
       let list = byVoice.get(v);
       if (!list) byVoice.set(v, (list = []));
       const prev = list.length ? list[list.length - 1] : null;
@@ -335,10 +263,9 @@ export class PerformanceMatcher {
          satisfies with a single strike. */
       const ornamentRun = !!prev && !sameOnset && prev.step.meiId === e.meiId;
       if (sameOnset || ornamentRun) {
-        /* Dedupe: an alternation repeats the same two cells N times. */
+        /* Dedupe: an alternation repeats the same two notes N times. */
         for (const n of notes) {
-          if (!prev!.step.notes.some((x) => x.pitchKey === n.pitchKey && x.color === n.color))
-            prev!.step.notes.push(n);
+          if (!prev!.step.notes.some((x) => recordsMatch(x.rec, n.rec))) prev!.step.notes.push(n);
         }
         if (ornamentRun) prev!.step.ornament = true;
       } else {
@@ -419,15 +346,6 @@ export class PerformanceMatcher {
     return out;
   }
 
-  /** Does a strike satisfy this expected note? (name, octave) plus the written
-   *  color when it is known; the duplicate-key layouts (P/D) additionally
-   *  accept any same-pitch variant. Shared by note matching and P-membership
-   *  so the two can never drift apart. */
-  private matches(en: ExpectedNote, pitchKey: string, hz: number, color: string): boolean {
-    if (en.pitchKey === pitchKey && (en.color === null || en.color === color)) return true;
-    return this.dupMode && Math.abs(en.hz - hz) / en.hz < HZ_REL_EPS;
-  }
-
   /** Feed a live strike. Returns the voices that advanced as a result, each
    *  with the element it just completed (bar goes to that element's right
    *  edge), followed by any voice whose bar the new current measure has no
@@ -437,12 +355,12 @@ export class PerformanceMatcher {
    *  matches no expected voice returns []. */
   onStrike(note: ResolvedNote): PerfAdvance[] {
     const cur = this.currentOcc();
-    /* HKL sounded (and spelled) the strike under its anchor, which the
-       layout-match gate holds equal to the current measure's */
-    const pid = pitchKeyFor(note.q, note.r, this.mapping, this.occAnchor[cur] ?? 0, this.banded);
-    const phz = freqAt(note.q, note.r, this.mode, this.mapping, this.occAnchor[cur] ?? 0, this.banded);
     const advanced: PerfAdvance[] = [];
-    const hits = (en: ExpectedNote): boolean => this.matches(en, pid, phz, note.colorHex);
+    const struck = recordFromKey(note.pitch, note.invert);
+    if (!struck) return advanced;
+    /* The one test, shared by note matching and P-membership so the two can
+       never drift apart. */
+    const hits = (en: ExpectedNote): boolean => recordsMatch(en.rec, struck);
 
     /* PHASE 1 — matching, EARLIEST ONSET WINS. Dry-run every listening voice
        for the one note it would satisfy, then commit only those whose pending

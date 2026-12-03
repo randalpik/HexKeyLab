@@ -84,11 +84,11 @@ function accidGlyphsExpr(want) {
    dialog ticks checkbox `id`. */
 const flagToggle = (id, view = 'page') => `
   ${view === 'scroll' ? "window.__hkl_composer.renderer.setViewMode('scroll');" : ''}
-  m.setLayoutReq({ tuningMode: 'D' });
+  window.__bridgeMock.setLayout({ mode: 'D' });
   m.setHejiEnabled(false);
   m.setCursor(0, 1);
-  m.insertChordAtCursor({ notes: [{ q: 1, r: 0, pname: 'c', accid: 's', oct: 4, midi: 61, colorHex: '#cc0000', velocity: 80 }], duration: '4', dots: 0 });
-  for (let i = 0; i < 47; i++) m.insertChordAtCursor({ notes: [{ q: 0, r: 0, pname: 'a', accid: '', oct: 3, midi: 57, colorHex: '#888', velocity: 80 }], duration: '4', dots: 0 });
+  m.insertChordAtCursor({ notes: [__key({ q: 1, r: 0, pname: 'c', accid: 's', oct: 4, midi: 61, colorHex: '#cc0000', velocity: 80 })], duration: '4', dots: 0 });
+  for (let i = 0; i < 47; i++) m.insertChordAtCursor({ notes: [__key({ q: 0, r: 0, pname: 'a', accid: '', oct: 3, midi: 57, colorHex: '#888', velocity: 80 })], duration: '4', dots: 0 });
   r();
   const pb = window.__hkl_composer.renderer['pageBreaks'];
   for (let i = 0; i < 2 && !pb.ownershipActive(); i++) r();
@@ -149,10 +149,10 @@ export const FIXTURES = {
      (sharp + one down arrow). */
   heji_sharp_arrow: {
     setup: `
-      m.setLayoutReq({ tuningMode: 'D' });
+      window.__bridgeMock.setLayout({ mode: 'D' });
       m.setHejiEnabled(true);
       m.setCursor(0, 1);
-      m.insertChordAtCursor({ notes: [{ q: 1, r: 0, pname: 'c', accid: 's', oct: 4, midi: 61, colorHex: '#888', velocity: 80 }], duration: '4', dots: 0 });
+      m.insertChordAtCursor({ notes: [__key({ q: 1, r: 0, pname: 'c', accid: 's', oct: 4, midi: 61, colorHex: '#888', velocity: 80 })], duration: '4', dots: 0 });
     `,
     visualBaseline: 'heji_sharp_arrow',
   },
@@ -161,10 +161,10 @@ export const FIXTURES = {
      (the natural-comma visibility case). */
   heji_septimal_hook: {
     setup: `
-      m.setLayoutReq({ tuningMode: '7' });
+      window.__bridgeMock.setLayout({ mode: '7' });
       m.setHejiEnabled(true);
       m.setCursor(0, 1);
-      m.insertChordAtCursor({ notes: [{ q: 2, r: 0, pname: 'f', accid: '', oct: 4, midi: 65, colorHex: '#888', velocity: 80 }], duration: '4', dots: 0 });
+      m.insertChordAtCursor({ notes: [__key({ q: 2, r: 0, pname: 'f', accid: '', oct: 4, midi: 65, colorHex: '#888', velocity: 80 })], duration: '4', dots: 0 });
     `,
     visualBaseline: 'heji_septimal_hook',
   },
@@ -172,10 +172,10 @@ export const FIXTURES = {
      hook (E2DE). Verifies ordering: sharp left, hook nearest the notehead. */
   heji_acc_plus_hook: {
     setup: `
-      m.setLayoutReq({ tuningMode: '7' });
+      window.__bridgeMock.setLayout({ mode: '7' });
       m.setHejiEnabled(true);
       m.setCursor(0, 1);
-      m.insertChordAtCursor({ notes: [{ q: -10, r: 7, pname: 'f', accid: 's', oct: 4, midi: 66, colorHex: '#888', velocity: 80 }], duration: '4', dots: 0 });
+      m.insertChordAtCursor({ notes: [__key({ q: -10, r: 7, pname: 'f', accid: 's', oct: 4, midi: 66, colorHex: '#888', velocity: 80 })], duration: '4', dots: 0 });
     `,
     visualBaseline: 'heji_acc_plus_hook',
   },
@@ -187,10 +187,10 @@ export const FIXTURES = {
      is covered by the same baseline. */
   accidental_centered_on_line: {
     setup: `
-      m.setLayoutReq({ tuningMode: 'P' });
+      window.__bridgeMock.setLayout({ mode: 'P' });
       m.setHejiEnabled(false);
       m.setCursor(0, 1);
-      m.insertChordAtCursor({ notes: [{ q: 0, r: 4, pname: 'g', accid: 's', oct: 4, midi: 68, colorHex: '#888', velocity: 80 }], duration: '4', dots: 0 });
+      m.insertChordAtCursor({ notes: [__key({ q: 0, r: 4, pname: 'g', accid: 's', oct: 4, midi: 68, colorHex: '#888', velocity: 80 })], duration: '4', dots: 0 });
     `,
     visualBaseline: 'accidental_centered_on_line',
   },
@@ -199,10 +199,10 @@ export const FIXTURES = {
      decoration is gated on the HEJI flag. */
   heji_off_native: {
     setup: `
-      m.setLayoutReq({ tuningMode: 'D' });
+      window.__bridgeMock.setLayout({ mode: 'D' });
       m.setHejiEnabled(false);
       m.setCursor(0, 1);
-      m.insertChordAtCursor({ notes: [{ q: 1, r: 0, pname: 'c', accid: 's', oct: 4, midi: 61, colorHex: '#888', velocity: 80 }], duration: '4', dots: 0 });
+      m.insertChordAtCursor({ notes: [__key({ q: 1, r: 0, pname: 'c', accid: 's', oct: 4, midi: 61, colorHex: '#888', velocity: 80 })], duration: '4', dots: 0 });
     `,
   },
   /* Carry-state: two A#3 in one measure — (-12,7) has no comma, (-5,3) is a
@@ -210,12 +210,12 @@ export const FIXTURES = {
      show. The second's accidental must NOT be hidden as redundant. */
   heji_carry_diff_comma: {
     setup: `
-      m.setLayoutReq({ tuningMode: 'D' });
+      window.__bridgeMock.setLayout({ mode: 'D' });
       m.setHejiEnabled(true);
       m.setCursor(0, 1);
-      m.insertChordAtCursor({ notes: [{ q: -12, r: 7, pname: 'a', accid: 's', oct: 3, midi: 58, colorHex: '#888', velocity: 80 }], duration: '4', dots: 0 });
+      m.insertChordAtCursor({ notes: [__key({ q: -12, r: 7, pname: 'a', accid: 's', oct: 3, midi: 58, colorHex: '#888', velocity: 80 })], duration: '4', dots: 0 });
       m.setCursor(m.getVoiceLength(1), 1);
-      m.insertChordAtCursor({ notes: [{ q: -5, r: 3, pname: 'a', accid: 's', oct: 3, midi: 58, colorHex: '#888', velocity: 80 }], duration: '4', dots: 0 });
+      m.insertChordAtCursor({ notes: [__key({ q: -5, r: 3, pname: 'a', accid: 's', oct: 3, midi: 58, colorHex: '#888', velocity: 80 })], duration: '4', dots: 0 });
     `,
   },
   /* Key-signature accidentals are redrawn in BravuraText (matching
@@ -226,7 +226,7 @@ export const FIXTURES = {
     setup: `
       m.setKeySigAt(0, '4s', 'major');
       m.setCursor(0, 1);
-      m.insertChordAtCursor({ notes: [{ q: 1, r: 0, pname: 'c', accid: 's', oct: 4, midi: 61, colorHex: '#888', velocity: 80 }], duration: '4', dots: 0 });
+      m.insertChordAtCursor({ notes: [__key({ q: 1, r: 0, pname: 'c', accid: 's', oct: 4, midi: 61, colorHex: '#888', velocity: 80 })], duration: '4', dots: 0 });
     `,
     visualBaseline: 'heji_keysig_bravura',
   },
@@ -243,9 +243,9 @@ export const FIXTURES = {
      chain draws once. (Max, 2026-10-05.) */
   heji_unison_two_voices_hook: {
     setup: `
-      m.setLayoutReq({ tuningMode: '7' });
+      window.__bridgeMock.setLayout({ mode: '7' });
       m.setHejiEnabled(true);
-      const N = { q: -10, r: 7, pname: 'f', accid: 's', oct: 4, midi: 66, colorHex: '#888', velocity: 80 };
+      const N = __key({ q: -10, r: 7, pname: 'f', accid: 's', oct: 4, midi: 66, colorHex: '#888', velocity: 80 });
       m.setCursor(0, 1);
       m.insertChordAtCursor({ notes: [N], duration: '4', dots: 0 });
       m.setVoice(2);
@@ -260,9 +260,9 @@ export const FIXTURES = {
      encoding read as sharp vs flat. */
   heji_unison_two_voices_flat_arrow: {
     setup: `
-      m.setLayoutReq({ tuningMode: '5' });
+      window.__bridgeMock.setLayout({ mode: '5' });
       m.setHejiEnabled(true);
-      const N = { q: -1, r: -1, pname: 'b', accid: 'f', oct: 3, midi: 58, colorHex: '#888', velocity: 80 };
+      const N = __key({ q: -1, r: -1, pname: 'b', accid: 'f', oct: 3, midi: 58, colorHex: '#888', velocity: 80 });
       m.setCursor(0, 1);
       m.insertChordAtCursor({ notes: [N], duration: '4', dots: 0 });
       m.setVoice(2);
@@ -276,9 +276,9 @@ export const FIXTURES = {
      written tokens agreed; this pins the symmetric encoding). */
   accid_unison_two_voices_plain: {
     setup: `
-      m.setLayoutReq({ tuningMode: 'D' });
+      window.__bridgeMock.setLayout({ mode: 'D' });
       m.setHejiEnabled(false);
-      const N = { q: 1, r: 0, pname: 'c', accid: 's', oct: 4, midi: 61, colorHex: '#888', velocity: 80 };
+      const N = __key({ q: 1, r: 0, pname: 'c', accid: 's', oct: 4, midi: 61, colorHex: '#888', velocity: 80 });
       m.setCursor(0, 1);
       m.insertChordAtCursor({ notes: [N], duration: '4', dots: 0 });
       m.setVoice(2);

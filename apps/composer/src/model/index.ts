@@ -20,11 +20,11 @@
 // Inserts overflowing a measure are split via `decomposeTicks` and connected
 // with `@tie` so notation stays representable.
 //
-// (q, r) lattice coordinates ride along on each <note> as data-q / data-r
-// attributes so future tools can recover the lattice identity from a saved
-// .hkc file. MEI ignores unknown attributes.
+// Each <note> carries its note record and spelling as data-* attributes
+// (@hkl/notation/note-record.js): what the key it was entered from sounded,
+// whatever layout that was. Nothing about a note is read from a lattice cell,
+// and the score pins no layout. MEI ignores unknown attributes.
 
-import type { ResolvedNote } from '@hkl/bridge/protocol.js';
 import { regroupBeams, readTimeSig, measureTimeSigs, type TimeSigInfo } from '../notation/beams.js';
 import { settleRestLocations } from '../notation/restlayout.js';
 import { projectStaffClefs, staffClefs, lastStaffClef, layerTimeline } from '../notation/staffclefs.js';
@@ -37,7 +37,7 @@ import { unifySlurStems } from '../notation/slurStems.js';
 import { separateSameMomentMarks } from '../notation/unstack.js';
 import { decomposeBeatAlignedRests } from './restfill.js';
 import { computeAccidentalDisplay, keySigToTonic } from '../notation/accidentals.js';
-import { findTonicCoord } from '../cursor/refNote.js';
+import { findTonicCoord } from '@hkl/shared/tonic.js';
 import { alterFromCount, alterFromToken, tokenFromAlter, getNoteAlter } from '@hkl/notation/accidentals.js';
 import {
   el,
@@ -45,15 +45,20 @@ import {
   MEI_NS,
   XML_NS,
   emptyMeiDoc as buildSkeletonDoc,
+  noteSpecOfSpelling,
   type Duration,
   type Dots,
 } from '@hkl/notation/mei-build.js';
-import { ensureExpressionDefaults, getLayoutReq, setLayoutReq, getHejiEnabled, setHejiEnabled, getIgnoreColor, setIgnoreColor, getPageScale, setPageScale, HKL_NS, type LayoutReq, type Moment } from '../expressions.js';
+import { ensureExpressionDefaults, takeLegacyLayout, getHejiEnabled, setHejiEnabled, getIgnoreColor, setIgnoreColor, getPageScale, setPageScale, HKL_NS, type Moment } from '../expressions.js';
 import { toggleArticulation, toggleTrill, type ArticKind } from '../articulations.js';
 import { transformDocForHeji } from '@hkl/notation/heji-render.js';
-import { coordToMidi, anchorOf, readsAnchor, type TuningMode } from '@hkl/shared/freq.js';
-import type { Mapping } from '@hkl/shared/mapping.js';
-import { inkColorHex, lightSourceHex } from '@hkl/shared/keycolor.js';
+import { anchorOf, readsAnchor } from '@hkl/shared/freq.js';
+import { recordInkHex, recordLightHex } from '@hkl/shared/keycolor.js';
+import { recordAt, pitchKey } from '@hkl/shared/record.js';
+import { noteName, fifthIndex } from '@hkl/shared/notes.js';
+import type { LayoutState } from '@hkl/shared/layout-state.js';
+import { noteRecord, setNoteRecord, FIFTH_ATTR, LAYOUT_ATTR, PITCH_ATTR, TRILL_PITCH_ATTR, noteIdentity, identityOf, noteMidi } from '@hkl/notation/note-record.js';
+import { internLayoutState, pruneLayoutTable } from '@hkl/notation/layout-table.js';
 import { sanctionedLightForInk } from '@hkl/shared/colors.js';
 import { realTicks, writtenTicks, decomposeTicks, isGrace, fracCmp, FRAC_ZERO, type Frac } from './ticks.js';
 export { decomposeTicks };
@@ -67,7 +72,9 @@ import {
   extractResolvedFromElement,
   elementHasTieInitial,
   elementHasTieTerminal,
+  type ScoreNote,
 } from './note-elements.js';
+export type { ScoreNote };
 import { isPlaceholder, normalizePlaceholders } from './placeholders.js';
 import { clefSlotAt, sameClefSlot, type ClefSlot } from './clef-slot.js';
 import {
@@ -162,7 +169,7 @@ export interface InstrumentEntry {
 }
 
 export interface ChordInput {
-  notes: ReadonlyArray<ResolvedNote>;
+  notes: ReadonlyArray<ScoreNote>;
   duration: Duration;
   dots?: Dots;
 }
@@ -290,10 +297,6 @@ export interface SetupDefaults {
   tempoUnit?: '1' | '2' | '4' | '8';
   tempoDots?: 0 | 1;
   tempoText?: string;
-  /* Required layout for this score. Default is Ptolemaic / A3-at-origin if
-     omitted; the Setup dialog populates this with HKL's current state at
-     score creation. */
-  layoutReq?: LayoutReq;
 }
 
 /* ── XML namespace + utilities ───────────────────────────────────────────── */
@@ -789,6 +792,7 @@ export class ComposerModel {
     ensureExpressionDefaults(this.doc);
     this.normalizePlaceholdersAll();
     this.ensureCursorSlots();
+    this.migrateLegacyCells();
   }
 
   /** Replace the entire document in-place (used by Load .hkc to preserve
@@ -869,9 +873,12 @@ export class ComposerModel {
     normalizeTies(this);
     this.normalizePlaceholdersAll();
     this.ensureCursorSlots();
-    /* A note's baked colors are a cache of its pitch's color under the
-       document's layout: refresh it, so a file written under an earlier color
-       rule opens in the current one (Max, 2026-11-10). Idempotent. */
+    /* A legacy file's notes are cells of the layout it pinned: make them
+       records, once. */
+    this.migrateLegacyCells();
+    /* A note's baked colors are a cache of its record's color: refresh it, so
+       a file written under an earlier color rule opens in the current one
+       (Max, 2026-11-10). Idempotent. */
     this.recolorNotes();
   }
 
@@ -898,7 +905,8 @@ export class ComposerModel {
 
   /** Serialize to MEI. Pass `forRender` to apply the HEJI / arbitrary-stack
    *  accidental transform (render path only — save/snapshot leave it off so
-   *  the stored doc stays clean conventional MEI; (q, r) is the truth). */
+   *  the stored doc stays clean conventional MEI; the note record is the
+   *  truth). */
   serialize(forRender?: { hejiEnabled: boolean }, viewStaves?: number[] | null): string {
     /* Render-time passes operate on a clone so the live doc stays flat
        (cursor/mutation invariant). All passes are idempotent. Order:
@@ -906,15 +914,16 @@ export class ComposerModel {
        placeholder transform (reads the visible @accid the prior pass set),
        then beams (wraps them). */
     const clone = this.doc.cloneNode(true) as Document;
-    const { tuningMode: mode, mapping, banded } = this.getLayoutReq();
-    if (forRender) this.stampAnchors(clone, 0);
-    computeAccidentalDisplay(clone, this.getKeySig(), mapping, banded,
-      forRender ? { mode, enabled: forRender.hejiEnabled } : undefined);
+    /* A written-out document holds only the layout states its notes name; the
+       live one keeps every row, since an undo can bring a note back. */
+    if (!forRender) pruneLayoutTable(clone);
+    computeAccidentalDisplay(clone, this.getKeySig(),
+      forRender ? { enabled: forRender.hejiEnabled } : undefined);
     if (forRender) {
-      transformDocForHeji(clone, mode, mapping, banded, forRender.hejiEnabled);
+      transformDocForHeji(clone, forRender.hejiEnabled);
       /* Ignore-color (render-only): drop the lattice @color so noteheads draw
-         plain black. Stays on the render clone — the saved doc keeps (q, r) +
-         color truth. Export (save.ts) blacks output via forceNonNoteheadBlack. */
+         plain black. Stays on the render clone — the saved doc keeps the note
+         record and its color. Export (save.ts) blacks output via forceNonNoteheadBlack. */
       if (getIgnoreColor(clone)) {
         for (const n of Array.from(clone.querySelectorAll('note'))) n.removeAttribute('color');
       }
@@ -972,10 +981,8 @@ export class ComposerModel {
     const headSd = clone.querySelector('scoreDef');
     if (headSd) stampRunningCtx(headSd, ctx);
     /* identical passes to serialize(), now over only the kept measures */
-    const { tuningMode: mode, mapping, banded } = this.getLayoutReq();
-    this.stampAnchors(clone, loIdx);
-    computeAccidentalDisplay(clone, ctx.keySig ?? this.getKeySig(), mapping, banded, { mode, enabled: forRender.hejiEnabled });
-    transformDocForHeji(clone, mode, mapping, banded, forRender.hejiEnabled);
+    computeAccidentalDisplay(clone, ctx.keySig ?? this.getKeySig(), { enabled: forRender.hejiEnabled });
+    transformDocForHeji(clone, forRender.hejiEnabled);
     if (getIgnoreColor(clone)) {
       for (const n of Array.from(clone.querySelectorAll('note'))) n.removeAttribute('color');
     }
@@ -1661,15 +1668,10 @@ export class ComposerModel {
     this.invalidateMeterCache(); /* see setKeySig */
   }
 
-  /** Read the score's required layout (tuning mode; the ref note is derived
-   *  from the key signature, not stored). The block is seeded by
-   *  ensureExpressionDefaults so this always returns a valid value. */
-  getLayoutReq(): LayoutReq {
-    return getLayoutReq(this.doc);
-  }
-
-  setLayoutReq(req: LayoutReq): void {
-    setLayoutReq(this.doc, req);
+  /** The id of `state`'s row in the score's table of layout states, added
+   *  when the table has none for it (@hkl/notation/layout-table.js). */
+  internLayoutState(state: LayoutState): string {
+    return internLayoutState(this.doc, state);
   }
 
   /** Document-level "show HEJI accidentals" flag. Render-only display state. */
@@ -2001,60 +2003,73 @@ export class ComposerModel {
     return mi;
   }
 
-  /** Syntonic / Polysyntonic home band at measure `mi` under `mapping`: the
-   *  band of the key tonic HKL's score-ref carries there (findTonicCoord, as
-   *  computeSongKeyRefAt), so Composer and HKL derive the same anchor. Derived
-   *  from the key, never stored — a key-signature edit re-anchors its measures. */
-  anchorAt(mi: number, mapping: Mapping = this.getLayoutReq().mapping): number {
-    const tonic = keySigToTonic(this.keySigAt(mi), this.keyModeAt(mi));
-    const t = findTonicCoord(tonic, mapping);
-    return anchorOf(t.q, t.r, mapping);
-  }
-
-  /** anchorAt for the measure holding `note` (the head key outside any measure). */
-  anchorOfNote(note: Element, mapping?: Mapping): number {
-    const m = this.measureElementOf(note);
-    return this.anchorAt(m ? this.measureIdxOf(m) : -1, mapping);
-  }
-
-  /** Render-only: stamp every note of a render clone with its measure's anchor
-   *  (`data-anchor`, read by the HEJI and accidental passes via noteAnchor).
-   *  Only where the layout reads the anchor (readsAnchor) — banded, every mode
-   *  but Syntonic / Polysyntonic ignores it. `lo` is the document index of the
-   *  clone's first measure (the clone holds measures lo, lo+1, … in document
-   *  order). Never runs on the save path. */
-  private stampAnchors(clone: Document, lo: number): void {
-    const { tuningMode, mapping, banded } = this.getLayoutReq();
-    if (!readsAnchor(tuningMode, banded)) return;
-    Array.from(clone.querySelectorAll('measure')).forEach((m, i) => {
-      const a = String(this.anchorAt(lo + i, mapping));
-      for (const n of Array.from(m.querySelectorAll('note'))) n.setAttribute('data-anchor', a);
-    });
-  }
-
-  /** Rewrite each note's baked colors (@color ink, data-light-color) from
-   *  its pitch under the current layout and its measure's anchor — color is
-   *  one function of the pitch (@hkl/shared/keycolor.js), so the baked values
-   *  are a cache. Call after anything that changes a note's pitch without
-   *  re-entering it: a retune, a key edit in a Syntonic / Polysyntonic score.
-   *  A note whose @color isn't a lattice ink (an import's plain black) keeps it. */
-  recolorNotes(): void {
-    const { tuningMode: mode, mapping, banded } = this.getLayoutReq();
+  /** The one-time migration of a legacy `.hkc`, whose notes were lattice
+   *  cells (`data-q` / `data-r`) of one layout pinned in the header
+   *  (`<hkl:layoutReq>`), anchored per measure by the key signature.
+   *
+   *  Each such note becomes its record: what that cell sounded under the file's
+   *  tuning, mapping and banding, with the home band the key gave its measure
+   *  (the band of the key's tonic, where the layout reads one). Its spelling is
+   *  the one that layout gave the cell. Its layout state is the file's mode,
+   *  mapping and banding with the ref on the key tonic of its measure, which is
+   *  where the key-signature anchoring ends up: as a ref a sync can apply. A
+   *  legacy file has no alignment to record.
+   *
+   *  Exact, and the last place a key signature decides a pitch. Idempotent: a
+   *  migrated document has no cells and no `<hkl:layoutReq>`, and every note
+   *  of it has a record. */
+  private migrateLegacyCells(): void {
+    const legacy = takeLegacyLayout(this.doc);
+    const { mode, mapping, banded } = legacy ?? { mode: '5' as const, mapping: 'euler' as const, banded: true };
     const anchored = readsAnchor(mode, banded);
     this.allMeasures().forEach((measure, mi) => {
-      const anchor = anchored ? this.anchorAt(mi, mapping) : 0;
-      for (const n of Array.from(measure.querySelectorAll('note'))) {
-        const color = n.getAttribute('color');
-        if (color === null || sanctionedLightForInk(color) === null) continue;
-        const q = parseInt(n.getAttribute('data-q') ?? '', 10);
-        const r = parseInt(n.getAttribute('data-r') ?? '', 10);
+      const cells = Array.from(measure.querySelectorAll('note')).filter(
+        (n) => !n.hasAttribute(PITCH_ATTR) && n.hasAttribute('data-q') && n.hasAttribute('data-r'));
+      if (cells.length === 0) return;
+      const tonic = findTonicCoord(keySigToTonic(this.keySigAt(mi), this.keyModeAt(mi)), mapping);
+      const anchor = anchored ? anchorOf(tonic.q, tonic.r, mapping) : 0;
+      const layout = internLayoutState(this.doc, { mode, mapping, banded, ref: { q: tonic.q, r: tonic.r } });
+      for (const n of cells) {
+        const q = parseInt(n.getAttribute('data-q')!, 10), r = parseInt(n.getAttribute('data-r')!, 10);
         if (!Number.isFinite(q) || !Number.isFinite(r)) continue;
-        const ink = inkColorHex(q, r, mode, mapping, anchor, banded);
-        const light = lightSourceHex(q, r, mode, mapping, anchor, banded);
-        if (color !== ink) n.setAttribute('color', ink);
-        if (n.getAttribute('data-light-color') !== light) n.setAttribute('data-light-color', light);
+        setNoteRecord(n, recordAt(q, r, { mode, mapping, anchor, banded }));
+        n.setAttribute(FIFTH_ATTR, String(fifthIndex(noteName(q, r, mapping, anchor, banded))));
+        n.setAttribute(LAYOUT_ATTR, layout);
+        /* a collapsed trill keeps its upper note's cell on the lower one */
+        const tq = parseInt(n.getAttribute('data-hkl-trill-q') ?? '', 10), tr = parseInt(n.getAttribute('data-hkl-trill-r') ?? '', 10);
+        if (Number.isFinite(tq) && Number.isFinite(tr)) n.setAttribute(TRILL_PITCH_ATTR, pitchKey(recordAt(tq, tr, { mode, mapping, anchor, banded })));
       }
     });
+    for (const n of Array.from(this.doc.querySelectorAll('note'))) {
+      n.removeAttribute('data-q');
+      n.removeAttribute('data-r');
+      n.removeAttribute('data-hkl-trill-q');
+      n.removeAttribute('data-hkl-trill-r');
+      if (n.hasAttribute(PITCH_ATTR)) continue;
+      /* A note that never had a cell is its spelling, as an Equal note from no
+         layout (what a MusicXML import is), so that every note has a record. */
+      const spec = noteSpecOfSpelling(n.getAttribute('pname') ?? 'c', getNoteAlter(n), parseInt(n.getAttribute('oct') ?? '4', 10));
+      n.setAttribute(PITCH_ATTR, spec.pitch);
+      n.setAttribute(FIFTH_ATTR, String(spec.fifth));
+    }
+  }
+
+  /** Rewrite each note's baked colors (@color ink, data-light-color) from its
+   *  record: color is one function of the pitch and the orientation of the
+   *  layout it came from (@hkl/shared/keycolor.js), so the baked values are a
+   *  cache. Run on load, so a file written under an earlier color rule opens
+   *  in the current one. A note whose @color isn't a lattice ink (an import's
+   *  plain black) keeps it. */
+  recolorNotes(): void {
+    for (const n of Array.from(this.doc.querySelectorAll('note'))) {
+      const color = n.getAttribute('color');
+      if (color === null || sanctionedLightForInk(color) === null) continue;
+      const rec = noteRecord(n);
+      if (!rec) continue;
+      const ink = recordInkHex(rec), light = recordLightHex(rec);
+      if (color !== ink) n.setAttribute('color', ink);
+      if (n.getAttribute('data-light-color') !== light) n.setAttribute('data-light-color', light);
+    }
   }
 
   /** Index of a `<measure>` element in document order, or -1. */
@@ -2532,20 +2547,16 @@ export class ComposerModel {
    *  Diff-aware on the (sig, mode) PAIR. `sig` alone is what renders, so an
    *  unchanged sig still writes no `key.sig` (no redundant courtesy key
    *  signature at `mi`) — but a same-sig mode flip (D major → B minor, both
-   *  '2s') must still be recorded, because the mode picks the tonic and the
-   *  tonic drives HKL's score-ref (see cursor/refNote.ts). Such a change
+   *  '2s') must still be recorded: the mode is part of the key the score
+   *  states (the key dialog shows it and an export writes it). Such a change
    *  writes `mode` ALONE onto the override scoreDef: `meterTable` reads the
    *  two attributes independently so the running sig is untouched,
    *  `pruneEmptyScoreDef` keeps a node that still has an attribute, and
    *  sectionRestart keys on `key.sig` so no spurious restart appears. */
   setKeySigAt(mi: number, sig: string, mode: 'major' | 'minor'): void {
+    /* A key signature decides which accidentals are drawn and nothing else: a
+       note's pitch, comma arrows and color are its record's, in every tuning. */
     this.applyKeySigAt(mi, sig, mode);
-    /* Syntonic / Polysyntonic (any mode unbanded): the key decides each
-       measure's anchor, so a key edit re-pitches (and recolors) the notes it
-       governs (anchorAt). The meter invalidation above already widened the
-       render dirty range to 'all'. */
-    const { tuningMode, banded } = this.getLayoutReq();
-    if (readsAnchor(tuningMode, banded)) this.recolorNotes();
   }
 
   private applyKeySigAt(mi: number, sig: string, mode: 'major' | 'minor'): void {
@@ -3519,17 +3530,13 @@ export class ComposerModel {
     if (isStep) {
       /* Collapse to a single combined-duration note + trill. Total written
          ticks are unchanged (a grows to a+b, b is removed), so placeholders
-         stay balanced. Preserve b's EXACT lattice position on `a` so playback
-         can alternate between the two real cells (data-hkl-trill-q/r). */
-      const bq = b.getAttribute('data-q');
-      const br = b.getAttribute('data-r');
+         stay balanced. Preserve b's EXACT pitch on `a` so playback can
+         alternate between the two real pitches (data-hkl-trill-pitch). */
+      const bPitch = b.getAttribute(PITCH_ATTR);
       a.setAttribute('dur', combined[0].dur);
       if (combined[0].dots) a.setAttribute('dots', String(combined[0].dots));
       else a.removeAttribute('dots');
-      if (bq !== null && br !== null) {
-        a.setAttribute('data-hkl-trill-q', bq);
-        a.setAttribute('data-hkl-trill-r', br);
-      }
+      if (bPitch !== null) a.setAttribute(TRILL_PITCH_ATTR, bPitch);
       b.parentNode?.removeChild(b);
       toggleTrill(a);
       normalizeTies(this);
@@ -3665,7 +3672,7 @@ export class ComposerModel {
     const graceVal = el.getAttribute("grace") ?? "acc";
     const dur = (el.getAttribute("dur") ?? "4") as Duration;
     const dots = parseInt(el.getAttribute("dots") ?? "0", 10) as Dots;
-    const notes = extractResolvedFromElement(el, this.getLayoutReq().mapping);
+    const notes = extractResolvedFromElement(el);
     const parent = el.parentElement!;
     const next = el.nextSibling;
     el.removeAttribute("grace");
@@ -4536,7 +4543,7 @@ export class ComposerModel {
     const v = this.currentVoice;
     const mi = Math.max(0, this.cursorMeasureIdx(v));
     const id = insertWithSplit(this,
-      { ...input, notes: [] as ReadonlyArray<ResolvedNote> },
+      { ...input, notes: [] as ReadonlyArray<ScoreNote> },
       true,
     );
     if (id === null) return null;
@@ -4635,7 +4642,7 @@ export class ComposerModel {
    *  duplicates. Returns null when the anchor isn't found or has no (q, r). */
   appendNotesToSelection(
     anchorNoteId: string,
-    held: ReadonlyArray<ResolvedNote>,
+    held: ReadonlyArray<ScoreNote>,
   ): { addedIds: string[]; skipped: number } | null {
     const anchor = this.findNoteByIdAnywhere(anchorNoteId);
     if (!anchor) return null;
@@ -4667,14 +4674,13 @@ export class ComposerModel {
       return null;
     }
 
-    /* Duplicate predicate over (q, r). Existing notes' coords come from
-       data-q/data-r; held notes carry q/r directly. */
+    /* Duplicate predicate: the same note is the same pitch, orientation and
+       spelling (noteIdentity), whichever key it is held on. */
     const existingKeys = new Set<string>();
     for (const child of Array.from(chord.children)) {
       if (child.localName !== "note") continue;
-      const q = child.getAttribute("data-q");
-      const r = child.getAttribute("data-r");
-      if (q !== null && r !== null) existingKeys.add(q + "," + r);
+      const id = noteIdentity(child);
+      if (id !== null) existingKeys.add(id);
     }
 
     const addedIds: string[] = [];
@@ -4685,7 +4691,7 @@ export class ComposerModel {
     const dots: Dots = (dotsAttr ? (parseInt(dotsAttr, 10) as Dots) : 0);
 
     for (const k of held) {
-      const key = k.q + "," + k.r;
+      const key = identityOf(k.pitch, k.invert, k.fifth);
       if (existingKeys.has(key)) {
         skipped++;
         continue;
@@ -4705,12 +4711,7 @@ export class ComposerModel {
       const nonNotes = Array.from(chord.children).filter(
         (c) => c.localName !== "note",
       );
-      const mapping = this.getLayoutReq().mapping;
-      const sortKey = (n: Element): number => {
-        const q = parseInt(n.getAttribute("data-q") ?? "0", 10);
-        const r = parseInt(n.getAttribute("data-r") ?? "0", 10);
-        return coordToMidi(q, r, mapping);
-      };
+      const sortKey = (n: Element): number => noteMidi(n) ?? 0;
       const sorted = noteChildren.slice().sort((a, b) => sortKey(a) - sortKey(b));
       for (const n of noteChildren) chord.removeChild(n);
       for (const n of sorted) chord.appendChild(n);
@@ -5336,7 +5337,7 @@ export class ComposerModel {
       const v = this.currentVoice;
       const loc = locateCursor(this, v, this.cursors[v]);
       if (!loc || loc.inTuplet) return false;
-      const notes = extractResolvedFromElement(src, this.getLayoutReq().mapping);
+      const notes = extractResolvedFromElement(src);
       if (notes.length === 0) return false;
       const g = buildChordElement(this.doc, {
         notes,
@@ -5356,7 +5357,7 @@ export class ComposerModel {
       return true;
     }
     if (ln === 'note' || ln === 'chord') {
-      const notes = extractResolvedFromElement(src, this.getLayoutReq().mapping);
+      const notes = extractResolvedFromElement(src);
       const dur = (src.getAttribute('dur') ?? '4') as Duration;
       const dots = (parseInt(src.getAttribute('dots') ?? '0', 10) || 0) as Dots;
       if (notes.length === 0) return false;
@@ -5620,7 +5621,7 @@ export class ComposerModel {
     if (isRest) {
       restInput = { duration: dur, dots: nextDots };
     } else {
-      const notes = extractResolvedFromElement(elem, this.getLayoutReq().mapping);
+      const notes = extractResolvedFromElement(elem);
       chordInput = { notes, duration: dur, dots: nextDots };
     }
 
@@ -5780,7 +5781,7 @@ export class ComposerModel {
       /* Shorten the overflowing element to fit. @dur (and @dots) live on
          the element itself (chord parent or bare note); inner notes of a
          chord don't carry @dur so a single setAttribute is enough.
-         Pitches, ties, color, data-q/r, etc. are preserved. */
+         Pitches, ties, color, the note record, etc. are preserved. */
       const pieces = decomposeTicks(remaining);
       if (pieces.length === 0) {
         dropGracesBefore();
@@ -5872,7 +5873,7 @@ function filterToStaves(clone: Document, keep: ReadonlySet<number>): void {
 /* ── chord input builder from bridge held-keys ──────────────────────────── */
 
 export function buildChordInput(
-  resolvedNotes: ReadonlyArray<ResolvedNote>,
+  resolvedNotes: ReadonlyArray<ScoreNote>,
   duration: Duration,
   dots: Dots = 0,
 ): ChordInput {

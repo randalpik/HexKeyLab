@@ -6,9 +6,9 @@
  * is [wrapper, note0, note1, note2], so note0 sits at cursor index 1. */
 const SLUR_3Q_V1 = `
   m.setCursor(0, 1);
-  m.insertChordAtCursor({ notes: [{ q: 0, r: 0, pname: 'a', accid: '', oct: 3, midi: 57, colorHex: '#888', velocity: 80 }], duration: '4', dots: 0 });
-  m.insertChordAtCursor({ notes: [{ q: 0, r: 1, pname: 'e', accid: '', oct: 4, midi: 64, colorHex: '#888', velocity: 80 }], duration: '4', dots: 0 });
-  m.insertChordAtCursor({ notes: [{ q: 1, r: 0, pname: 'c', accid: 's', oct: 4, midi: 61, colorHex: '#888', velocity: 80 }], duration: '4', dots: 0 });
+  m.insertChordAtCursor({ notes: [__key({ q: 0, r: 0, pname: 'a', accid: '', oct: 3, midi: 57, colorHex: '#888', velocity: 80 })], duration: '4', dots: 0 });
+  m.insertChordAtCursor({ notes: [__key({ q: 0, r: 1, pname: 'e', accid: '', oct: 4, midi: 64, colorHex: '#888', velocity: 80 })], duration: '4', dots: 0 });
+  m.insertChordAtCursor({ notes: [__key({ q: 1, r: 0, pname: 'c', accid: 's', oct: 4, midi: 61, colorHex: '#888', velocity: 80 })], duration: '4', dots: 0 });
   m.setCursor(1, 1);
 `;
 
@@ -122,10 +122,10 @@ export const FIXTURES = {
   slur_cross_staff: {
     setup: `
       m.setVoice(1); m.setCursor(0, 1);
-      m.insertChordAtCursor({ notes: [{ q: 0, r: 1, pname: 'e', accid: '', oct: 4, midi: 64, colorHex: '#888', velocity: 80 }], duration: '4', dots: 0 });
+      m.insertChordAtCursor({ notes: [__key({ q: 0, r: 1, pname: 'e', accid: '', oct: 4, midi: 64, colorHex: '#888', velocity: 80 })], duration: '4', dots: 0 });
       m.setVoice(3); m.setCursor(0, 3);
       m.insertRestAtCursor({ duration: '4', dots: 0 });
-      m.insertChordAtCursor({ notes: [{ q: 0, r: 0, pname: 'a', accid: '', oct: 2, midi: 45, colorHex: '#888', velocity: 80 }], duration: '4', dots: 0 });
+      m.insertChordAtCursor({ notes: [__key({ q: 0, r: 0, pname: 'a', accid: '', oct: 2, midi: 45, colorHex: '#888', velocity: 80 })], duration: '4', dots: 0 });
       m.setVoice(1); m.setCursor(1, 1);
     `,
     setupKeys: [
@@ -144,10 +144,10 @@ export const FIXTURES = {
   slur_cross_staff_through_expr: {
     setup: `
       m.setVoice(1); m.setCursor(0, 1);
-      m.insertChordAtCursor({ notes: [{ q: 0, r: 1, pname: 'e', accid: '', oct: 4, midi: 64, colorHex: '#888', velocity: 80 }], duration: '4', dots: 0 });
+      m.insertChordAtCursor({ notes: [__key({ q: 0, r: 1, pname: 'e', accid: '', oct: 4, midi: 64, colorHex: '#888', velocity: 80 })], duration: '4', dots: 0 });
       m.setVoice(3); m.setCursor(0, 3);
       m.insertRestAtCursor({ duration: '4', dots: 0 });
-      m.insertChordAtCursor({ notes: [{ q: 0, r: 0, pname: 'a', accid: '', oct: 2, midi: 45, colorHex: '#888', velocity: 80 }], duration: '4', dots: 0 });
+      m.insertChordAtCursor({ notes: [__key({ q: 0, r: 0, pname: 'a', accid: '', oct: 2, midi: 45, colorHex: '#888', velocity: 80 })], duration: '4', dots: 0 });
       const doc = m.getDoc(); const MEI = 'http://www.music-encoding.org/ns/mei';
       const d = doc.createElementNS(MEI, 'dynam');
       d.setAttribute('xml:id', 'd-expr-stop'); d.setAttribute('tstamp', '1');
@@ -201,7 +201,7 @@ export const FIXTURES = {
     setup: `
       m.setCursor(0, 1);
       for (const _ of [0, 0]) {
-        m.insertChordAtCursor({ notes: [{ q: 0, r: 0, pname: 'a', accid: '', oct: 4, midi: 69, colorHex: '#888', velocity: 80 }], duration: '4', dots: 0 });
+        m.insertChordAtCursor({ notes: [__key({ q: 0, r: 0, pname: 'a', accid: '', oct: 4, midi: 69, colorHex: '#888', velocity: 80 })], duration: '4', dots: 0 });
       }
       const flat = m.flatChildren(1);
       const notes = flat.filter(e => e.localName === 'note' || e.localName === 'chord');

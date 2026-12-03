@@ -2,6 +2,8 @@
 // Fixture spec: { setup?: string, setupKeys?: string[], ...flags }; ASSERTIONS maps
 // fixture name → [{ name, expr }]. See ../README.md.
 
+import { NO_REF_SENT } from './_helpers.mjs';
+
 export const FIXTURES = {
 
   /* ── Bridge mock (HKL side simulation) ──────────────────────────── */
@@ -10,7 +12,7 @@ export const FIXTURES = {
    * them. We verify reception by checking getHeldKeys(). */
   bridgeHeldKeysReceived: {
     setup: `
-      const notes = [{ q: 0, r: 0, pname: 'a', accid: '', oct: 3, midi: 57, colorHex: '#888', velocity: 80 }];
+      const notes = [__key({ q: 0, r: 0, pname: 'a', accid: '', oct: 3, midi: 57, colorHex: '#888', velocity: 80 })];
       window.__bridgeMock.sendHeldKeys(notes);
     `,
   },
@@ -34,7 +36,7 @@ export const FIXTURES = {
       window.__bridgeMock.sendHklHello();
       m.setCursor(0, 1);
       m.insertChordAtCursor({
-        notes: [{ q: 0, r: 0, pname: 'a', accid: '', oct: 3, midi: 57, colorHex: '#888', lightColorHex: '#ffcc66', velocity: 80 }],
+        notes: [__key({ q: 0, r: 0, pname: 'a', accid: '', oct: 3, midi: 57, colorHex: '#888', lightColorHex: '#ffcc66', velocity: 80 })],
         duration: '4', dots: 0,
       });
     `,
@@ -48,7 +50,7 @@ export const FIXTURES = {
       window.__bridgeMock.sendHklHello();
       m.setCursor(0, 1);
       m.insertChordAtCursor({
-        notes: [{ q: 0, r: 0, pname: 'a', accid: '', oct: 3, midi: 57, colorHex: '#888', velocity: 80 }],
+        notes: [__key({ q: 0, r: 0, pname: 'a', accid: '', oct: 3, midi: 57, colorHex: '#888', velocity: 80 })],
         duration: '4', dots: 0,
       });
       m.setCursor(0, 1);
@@ -68,12 +70,12 @@ export const FIXTURES = {
       m.addInstrument({ name: 'Viola', staffCount: 1 });
       m.setVoice(1); m.setCursor(0);
       m.insertChordAtCursor({
-        notes: [{ q: 0, r: 0, pname: 'a', accid: '', oct: 3, midi: 57, colorHex: '#888', velocity: 80 }],
+        notes: [__key({ q: 0, r: 0, pname: 'a', accid: '', oct: 3, midi: 57, colorHex: '#888', velocity: 80 })],
         duration: '4', dots: 0,
       });
       m.setVoice(5); m.setCursor(0);
       m.insertChordAtCursor({
-        notes: [{ q: 0, r: 1, pname: 'e', accid: '', oct: 4, midi: 64, colorHex: '#888', velocity: 80 }],
+        notes: [__key({ q: 0, r: 1, pname: 'e', accid: '', oct: 4, midi: 64, colorHex: '#888', velocity: 80 })],
         duration: '4', dots: 0,
       });
       m.setVoice(1); m.setCursor(0);
@@ -87,7 +89,7 @@ export const FIXTURES = {
       window.__bridgeMock.sendHklHello();
       m.setCursor(0, 1);
       m.insertChordAtCursor({
-        notes: [{ q: 0, r: 0, pname: 'a', accid: '', oct: 3, midi: 57, colorHex: '#888', velocity: 80 }],
+        notes: [__key({ q: 0, r: 0, pname: 'a', accid: '', oct: 3, midi: 57, colorHex: '#888', velocity: 80 })],
         duration: '4', dots: 0,
       });
       m.setCursor(0, 1);
@@ -107,7 +109,7 @@ export const FIXTURES = {
       window.__bridgeMock.sendHklHello();
       m.setCursor(0, 1);
       m.insertChordAtCursor({
-        notes: [{ q: 0, r: 0, pname: 'a', accid: '', oct: 3, midi: 57, colorHex: '#888', velocity: 80 }],
+        notes: [__key({ q: 0, r: 0, pname: 'a', accid: '', oct: 3, midi: 57, colorHex: '#888', velocity: 80 })],
         duration: '4', dots: 0,
       });
       m.setCursor(0, 1);
@@ -122,7 +124,7 @@ export const FIXTURES = {
       window.__bridgeMock.sendHklHello();
       m.setCursor(0, 1);
       m.insertChordAtCursor({
-        notes: [{ q: 0, r: 0, pname: 'a', accid: '', oct: 3, midi: 57, colorHex: '#888', velocity: 80 }],
+        notes: [__key({ q: 0, r: 0, pname: 'a', accid: '', oct: 3, midi: 57, colorHex: '#888', velocity: 80 })],
         duration: '4', dots: 0,
       });
       m.setCursor(0, 1);
@@ -137,7 +139,7 @@ export const FIXTURES = {
       window.__bridgeMock.sendHklHello();
       m.setCursor(0, 1);
       m.insertChordAtCursor({
-        notes: [{ q: 0, r: 0, pname: 'a', accid: '', oct: 3, midi: 57, colorHex: '#888', velocity: 80 }],
+        notes: [__key({ q: 0, r: 0, pname: 'a', accid: '', oct: 3, midi: 57, colorHex: '#888', velocity: 80 })],
         duration: '4', dots: 0,
       });
       m.setCursor(0, 1);
@@ -151,7 +153,7 @@ export const FIXTURES = {
       window.__bridgeMock.sendHklHello();
       m.setCursor(0, 1);
       m.insertChordAtCursor({
-        notes: [{ q: 0, r: 0, pname: 'a', accid: '', oct: 3, midi: 57, colorHex: '#888', velocity: 80 }],
+        notes: [__key({ q: 0, r: 0, pname: 'a', accid: '', oct: 3, midi: 57, colorHex: '#888', velocity: 80 })],
         duration: '4', dots: 0,
       });
       m.setCursor(0, 1);
@@ -168,7 +170,7 @@ export const FIXTURES = {
       window.__bridgeMock.sendHklHello();
       m.setCursor(0, 1);
       m.insertChordAtCursor({
-        notes: [{ q: 0, r: 0, pname: 'a', accid: '', oct: 3, midi: 57, colorHex: '#888', velocity: 80 }],
+        notes: [__key({ q: 0, r: 0, pname: 'a', accid: '', oct: 3, midi: 57, colorHex: '#888', velocity: 80 })],
         duration: '4', dots: 0,
       });
       m.setCursor(0, 1);
@@ -191,7 +193,7 @@ export const FIXTURES = {
       window.__bridgeMock.sendHklHello();
       m.setCursor(0, 1);
       m.insertChordAtCursor({
-        notes: [{ q: 0, r: 0, pname: 'a', accid: '', oct: 3, midi: 57, colorHex: '#888', velocity: 80 }],
+        notes: [__key({ q: 0, r: 0, pname: 'a', accid: '', oct: 3, midi: 57, colorHex: '#888', velocity: 80 })],
         duration: '4', dots: 0,
       });
       m.setCursor(0, 1);
@@ -207,32 +209,11 @@ export const FIXTURES = {
       })(60);
     `,
   },
-  /* The key-signature tonic drives HKL's score-ref tier. 2 sharps + minor =
-     B minor → the B on the Pythagorean spine nearest C4 = B3 = (-3, 2).
-     This is the worked example the whole feature is specified against. */
-  score_ref_broadcast_carries_key_tonic: {
-    setup: `
-      m.setKeySig('2s');
-      m.setKeyMode('minor');
-      window.__bridgeMock.reset();
-      window.__bridgeMock.sendHklHello();
-    `,
-  },
-  /* F major is the ONE tonic whose placement changed when the rule moved from
-     "lowest octave >= F3" to "nearest C4": F3 (53) is 7 semitones from C4,
-     F4 (65) only 5. Pins that intentional delta. */
-  score_ref_tonic_f_is_f4: {
-    setup: `
-      m.setKeySig('1f');
-      m.setKeyMode('major');
-      window.__bridgeMock.reset();
-      window.__bridgeMock.sendHklHello();
-    `,
-  },
-  /* The ref tracks the key at the CURSOR, not at measure 1. M_1 is C major,
-     M_2 onward is A major; a Ctrl+Right into M_2 must re-broadcast the A
-     tonic. Driven by a real keystroke so the cursor-move fan-out runs. */
-  score_ref_follows_midscore_key_change: {
+  /* A key signature sets no ref on HKL (until 2026-12-03 the tonic of the key
+     at the cursor was HKL's home ref). M_1 is C major, M_2 onward is A major;
+     a Ctrl+Right into M_2 sends no reference. Driven by a real keystroke so
+     the cursor-move fan-out runs. */
+  key_change_sends_no_ref: {
     setup: `
       m.setKeySig('0');
       m.setKeyMode('major');
@@ -253,9 +234,9 @@ export const FIXTURES = {
   },
   /* Same rendered signature (2 sharps), different mode: D major -> B minor at
      M_2. Before the setKeySigAt fix this wrote nothing at all (the diff-elide
-     keyed on sig alone), so the tonic never moved. Exercises the mode-only
-     <scoreDef> override end to end. */
-  score_ref_updates_on_keymode_flip: {
+     keyed on sig alone). Exercises the mode-only <scoreDef> override end to
+     end; like any key change it sends HKL no reference. */
+  keymode_flip_writes_mode_only: {
     setup: `
       m.setKeySig('2s');
       m.setKeyMode('major');
@@ -280,9 +261,9 @@ export const FIXTURES = {
     setup: `
       m.setCursor(0, 1);
       const notes = [
-        { q: -4, r: -2, pname: 'c', accid: '', oct: 4, midi: 60, colorHex: '#888888', velocity: 80 },
-        { q:  1, r:  0, pname: 'e', accid: '', oct: 4, midi: 64, colorHex: '#888888', velocity: 80 },
-        { q:  0, r:  1, pname: 'g', accid: '', oct: 4, midi: 67, colorHex: '#888888', velocity: 80 },
+        __key({ q: -4, r: -2, pname: 'c', accid: '', oct: 4, midi: 60, colorHex: '#888888', velocity: 80 }),
+        __key({ q:  1, r:  0, pname: 'e', accid: '', oct: 4, midi: 64, colorHex: '#888888', velocity: 80 }),
+        __key({ q:  0, r:  1, pname: 'g', accid: '', oct: 4, midi: 67, colorHex: '#888888', velocity: 80 }),
       ];
       m.insertChordAtCursor({ notes, duration: '4', dots: 0 });
       m.insertChordAtCursor({ notes, duration: '4', dots: 0 });
@@ -302,9 +283,9 @@ export const FIXTURES = {
     setup: `
       m.setCursor(0, 1);
       const notes = [
-        { q: -4, r: -2, pname: 'c', accid: '', oct: 4, midi: 60, colorHex: '#888888', velocity: 80 },
-        { q:  1, r:  0, pname: 'e', accid: '', oct: 4, midi: 64, colorHex: '#888888', velocity: 80 },
-        { q:  0, r:  1, pname: 'g', accid: '', oct: 4, midi: 67, colorHex: '#888888', velocity: 80 },
+        __key({ q: -4, r: -2, pname: 'c', accid: '', oct: 4, midi: 60, colorHex: '#888888', velocity: 80 }),
+        __key({ q:  1, r:  0, pname: 'e', accid: '', oct: 4, midi: 64, colorHex: '#888888', velocity: 80 }),
+        __key({ q:  0, r:  1, pname: 'g', accid: '', oct: 4, midi: 67, colorHex: '#888888', velocity: 80 }),
       ];
       m.insertChordAtCursor({ notes, duration: '4', dots: 0 });
       m.insertChordAtCursor({ notes, duration: '4', dots: 0 });
@@ -323,7 +304,7 @@ export const FIXTURES = {
   playback_advances_over_rest: {
     setup: `
       m.setCursor(0, 1);
-      const note = [{ q: 0, r: 0, pname: 'a', accid: '', oct: 3, midi: 57, colorHex: '#888888', velocity: 80 }];
+      const note = [__key({ q: 0, r: 0, pname: 'a', accid: '', oct: 3, midi: 57, colorHex: '#888888', velocity: 80 })];
       m.insertChordAtCursor({ notes: note, duration: '4', dots: 0 });
       m.insertRestAtCursor({ duration: '4', dots: 0 });
       m.insertChordAtCursor({ notes: note, duration: '4', dots: 0 });
@@ -338,13 +319,13 @@ export const FIXTURES = {
   /* Same contract as perfScoreRefFollowsPosition, for CLOCK playback: a
      playback-position landing in the A-major bar re-broadcasts the A tonic
      while the editing cursor stays parked in the C-major bar. */
-  playback_score_ref_follows_position: {
+  playback_position_sends_no_ref: {
     setup: `
       window.__bridgeMock.sendHklHello();
       m.setKeySig('0');
       m.setKeyMode('major');
       m.setCursor(0, 1);
-      const A3 = { q: 0, r: 0, pname: 'a', accid: '', oct: 3, midi: 57, colorHex: '#888', velocity: 80 };
+      const A3 = __key({ q: 0, r: 0, pname: 'a', accid: '', oct: 3, midi: 57, colorHex: '#888', velocity: 80 });
       m.insertChordAtCursor({ notes: [A3], duration: '1', dots: 0 });
       m.appendMeasure();
       m.setCursor(m.getMeasureStartCursor(1, 1), 1);
@@ -362,7 +343,7 @@ export const FIXTURES = {
     setup: `
       window.__bridgeMock.sendHklHello();
       m.setCursor(0, 1);
-      const note = [{ q: 0, r: 0, pname: 'a', accid: '', oct: 3, midi: 57, colorHex: '#888888', velocity: 80 }];
+      const note = [__key({ q: 0, r: 0, pname: 'a', accid: '', oct: 3, midi: 57, colorHex: '#888888', velocity: 80 })];
       const noteId = m.insertChordAtCursor({ notes: note, duration: '4', dots: 0 });
       const restId = m.insertRestAtCursor({ duration: '4', dots: 0 });
       m.toggleHideRestAtCursor('overwrite');   /* hides the just-inserted rest */
@@ -386,7 +367,7 @@ export const FIXTURES = {
     setup: `
       window.__bridgeMock.sendHklHello();
       m.setCursor(0, 1);
-      const note = [{ q: 0, r: 0, pname: 'a', accid: '', oct: 3, midi: 57, colorHex: '#888888', velocity: 80 }];
+      const note = [__key({ q: 0, r: 0, pname: 'a', accid: '', oct: 3, midi: 57, colorHex: '#888888', velocity: 80 })];
       m.insertChordAtCursor({ notes: note, duration: '4', dots: 0 });
       m.insertChordAtCursor({ notes: note, duration: '4', dots: 0 });
       m.setCursor(0, 1);
@@ -403,9 +384,9 @@ export const FIXTURES = {
     setup: `
       window.__bridgeMock.sendHklHello();
       m.setVoice(1); m.setCursor(0, 1);
-      const v1id = m.insertChordAtCursor({ notes: [{ q: 0, r: 0, pname: 'a', accid: '', oct: 3, midi: 57, colorHex: '#888888', velocity: 80 }], duration: '4', dots: 0 });
+      const v1id = m.insertChordAtCursor({ notes: [__key({ q: 0, r: 0, pname: 'a', accid: '', oct: 3, midi: 57, colorHex: '#888888', velocity: 80 })], duration: '4', dots: 0 });
       m.setVoice(2); m.setCursor(0, 2);
-      const v2id = m.insertChordAtCursor({ notes: [{ q: -4, r: -2, pname: 'c', accid: '', oct: 4, midi: 60, colorHex: '#888888', velocity: 80 }], duration: '4', dots: 0 });
+      const v2id = m.insertChordAtCursor({ notes: [__key({ q: -4, r: -2, pname: 'c', accid: '', oct: 4, midi: 60, colorHex: '#888888', velocity: 80 })], duration: '4', dots: 0 });
       m.setVoice(1); m.setCursor(0, 1);
       window.__hkl_composer.reRender();
       window.__v1id = v1id; window.__v2id = v2id;
@@ -426,9 +407,9 @@ export const FIXTURES = {
       window.__hkl_composer.reRender();
       window.__bridgeMock.reset();
       window.__bridgeMock.sendHklHello();
-      /* 7 sharps major = C# major. The hello re-broadcasts the key tonic as
-         set-score-ref, and also exercises the empty-voice selection-tier
-         silence + composer-hello echo contract below. */
+      /* 7 sharps major = C# major. The hello runs the initial broadcast
+         cycle, which exercises the empty-voice selection-tier silence +
+         composer-hello echo contract below. */
     `,
   },
   /* Insert a note; the broadcast captured should reflect that note's
@@ -441,7 +422,7 @@ export const FIXTURES = {
       /* Insert A4 at (0, 0) — note insertion fires onChange which calls
          maybeBroadcastReference(). */
       m.insertChordAtCursor({
-        notes: [{ q: 0, r: 0, pname: 'a', accid: '', oct: 3, midi: 57, colorHex: '#888', velocity: 80 }],
+        notes: [__key({ q: 0, r: 0, pname: 'a', accid: '', oct: 3, midi: 57, colorHex: '#888', velocity: 80 })],
         duration: '4', dots: 0,
       });
       /* Drive an onChange path through the renderer so the input hook
@@ -731,48 +712,13 @@ export const ASSERTIONS = {
         return { ok: false, detail: 'captured=' + JSON.stringify(window.__bridgeMock.captured().map((c) => c.type)) };
       })()` },
   ],
-  score_ref_tonic_f_is_f4: [
-    { name: 'F major tonic is F4 = (9, -4), not F3',
-      expr: `(() => {
-        const sr = window.__bridgeMock.captured().filter((m) => m.type === 'set-score-ref');
-        if (sr.length === 0) return { ok: false, detail: 'no set-score-ref captured' };
-        const last = sr[sr.length - 1];
-        return last.q === 9 && last.r === -4
-          ? { ok: true, detail: 'q=' + last.q + ' r=' + last.r }
-          : { ok: false, detail: 'q=' + last.q + ' r=' + last.r + ' (expected 9, -4 = F4)' };
-      })()` },
-    { name: 'F4 is nearer C4 than F3 (the rule being pinned)',
-      expr: `(() => {
-        const sr = window.__bridgeMock.captured().filter((m) => m.type === 'set-score-ref');
-        if (sr.length === 0) return { ok: false, detail: 'no set-score-ref captured' };
-        const last = sr[sr.length - 1];
-        const midi = 57 + 4 * last.q + 7 * last.r;
-        return midi === 65
-          ? { ok: true, detail: 'midi=' + midi }
-          : { ok: false, detail: 'midi=' + midi + ' (expected 65 = F4)' };
-      })()` },
+  key_change_sends_no_ref: [
+    { name: 'moving the cursor into the A-major bar sends HKL no reference',
+      expr: NO_REF_SENT },
   ],
-  score_ref_follows_midscore_key_change: [
-    { name: 'Ctrl+Right into the A-major bar re-broadcasts the A tonic (0, 0)',
-      expr: `(() => {
-        const sr = window.__bridgeMock.captured().filter((m) => m.type === 'set-score-ref');
-        if (sr.length === 0) return { ok: false, detail: 'no set-score-ref captured' };
-        const last = sr[sr.length - 1];
-        return last.q === 0 && last.r === 0
-          ? { ok: true, detail: 'q=' + last.q + ' r=' + last.r }
-          : { ok: false, detail: 'q=' + last.q + ' r=' + last.r + ' (expected 0, 0 = A3)' };
-      })()` },
-  ],
-  score_ref_updates_on_keymode_flip: [
-    { name: 'D major -> B minor at M_2 moves the tonic to B3 = (-3, 2)',
-      expr: `(() => {
-        const sr = window.__bridgeMock.captured().filter((m) => m.type === 'set-score-ref');
-        if (sr.length === 0) return { ok: false, detail: 'no set-score-ref captured' };
-        const last = sr[sr.length - 1];
-        return last.q === -3 && last.r === 2
-          ? { ok: true, detail: 'q=' + last.q + ' r=' + last.r }
-          : { ok: false, detail: 'q=' + last.q + ' r=' + last.r + ' (expected -3, 2 = B3)' };
-      })()` },
+  keymode_flip_writes_mode_only: [
+    { name: 'moving the cursor into the B-minor bar sends HKL no reference',
+      expr: NO_REF_SENT },
     { name: 'the mode-only override is written without a redundant key.sig',
       expr: `(() => {
         const m = window.__hkl_composer.model;
@@ -789,42 +735,15 @@ export const ASSERTIONS = {
         return { ok: true };
       })()` },
   ],
-  score_ref_broadcast_carries_key_tonic: [
-    { name: 'B minor → set-score-ref carries B3 = (-3, 2)',
-      expr: `(() => {
-        const sr = window.__bridgeMock.captured().filter((m) => m.type === 'set-score-ref');
-        if (sr.length === 0) return { ok: false, detail: 'no set-score-ref captured' };
-        const last = sr[sr.length - 1];
-        return last.q === -3 && last.r === 2
-          ? { ok: true, detail: 'q=' + last.q + ' r=' + last.r }
-          : { ok: false, detail: 'q=' + last.q + ' r=' + last.r + ' (expected -3, 2)' };
-      })()` },
-    { name: 'the tonic sits on the Pythagorean spine, 2nd column of its band',
-      expr: `(() => {
-        const sr = window.__bridgeMock.captured().filter((m) => m.type === 'set-score-ref');
-        if (sr.length === 0) return { ok: false, detail: 'no set-score-ref captured' };
-        const last = sr[sr.length - 1];
-        const pos = ((last.q + 1) % 3 + 3) % 3;
-        const midi = 57 + 4 * last.q + 7 * last.r;
-        if (pos !== 1) return { ok: false, detail: 'posInBand=' + pos + ' (expected 1)' };
-        if (midi !== 59) return { ok: false, detail: 'midi=' + midi + ' (expected 59 = B3)' };
-        return { ok: true };
-      })()` },
-  ],
-  playback_score_ref_follows_position: [
-    { name: 'playback into the A-major bar re-broadcasts the A tonic (0, 0)',
+  playback_position_sends_no_ref: [
+    { name: 'playback into the A-major bar sends HKL no reference',
       expr: `(async () => {
         const frames = async () => { for (let i = 0; i < 3; i++) { await new Promise((r) => requestAnimationFrame(() => r(true))); await Promise.resolve(); } };
         await frames();
         window.__bridgeMock.reset();
         window.__bridgeMock.sendPlaybackPosition(window.__m2NoteId, 0);
         await frames();
-        const sr = window.__bridgeMock.captured().filter((m) => m.type === 'set-score-ref');
-        if (sr.length === 0) return { ok: false, detail: 'no set-score-ref after playback-position' };
-        const last = sr[sr.length - 1];
-        return last.q === 0 && last.r === 0
-          ? { ok: true, detail: 'q=' + last.q + ' r=' + last.r }
-          : { ok: false, detail: 'q=' + last.q + ' r=' + last.r + ' (expected 0, 0 = A3)' };
+        return ${NO_REF_SENT};
       })()` },
     { name: 'the editing cursor stayed parked in the C-major bar',
       expr: `(() => {
@@ -966,7 +885,7 @@ export const ASSERTIONS = {
             atZero.map(e => e.durationMs).join(',') };
         }
         /* Long event = the tied bass C at (-4,-2), alone. */
-        if (long.notes.length !== 1 || long.notes[0].q !== -4 || long.notes[0].r !== -2) {
+        if (long.notes.length !== 1 || __cell(long.notes[0]).q !== -4 || __cell(long.notes[0]).r !== -2) {
           return { ok: false, detail: 'long event notes=' +
             JSON.stringify(long.notes) + ' (expected [{q:-4,r:-2}])' };
         }
@@ -975,7 +894,7 @@ export const ASSERTIONS = {
         if (short.notes.length !== 2) {
           return { ok: false, detail: 'short event has ' + short.notes.length + ' notes (expected 2)' };
         }
-        const coords = short.notes.map(n => n.q + ',' + n.r).sort();
+        const coords = short.notes.map(n => __cell(n).q + ',' + __cell(n).r).sort();
         if (coords[0] !== '0,1' || coords[1] !== '1,0') {
           return { ok: false, detail: 'short event notes=' + coords.join(' | ') + ' (expected 0,1 | 1,0)' };
         }
@@ -996,9 +915,9 @@ export const ASSERTIONS = {
         if (ev.notes.length !== 2) {
           return { ok: false, detail: 'slot-2 event has ' + ev.notes.length + ' notes (expected 2: E and G)' };
         }
-        const hasBass = ev.notes.some(n => n.q === -4 && n.r === -2);
+        const hasBass = ev.notes.some(n => __cell(n).q === -4 && __cell(n).r === -2);
         if (hasBass) return { ok: false, detail: 'slot-2 event includes tied bass C (should not re-attack)' };
-        const coords = ev.notes.map(n => n.q + ',' + n.r).sort();
+        const coords = ev.notes.map(n => __cell(n).q + ',' + __cell(n).r).sort();
         if (coords[0] !== '0,1' || coords[1] !== '1,0') {
           return { ok: false, detail: 'slot-2 notes=' + coords.join(' | ') + ' (expected 0,1 | 1,0)' };
         }
@@ -1006,33 +925,6 @@ export const ASSERTIONS = {
       })()` },
   ],
   song_key_csharp_from_empty_voice: [
-    { name: 'score-ref broadcast gives 12-TET pitch class C# (=1)',
-      expr: `(() => {
-        const sr = window.__bridgeMock.captured().filter((m) => m.type === 'set-score-ref');
-        if (sr.length === 0) return { ok: false, detail: 'no set-score-ref captured' };
-        const last = sr[sr.length - 1];
-        /* coordToMidi = 57 + 4q + 7r; pitch class = midi % 12. C# == 1. */
-        const midi = 57 + 4 * last.q + 7 * last.r;
-        const pc = ((midi % 12) + 12) % 12;
-        return pc === 1
-          ? { ok: true }
-          : { ok: false, detail: '(q,r)=(' + last.q + ',' + last.r + ') → pc=' + pc + ' (expected 1 = C#)' };
-      })()` },
-    { name: 'broadcast (q,r) sits on the qm=0 spine in a central octave',
-      expr: `(() => {
-        const sr = window.__bridgeMock.captured().filter((m) => m.type === 'set-score-ref');
-        if (sr.length === 0) return { ok: false, detail: 'no set-score-ref captured' };
-        const last = sr[sr.length - 1];
-        const qm = ((last.q % 3) + 3) % 3;
-        /* keyOctave uses the natural-letter MIDI (strips the accidental). For
-         * C# the alter is +1, so natMidi = 57 + 4q + 7r - 1. The picker is
-         * required to land in octave 3 or 4 (centrally placed within a band). */
-        const natMidi = 57 + 4 * last.q + 7 * last.r - 1;
-        const oct = Math.floor(natMidi / 12) - 1;
-        if (qm !== 0) return { ok: false, detail: 'qm=' + qm + ' from (' + last.q + ',' + last.r + ') — expected qm=0 spine' };
-        if (oct !== 3 && oct !== 4) return { ok: false, detail: 'oct=' + oct + ' from (' + last.q + ',' + last.r + ') — expected 3 or 4' };
-        return { ok: true };
-      })()` },
     /* Locks in the post-split contract: an empty voice must NOT trigger
      * a set-reference-note broadcast, even when hkl-hello fires the
      * initial broadcast cycle. Catches a regression where the song-key
@@ -1065,10 +957,11 @@ export const ASSERTIONS = {
         if (ref.length === 0) {
           return { ok: false, detail: 'no set-reference-note captured; types=' + cap.map(m => m.type).join(',') };
         }
-        const last = ref[ref.length - 1];
-        return (last.q === 0 && last.r === 0)
+        const last = ref[ref.length - 1], cell = __cell(last);
+        if (last.q !== undefined || typeof last.pitch !== 'string') return { ok: false, detail: 'not a pitch: ' + JSON.stringify(last) };
+        return (cell.q === 0 && cell.r === 0)
           ? { ok: true }
-          : { ok: false, detail: 'expected (0,0), got (' + last.q + ',' + last.r + ')' };
+          : { ok: false, detail: 'expected the pitch of (0,0), got ' + last.pitch };
       })()` },
   ],
   /* ── Playback navigation (Ctrl/plain arrows during playback) ── */

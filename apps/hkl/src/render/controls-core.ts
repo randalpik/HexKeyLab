@@ -175,8 +175,8 @@ export function applyTuningRender(): void {
 /* Render fan-out for an outline-mode change: each outline has its own canvas
    bounds; resize, then snap (immediate — the canvas height also changes
    instantly, so animating the view looks half-broken) and redraw. The
-   ref-recompute + onRefChanged migration + footprint broadcast live in
-   ui/controls.ts setOutline (full app only). */
+   ref-recompute + onRefChanged migration live in ui/controls.ts setOutline
+   (full app only). */
 export function applyOutlineRender(outline: OutlineMode): void {
   /* Under the Lumatone rotation the tilt levels the visible outline in its
      pose, which differs between outlines once the alignment isn't vertical. */

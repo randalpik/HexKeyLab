@@ -8,7 +8,7 @@ export const FIXTURES = {
      region is only what's left of the first notehead. */
   clef_cursor_start: {
     setup: `
-      const A = { q: 0, r: 0, pname: 'a', accid: '', oct: 4, midi: 69, colorHex: '#888', velocity: 80 };
+      const A = __key({ q: 0, r: 0, pname: 'a', accid: '', oct: 4, midi: 69, colorHex: '#888', velocity: 80 });
       m.setCursor(0, 1);
       for (let i = 0; i < 4; i++) m.insertChordAtCursor({ notes: [A], duration: '4', dots: 0 });
       m.setCursor(2, 1);
@@ -35,7 +35,7 @@ export const FIXTURES = {
      treble after an earlier clef change" bug. M1 4 quarters + M2 4 quarters. */
   clef_inheritsAcrossMeasures: {
     setup: `
-      const A = { q: 0, r: 0, pname: 'a', accid: '', oct: 4, midi: 69, colorHex: '#888', velocity: 80 };
+      const A = __key({ q: 0, r: 0, pname: 'a', accid: '', oct: 4, midi: 69, colorHex: '#888', velocity: 80 });
       m.setVoice(1); m.setCursor(0, 1);
       for (let i = 0; i < 8; i++) m.insertChordAtCursor({ notes: [A], duration: '4', dots: 0 });
       m.setCursor(0, 1);
@@ -51,7 +51,7 @@ export const FIXTURES = {
   clef_midmeasure: {
     setup: `
       m.setCursor(0, 1);
-      for (let i = 0; i < 4; i++) m.insertChordAtCursor({ notes: [{ q: 0, r: 0, pname: 'a', accid: '', oct: 4, midi: 69, colorHex: '#888', velocity: 80 }], duration: '4', dots: 0 });
+      for (let i = 0; i < 4; i++) m.insertChordAtCursor({ notes: [__key({ q: 0, r: 0, pname: 'a', accid: '', oct: 4, midi: 69, colorHex: '#888', velocity: 80 })], duration: '4', dots: 0 });
       m.setCursor(2, 1);
       document.dispatchEvent(new KeyboardEvent('keydown', { key: 'C', ctrlKey: true, shiftKey: true, bubbles: true }));
       const dlg = document.getElementById('textEntryDialog');
@@ -63,7 +63,7 @@ export const FIXTURES = {
      confined: a bass clef at the span start and a restore (treble) clef after. */
   clef_sel_span: {
     setup: `
-      const A = { q: 0, r: 0, pname: 'a', accid: '', oct: 4, midi: 69, colorHex: '#888', velocity: 80 };
+      const A = __key({ q: 0, r: 0, pname: 'a', accid: '', oct: 4, midi: 69, colorHex: '#888', velocity: 80 });
       m.setCursor(0, 1);
       for (let i = 0; i < 4; i++) m.insertChordAtCursor({ notes: [A], duration: '4', dots: 0 }); /* 4 quarters in 4/4 */
       m.setCursor(1, 1); /* on the 2nd beat boundary */
@@ -173,7 +173,7 @@ export const FIXTURES = {
      clef removes the notes, never the clef. */
   clef_selectionDelete_keepsClefs: {
     setup: `
-      const A = { q: 0, r: 0, pname: 'a', accid: '', oct: 4, midi: 69, colorHex: '#888', velocity: 80 };
+      const A = __key({ q: 0, r: 0, pname: 'a', accid: '', oct: 4, midi: 69, colorHex: '#888', velocity: 80 });
       m.setVoice(1); m.setCursor(0, 1);
       for (let i = 0; i < 4; i++) m.insertChordAtCursor({ notes: [A], duration: '4', dots: 0 });
       m.setCursor(2, 1);
@@ -191,7 +191,7 @@ export const FIXTURES = {
      note 11 (M3 b3); the bass at M2's head (before note 5) is interior. */
   clef_range_clearsInterior: {
     setup: `
-      const A = { q: 0, r: 0, pname: 'a', accid: '', oct: 4, midi: 69, colorHex: '#888', velocity: 80 };
+      const A = __key({ q: 0, r: 0, pname: 'a', accid: '', oct: 4, midi: 69, colorHex: '#888', velocity: 80 });
       m.setVoice(1); m.setCursor(0, 1);
       for (let i = 0; i < 12; i++) m.insertChordAtCursor({ notes: [A], duration: '4', dots: 0 });
       const d = m.getDoc();
@@ -214,7 +214,7 @@ export const FIXTURES = {
      untouched (same element, same attrs) and no second restore is added. */
   clef_range_endSlotClef: {
     setup: `
-      const A = { q: 0, r: 0, pname: 'a', accid: '', oct: 4, midi: 69, colorHex: '#888', velocity: 80 };
+      const A = __key({ q: 0, r: 0, pname: 'a', accid: '', oct: 4, midi: 69, colorHex: '#888', velocity: 80 });
       m.setVoice(1); m.setCursor(0, 1);
       for (let i = 0; i < 12; i++) m.insertChordAtCursor({ notes: [A], duration: '4', dots: 0 });
       const d = m.getDoc();
@@ -233,7 +233,7 @@ export const FIXTURES = {
      change begins at the selection start) and is removed. */
   clef_range_endSlotClefRedundant: {
     setup: `
-      const A = { q: 0, r: 0, pname: 'a', accid: '', oct: 4, midi: 69, colorHex: '#888', velocity: 80 };
+      const A = __key({ q: 0, r: 0, pname: 'a', accid: '', oct: 4, midi: 69, colorHex: '#888', velocity: 80 });
       m.setVoice(1); m.setCursor(0, 1);
       for (let i = 0; i < 12; i++) m.insertChordAtCursor({ notes: [A], duration: '4', dots: 0 });
       const d = m.getDoc();
@@ -254,7 +254,7 @@ export const FIXTURES = {
      the render draws it against M2's bass. */
   clef_range_barlineEnd: {
     setup: `
-      const A = { q: 0, r: 0, pname: 'a', accid: '', oct: 4, midi: 69, colorHex: '#888', velocity: 80 };
+      const A = __key({ q: 0, r: 0, pname: 'a', accid: '', oct: 4, midi: 69, colorHex: '#888', velocity: 80 });
       m.setVoice(1); m.setCursor(0, 1);
       for (let i = 0; i < 8; i++) m.insertChordAtCursor({ notes: [A], duration: '4', dots: 0 });
       const d = m.getDoc();
@@ -323,7 +323,7 @@ export const FIXTURES = {
       m.setCursor(m.getMeasureStartCursor(1, 1), 1);
       m.setClefAt('F', '4', null, null);
       m.setCursor(0, 1);
-      const A = { q: 0, r: 0, pname: 'a', accid: '', oct: 3, midi: 57, colorHex: '#888', velocity: 80 };
+      const A = __key({ q: 0, r: 0, pname: 'a', accid: '', oct: 3, midi: 57, colorHex: '#888', velocity: 80 });
       for (let i = 0; i < 4; i++) m.insertChordAtCursor({ notes: [A], duration: '4', dots: 0 });
       r();
     `,
@@ -335,7 +335,7 @@ export const FIXTURES = {
   clef_barline_storedWhereDrawn: {
     setup: `
       m.setVoice(1); m.setCursor(0, 1);
-      const A = { q: 0, r: 0, pname: 'a', accid: '', oct: 4, midi: 69, colorHex: '#888', velocity: 80 };
+      const A = __key({ q: 0, r: 0, pname: 'a', accid: '', oct: 4, midi: 69, colorHex: '#888', velocity: 80 });
       for (let i = 0; i < 8; i++) m.insertChordAtCursor({ notes: [A], duration: '4', dots: 0 });
       m.setCursor(4, 1);
       m.setClefAt('F', '4', null, null);
@@ -353,7 +353,7 @@ export const FIXTURES = {
      dialog's "clef in force" answers for the staff from either voice. */
   clef_staffWide_otherVoiceFollows: {
     setup: `
-      const N = (pname, oct) => ({ q: 0, r: 0, pname, accid: '', oct, midi: 60, colorHex: '#888', velocity: 80 });
+      const N = (pname, oct) => (__key({ q: 0, r: 0, pname, accid: '', oct, midi: 60, colorHex: '#888', velocity: 80 }));
       const put = (pname, oct, dur) => m.insertChordAtCursor({ notes: [N(pname, oct)], duration: dur, dots: 0 });
       m.setVoice(1); m.setCursor(0, 1);
       put('c', 5, '4'); m.setClefAt('F', '4', null, null);
@@ -368,7 +368,7 @@ export const FIXTURES = {
      (model/clef-seats.ts), exactly where entering it from voice 1 puts it. */
   clef_staffWide_enteredInLowerVoice: {
     setup: `
-      const N = (pname, oct) => ({ q: 0, r: 0, pname, accid: '', oct, midi: 60, colorHex: '#888', velocity: 80 });
+      const N = (pname, oct) => (__key({ q: 0, r: 0, pname, accid: '', oct, midi: 60, colorHex: '#888', velocity: 80 }));
       const put = (pname, oct, dur) => m.insertChordAtCursor({ notes: [N(pname, oct)], duration: dur, dots: 0 });
       m.setVoice(1); m.setCursor(0, 1);
       for (let i = 0; i < 4; i++) put('c', 5, '4');
@@ -382,7 +382,7 @@ export const FIXTURES = {
      reaches it at its next onset, and no second glyph is drawn there. */
   clef_staffWide_otherVoiceMidNote: {
     setup: `
-      const N = (pname, oct) => ({ q: 0, r: 0, pname, accid: '', oct, midi: 60, colorHex: '#888', velocity: 80 });
+      const N = (pname, oct) => (__key({ q: 0, r: 0, pname, accid: '', oct, midi: 60, colorHex: '#888', velocity: 80 }));
       const put = (pname, oct, dur) => m.insertChordAtCursor({ notes: [N(pname, oct)], duration: dur, dots: 0 });
       m.setVoice(1); m.setCursor(0, 1);
       put('c', 5, '4'); m.setClefAt('F', '4', null, null);
@@ -398,7 +398,7 @@ export const FIXTURES = {
      beam spans a clef by default. */
   clef_staffWide_tupletSpansClef: {
     setup: `
-      const N = (pname, oct) => ({ q: 0, r: 0, pname, accid: '', oct, midi: 60, colorHex: '#888', velocity: 80 });
+      const N = (pname, oct) => (__key({ q: 0, r: 0, pname, accid: '', oct, midi: 60, colorHex: '#888', velocity: 80 }));
       const put = (pname, oct, dur) => m.insertChordAtCursor({ notes: [N(pname, oct)], duration: dur, dots: 0 });
       m.setVoice(1); m.setCursor(0, 1);
       put('c', 5, '8'); m.setClefAt('F', '4', null, null);
@@ -413,7 +413,7 @@ export const FIXTURES = {
   /* `/` on the triplet member after the clef breaks the triplet's beam there. */
   clef_beam_slashBreaksTupletAtClef: {
     setup: `
-      const N = (pname, oct) => ({ q: 0, r: 0, pname, accid: '', oct, midi: 60, colorHex: '#888', velocity: 80 });
+      const N = (pname, oct) => (__key({ q: 0, r: 0, pname, accid: '', oct, midi: 60, colorHex: '#888', velocity: 80 }));
       const put = (pname, oct, dur) => m.insertChordAtCursor({ notes: [N(pname, oct)], duration: dur, dots: 0 });
       m.setVoice(1); m.setCursor(0, 1);
       put('c', 5, '8'); m.setClefAt('F', '4', null, null);
@@ -430,7 +430,7 @@ export const FIXTURES = {
      eighths, one beam without the clef, break at voice 1's clef on beat 2. */
   clef_beam_breaksInEveryVoice: {
     setup: `
-      const N = (pname, oct) => ({ q: 0, r: 0, pname, accid: '', oct, midi: 60, colorHex: '#888', velocity: 80 });
+      const N = (pname, oct) => (__key({ q: 0, r: 0, pname, accid: '', oct, midi: 60, colorHex: '#888', velocity: 80 }));
       const put = (pname, oct, dur) => m.insertChordAtCursor({ notes: [N(pname, oct)], duration: dur, dots: 0 });
       m.setVoice(1); m.setCursor(0, 1);
       put('c', 5, '4'); m.setClefAt('F', '4', null, null);
@@ -444,7 +444,7 @@ export const FIXTURES = {
   /* Four eighths with a clef after the second: two beams by default. */
   clef_beam_breaksAtClefByDefault: {
     setup: `
-      const N = (pname, oct) => ({ q: 0, r: 0, pname, accid: '', oct, midi: 60, colorHex: '#888', velocity: 80 });
+      const N = (pname, oct) => (__key({ q: 0, r: 0, pname, accid: '', oct, midi: 60, colorHex: '#888', velocity: 80 }));
       const put = (pname, oct, dur) => m.insertChordAtCursor({ notes: [N(pname, oct)], duration: dur, dots: 0 });
       m.setVoice(1); m.setCursor(0, 1);
       put('c', 5, '8'); put('c', 5, '8'); m.setClefAt('F', '4', null, null);
@@ -457,7 +457,7 @@ export const FIXTURES = {
      before 2026-11-18 — the clef's break was unconditional). */
   clef_beam_slashJoinsAcrossClef: {
     setup: `
-      const N = (pname, oct) => ({ q: 0, r: 0, pname, accid: '', oct, midi: 60, colorHex: '#888', velocity: 80 });
+      const N = (pname, oct) => (__key({ q: 0, r: 0, pname, accid: '', oct, midi: 60, colorHex: '#888', velocity: 80 }));
       const put = (pname, oct, dur) => m.insertChordAtCursor({ notes: [N(pname, oct)], duration: dur, dots: 0 });
       m.setVoice(1); m.setCursor(0, 1);
       put('c', 5, '8'); put('c', 5, '8'); m.setClefAt('F', '4', null, null);
@@ -472,7 +472,7 @@ export const FIXTURES = {
      it: lessons.md, 2026-11-18). */
   clef_staffWide_nextLineLeadsInNewClef: {
     setup: `
-      const N = (pname, oct) => ({ q: 0, r: 0, pname, accid: '', oct, midi: 60, colorHex: '#888', velocity: 80 });
+      const N = (pname, oct) => (__key({ q: 0, r: 0, pname, accid: '', oct, midi: 60, colorHex: '#888', velocity: 80 }));
       const put = (pname, oct, dur) => m.insertChordAtCursor({ notes: [N(pname, oct)], duration: dur, dots: 0 });
       window.__hkl_composer.renderer.setViewMode('page');
       m.setVoice(1); m.setCursor(0, 1);
@@ -496,7 +496,7 @@ export const FIXTURES = {
      the same moment from voice 2 gives the same document. */
   clef_seat_sameDocumentFromEitherVoice: {
     setup: `
-      const N = (pname, oct) => ({ q: 0, r: 0, pname, accid: '', oct, midi: 60, colorHex: '#888', velocity: 80 });
+      const N = (pname, oct) => (__key({ q: 0, r: 0, pname, accid: '', oct, midi: 60, colorHex: '#888', velocity: 80 }));
       const put = (pname, oct, dur) => m.insertChordAtCursor({ notes: [N(pname, oct)], duration: dur, dots: 0 });
       const notesOf = (n) => [...m.getDoc().querySelectorAll('measure > staff[n="1"] > layer[n="' + n + '"] > *')].filter((e) => e.localName === 'note' || e.localName === 'chord');
       const del = (v, el) => { m.setVoice(v); m.setCursor(m['flatChildren'](v).indexOf(el), v); return m.deleteAtCursor(); };
@@ -517,7 +517,7 @@ export const FIXTURES = {
      beat 3. */
   clef_seat_staysWhenOtherVoiceHoldsTheMoment: {
     setup: `
-      const N = (pname, oct) => ({ q: 0, r: 0, pname, accid: '', oct, midi: 60, colorHex: '#888', velocity: 80 });
+      const N = (pname, oct) => (__key({ q: 0, r: 0, pname, accid: '', oct, midi: 60, colorHex: '#888', velocity: 80 }));
       const put = (pname, oct, dur) => m.insertChordAtCursor({ notes: [N(pname, oct)], duration: dur, dots: 0 });
       const notesOf = (n) => [...m.getDoc().querySelectorAll('measure > staff[n="1"] > layer[n="' + n + '"] > *')].filter((e) => e.localName === 'note' || e.localName === 'chord');
       const del = (v, el) => { m.setVoice(v); m.setCursor(m['flatChildren'](v).indexOf(el), v); return m.deleteAtCursor(); };
@@ -533,7 +533,7 @@ export const FIXTURES = {
      the clef moves with voice 1, to beat 2. */
   clef_seat_movesWithEditedVoiceOtherwise: {
     setup: `
-      const N = (pname, oct) => ({ q: 0, r: 0, pname, accid: '', oct, midi: 60, colorHex: '#888', velocity: 80 });
+      const N = (pname, oct) => (__key({ q: 0, r: 0, pname, accid: '', oct, midi: 60, colorHex: '#888', velocity: 80 }));
       const put = (pname, oct, dur) => m.insertChordAtCursor({ notes: [N(pname, oct)], duration: dur, dots: 0 });
       const notesOf = (n) => [...m.getDoc().querySelectorAll('measure > staff[n="1"] > layer[n="' + n + '"] > *')].filter((e) => e.localName === 'note' || e.localName === 'chord');
       const del = (v, el) => { m.setVoice(v); m.setCursor(m['flatChildren'](v).indexOf(el), v); return m.deleteAtCursor(); };
@@ -550,7 +550,7 @@ export const FIXTURES = {
      covers it); voice 2 has one, so the clef stays on beat 2, seated there. */
   clef_seat_staysOnTheOtherVoice: {
     setup: `
-      const N = (pname, oct) => ({ q: 0, r: 0, pname, accid: '', oct, midi: 60, colorHex: '#888', velocity: 80 });
+      const N = (pname, oct) => (__key({ q: 0, r: 0, pname, accid: '', oct, midi: 60, colorHex: '#888', velocity: 80 }));
       const put = (pname, oct, dur) => m.insertChordAtCursor({ notes: [N(pname, oct)], duration: dur, dots: 0 });
       const notesOf = (n) => [...m.getDoc().querySelectorAll('measure > staff[n="1"] > layer[n="' + n + '"] > *')].filter((e) => e.localName === 'note' || e.localName === 'chord');
       const del = (v, el) => { m.setVoice(v); m.setCursor(m['flatChildren'](v).indexOf(el), v); return m.deleteAtCursor(); };
@@ -566,7 +566,7 @@ export const FIXTURES = {
      position a clef can sit at: the clef moves with voice 1. */
   clef_seat_tupletInteriorIsNotAStructure: {
     setup: `
-      const N = (pname, oct) => ({ q: 0, r: 0, pname, accid: '', oct, midi: 60, colorHex: '#888', velocity: 80 });
+      const N = (pname, oct) => (__key({ q: 0, r: 0, pname, accid: '', oct, midi: 60, colorHex: '#888', velocity: 80 }));
       const put = (pname, oct, dur) => m.insertChordAtCursor({ notes: [N(pname, oct)], duration: dur, dots: 0 });
       const notesOf = (n) => [...m.getDoc().querySelectorAll('measure > staff[n="1"] > layer[n="' + n + '"] > *')].filter((e) => e.localName === 'note' || e.localName === 'chord');
       const del = (v, el) => { m.setVoice(v); m.setCursor(m['flatChildren'](v).indexOf(el), v); return m.deleteAtCursor(); };
@@ -583,7 +583,7 @@ export const FIXTURES = {
      then a quarter): it is compared with voice 2's beat 3 exactly, and stays. */
   clef_seat_exactAcrossTuplet: {
     setup: `
-      const N = (pname, oct) => ({ q: 0, r: 0, pname, accid: '', oct, midi: 60, colorHex: '#888', velocity: 80 });
+      const N = (pname, oct) => (__key({ q: 0, r: 0, pname, accid: '', oct, midi: 60, colorHex: '#888', velocity: 80 }));
       const put = (pname, oct, dur) => m.insertChordAtCursor({ notes: [N(pname, oct)], duration: dur, dots: 0 });
       const notesOf = (n) => [...m.getDoc().querySelectorAll('measure > staff[n="1"] > layer[n="' + n + '"] > *')].filter((e) => e.localName === 'note' || e.localName === 'chord');
       const del = (v, el) => { m.setVoice(v); m.setCursor(m['flatChildren'](v).indexOf(el), v); return m.deleteAtCursor(); };
@@ -601,7 +601,7 @@ export const FIXTURES = {
      same moment: one clef, then none — never one per voice. */
   clef_seat_replaceAndRemoveFromOtherVoice: {
     setup: `
-      const N = (pname, oct) => ({ q: 0, r: 0, pname, accid: '', oct, midi: 60, colorHex: '#888', velocity: 80 });
+      const N = (pname, oct) => (__key({ q: 0, r: 0, pname, accid: '', oct, midi: 60, colorHex: '#888', velocity: 80 }));
       const put = (pname, oct, dur) => m.insertChordAtCursor({ notes: [N(pname, oct)], duration: dur, dots: 0 });
       const notesOf = (n) => [...m.getDoc().querySelectorAll('measure > staff[n="1"] > layer[n="' + n + '"] > *')].filter((e) => e.localName === 'note' || e.localName === 'chord');
       const del = (v, el) => { m.setVoice(v); m.setCursor(m['flatChildren'](v).indexOf(el), v); return m.deleteAtCursor(); };
@@ -622,7 +622,7 @@ export const FIXTURES = {
      moment inside one of voice 1's notes is inside the span and goes. */
   clef_seat_rangeIsTheStaffs: {
     setup: `
-      const N = (pname, oct) => ({ q: 0, r: 0, pname, accid: '', oct, midi: 60, colorHex: '#888', velocity: 80 });
+      const N = (pname, oct) => (__key({ q: 0, r: 0, pname, accid: '', oct, midi: 60, colorHex: '#888', velocity: 80 }));
       const put = (pname, oct, dur) => m.insertChordAtCursor({ notes: [N(pname, oct)], duration: dur, dots: 0 });
       const notesOf = (n) => [...m.getDoc().querySelectorAll('measure > staff[n="1"] > layer[n="' + n + '"] > *')].filter((e) => e.localName === 'note' || e.localName === 'chord');
       const del = (v, el) => { m.setVoice(v); m.setCursor(m['flatChildren'](v).indexOf(el), v); return m.deleteAtCursor(); };

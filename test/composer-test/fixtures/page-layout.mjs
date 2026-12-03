@@ -7,7 +7,7 @@
  *  left empty for hide-empty). `flagHide(lo, hi)` toggles the hide-empty flag
  *  on the piano cells of measures [lo, hi). */
 const PAG_BUILD = `
-  const N = (o, midi) => ({ q: 0, r: 0, pname: 'a', accid: '', oct: o, midi, colorHex: '#888', velocity: 80 });
+  const N = (o, midi) => (__key({ q: 0, r: 0, pname: 'a', accid: '', oct: o, midi, colorHex: '#888', velocity: 80 }));
   const build = (ranges) => {
     m.addInstrument({ name: 'Viola', staffCount: 1 });
     const total = Math.max(...Object.values(ranges).map((rg) => rg[1]));
@@ -36,7 +36,7 @@ const lockSetup = (chords) => `
   const sel = document.getElementById('viewModeSelect');
   if (sel.value !== 'page') { sel.value = 'page'; sel.dispatchEvent(new Event('change', { bubbles: true })); }
   m.setCursor(0, 1);
-  const mk = (p, o) => ({ q: 0, r: 0, pname: p, accid: '', oct: o, midi: 57, colorHex: '#888', lightColorHex: '#fff', velocity: 80 });
+  const mk = (p, o) => (__key({ q: 0, r: 0, pname: p, accid: '', oct: o, midi: 57, colorHex: '#888', lightColorHex: '#fff', velocity: 80 }));
   for (let i = 0; i < ${chords}; i++) { const high = (Math.floor(i / 4) % 2) === 0; m.insertChordAtCursor({ notes: [mk(high ? 'g' : 'b', high ? 6 : 4)], duration: '4', dots: 0 }); }
   r();
   { const pb = window.__hkl_composer.renderer['pageBreaks']; for (let i = 0; i < 3 && !pb.ownershipActive(); i++) r(); }
@@ -72,7 +72,7 @@ const JUSTIFY_RULE = `((r) => {
  * section header before measure `headerAt`. */
 const partfDoc = (bars, headerAt = -1) => `
       m.setCursor(0, 1);
-      const mk = (p, o) => ({ q: 0, r: 0, pname: p, accid: '', oct: o, midi: 57, colorHex: '#888', lightColorHex: '#fff', velocity: 80 });
+      const mk = (p, o) => (__key({ q: 0, r: 0, pname: p, accid: '', oct: o, midi: 57, colorHex: '#888', lightColorHex: '#fff', velocity: 80 }));
       for (let i = 0; i < 4 * ${bars}; i++) {
         const high = (Math.floor(i / 4) % 2) === 0;
         m.insertChordAtCursor({ notes: [mk(high ? 'g' : 'b', high ? 6 : 4)], duration: '4', dots: 0 });
@@ -118,7 +118,7 @@ export const FIXTURES = {
   pageViewMultiSystemCrisp: {
     setup: `
       m.setCursor(0, 1);
-      const mk = (p, o) => ({ q: 0, r: 0, pname: p, accid: '', oct: o, midi: 57, colorHex: '#888', lightColorHex: '#fff', velocity: 80 });
+      const mk = (p, o) => (__key({ q: 0, r: 0, pname: p, accid: '', oct: o, midi: 57, colorHex: '#888', lightColorHex: '#fff', velocity: 80 }));
       for (let i = 0; i < 48; i++) {
         const high = (Math.floor(i / 4) % 2) === 0;
         m.insertChordAtCursor({ notes: [high ? mk('g', 6) : mk('b', 4)], duration: '4', dots: 0 });
@@ -138,7 +138,7 @@ export const FIXTURES = {
   pageScaleGrowsPageNotContent: {
     setup: `
       m.setCursor(0, 1);
-      const mk = (o) => ({ q: 0, r: 0, pname: 'b', accid: '', oct: o, midi: 57, colorHex: '#888', lightColorHex: '#fff', velocity: 80 });
+      const mk = (o) => (__key({ q: 0, r: 0, pname: 'b', accid: '', oct: o, midi: 57, colorHex: '#888', lightColorHex: '#fff', velocity: 80 }));
       for (let i = 0; i < 24; i++) m.insertChordAtCursor({ notes: [mk(4)], duration: '4', dots: 0 });
       m.setPageScale(140);
       r();
@@ -156,7 +156,7 @@ export const FIXTURES = {
   pageLineBreaksRefill: {
     setup: `
       m.setCursor(0, 1);
-      const mk = (p, o) => ({ q: 0, r: 0, pname: p, accid: '', oct: o, midi: 57, colorHex: '#888', lightColorHex: '#fff', velocity: 80 });
+      const mk = (p, o) => (__key({ q: 0, r: 0, pname: p, accid: '', oct: o, midi: 57, colorHex: '#888', lightColorHex: '#fff', velocity: 80 }));
       for (let i = 0; i < 48; i++) {
         const high = (Math.floor(i / 4) % 2) === 0;
         m.insertChordAtCursor({ notes: [mk(high ? 'g' : 'b', high ? 6 : 4)], duration: '4', dots: 0 });
@@ -176,7 +176,7 @@ export const FIXTURES = {
   pageLineBreaksNoopDeterminism: {
     setup: `
       m.setCursor(0, 1);
-      const mk = (p, o) => ({ q: 0, r: 0, pname: p, accid: '', oct: o, midi: 57, colorHex: '#888', lightColorHex: '#fff', velocity: 80 });
+      const mk = (p, o) => (__key({ q: 0, r: 0, pname: p, accid: '', oct: o, midi: 57, colorHex: '#888', lightColorHex: '#fff', velocity: 80 }));
       for (let i = 0; i < 46; i++) {
         const high = (Math.floor(i / 4) % 2) === 0;
         m.insertChordAtCursor({ notes: [mk(high ? 'g' : 'b', high ? 6 : 4)], duration: '4', dots: 0 });
@@ -197,7 +197,7 @@ export const FIXTURES = {
   pageEditPreservesScroll: {
     setup: `
       m.setCursor(0, 1);
-      const mk = (p, o) => ({ q: 0, r: 0, pname: p, accid: '', oct: o, midi: 57, colorHex: '#888', lightColorHex: '#fff', velocity: 80 });
+      const mk = (p, o) => (__key({ q: 0, r: 0, pname: p, accid: '', oct: o, midi: 57, colorHex: '#888', lightColorHex: '#fff', velocity: 80 }));
       /* The assertion needs >= 3 pages to exist, so a one-line merge cannot
          shrink the scroll extent below the offset. 240 quarter-note inserts gave
          that at the old unit-9/10 presets and only 2 pages once the crisp
@@ -230,7 +230,7 @@ export const FIXTURES = {
   pageUserBreakReflows: {
     setup: `
       m.setCursor(0, 1);
-      const mk = (p, o) => ({ q: 0, r: 0, pname: p, accid: '', oct: o, midi: 57, colorHex: '#888', lightColorHex: '#fff', velocity: 80 });
+      const mk = (p, o) => (__key({ q: 0, r: 0, pname: p, accid: '', oct: o, midi: 57, colorHex: '#888', lightColorHex: '#fff', velocity: 80 }));
       m.setPageScale(70);
       for (let i = 0; i < 240; i++) {
         const high = (Math.floor(i / 4) % 2) === 0;
@@ -250,7 +250,7 @@ export const FIXTURES = {
   pageLineBreaksUndoRestoresLayout: {
     setup: `
       m.setCursor(0, 1);
-      const mk = (p, o) => ({ q: 0, r: 0, pname: p, accid: '', oct: o, midi: 57, colorHex: '#888', lightColorHex: '#fff', velocity: 80 });
+      const mk = (p, o) => (__key({ q: 0, r: 0, pname: p, accid: '', oct: o, midi: 57, colorHex: '#888', lightColorHex: '#fff', velocity: 80 }));
       for (let i = 0; i < 96; i++) {
         const high = (Math.floor(i / 4) % 2) === 0;
         m.insertChordAtCursor({ notes: [mk(high ? 'g' : 'b', high ? 6 : 4)], duration: '4', dots: 0 });
@@ -265,7 +265,7 @@ export const FIXTURES = {
   pageLineBreaksDeriveFallback: {
     setup: `
       m.setCursor(0, 1);
-      const mk = (p, o) => ({ q: 0, r: 0, pname: p, accid: '', oct: o, midi: 57, colorHex: '#888', lightColorHex: '#fff', velocity: 80 });
+      const mk = (p, o) => (__key({ q: 0, r: 0, pname: p, accid: '', oct: o, midi: 57, colorHex: '#888', lightColorHex: '#fff', velocity: 80 }));
       for (let i = 0; i < 48; i++) {
         const high = (Math.floor(i / 4) % 2) === 0;
         m.insertChordAtCursor({ notes: [mk(high ? 'g' : 'b', high ? 6 : 4)], duration: '4', dots: 0 });
@@ -294,7 +294,7 @@ export const FIXTURES = {
   pageBalanceSinglePartView: {
     setup: `
       window.__hkl_composer.renderer.setViewMode('page');
-      const mk = (p, o) => ({ q: 0, r: 0, pname: p, accid: '', oct: o, midi: 57, colorHex: '#888', lightColorHex: '#fff', velocity: 80 });
+      const mk = (p, o) => (__key({ q: 0, r: 0, pname: p, accid: '', oct: o, midi: 57, colorHex: '#888', lightColorHex: '#fff', velocity: 80 }));
       m.addInstrument({ name: 'Viola', staffCount: 1 });
       m.setVoice(5); m.setCursor(0, 5);
       for (let i = 0; i < 4 * 22; i++) {
@@ -314,7 +314,7 @@ export const FIXTURES = {
   pageSinglePartViewEditSplices: {
     setup: `
       window.__hkl_composer.renderer.setViewMode('page');
-      const mk = (p, o) => ({ q: 0, r: 0, pname: p, accid: '', oct: o, midi: 57, colorHex: '#888', lightColorHex: '#fff', velocity: 80 });
+      const mk = (p, o) => (__key({ q: 0, r: 0, pname: p, accid: '', oct: o, midi: 57, colorHex: '#888', lightColorHex: '#fff', velocity: 80 }));
       m.addInstrument({ name: 'Viola', staffCount: 1 });
       m.setVoice(5); m.setCursor(0, 5);
       for (let i = 0; i < 4 * 22; i++) {
@@ -333,7 +333,7 @@ export const FIXTURES = {
   pageBalanceSectionFinal: {
     setup: `
       m.setCursor(0, 1);
-      const mk = (p, o) => ({ q: 0, r: 0, pname: p, accid: '', oct: o, midi: 57, colorHex: '#888', lightColorHex: '#fff', velocity: 80 });
+      const mk = (p, o) => (__key({ q: 0, r: 0, pname: p, accid: '', oct: o, midi: 57, colorHex: '#888', lightColorHex: '#fff', velocity: 80 }));
       for (let i = 0; i < 4 * 22; i++) {
         const high = (Math.floor(i / 4) % 2) === 0;
         m.insertChordAtCursor({ notes: [mk(high ? 'g' : 'b', high ? 6 : 4)], duration: '4', dots: 0 });
@@ -354,7 +354,7 @@ export const FIXTURES = {
   pageBalanceDocFinalSmallDocKeepsStub: {
     setup: `
       m.setCursor(0, 1);
-      const mk = (p, o) => ({ q: 0, r: 0, pname: p, accid: '', oct: o, midi: 57, colorHex: '#888', lightColorHex: '#fff', velocity: 80 });
+      const mk = (p, o) => (__key({ q: 0, r: 0, pname: p, accid: '', oct: o, midi: 57, colorHex: '#888', lightColorHex: '#fff', velocity: 80 }));
       for (let i = 0; i < 4 * 21; i++) {
         const high = (Math.floor(i / 4) % 2) === 0;
         m.insertChordAtCursor({ notes: [mk(high ? 'g' : 'b', high ? 6 : 4)], duration: '4', dots: 0 });
@@ -373,7 +373,7 @@ export const FIXTURES = {
   pageBalanceRule2StubKept: {
     setup: `
       m.setCursor(0, 1);
-      const mk = (p, o) => ({ q: 0, r: 0, pname: p, accid: '', oct: o, midi: 57, colorHex: '#888', lightColorHex: '#fff', velocity: 80 });
+      const mk = (p, o) => (__key({ q: 0, r: 0, pname: p, accid: '', oct: o, midi: 57, colorHex: '#888', lightColorHex: '#fff', velocity: 80 }));
       for (let i = 0; i < 4 * 15; i++) {
         const high = (Math.floor(i / 4) % 2) === 0;
         m.insertChordAtCursor({ notes: [mk(high ? 'g' : 'b', high ? 6 : 4)], duration: '4', dots: 0 });
@@ -390,7 +390,7 @@ export const FIXTURES = {
   pageBalanceComposeAtEnd: {
     setup: `
       m.setCursor(0, 1);
-      const mk = (p, o) => ({ q: 0, r: 0, pname: p, accid: '', oct: o, midi: 57, colorHex: '#888', lightColorHex: '#fff', velocity: 80 });
+      const mk = (p, o) => (__key({ q: 0, r: 0, pname: p, accid: '', oct: o, midi: 57, colorHex: '#888', lightColorHex: '#fff', velocity: 80 }));
       for (let i = 0; i < 4 * 21; i++) {
         const high = (Math.floor(i / 4) % 2) === 0;
         m.insertChordAtCursor({ notes: [mk(high ? 'g' : 'b', high ? 6 : 4)], duration: '4', dots: 0 });
@@ -410,7 +410,7 @@ export const FIXTURES = {
   pageSpliceLeaderAtSectionRestart: {
     setup: `
       m.setCursor(0, 1);
-      const mk = (p, o) => ({ q: 0, r: 0, pname: p, accid: '', oct: o, midi: 57, colorHex: '#888', lightColorHex: '#fff', velocity: 80 });
+      const mk = (p, o) => (__key({ q: 0, r: 0, pname: p, accid: '', oct: o, midi: 57, colorHex: '#888', lightColorHex: '#fff', velocity: 80 }));
       for (let i = 0; i < 4 * 26; i++) {
         const high = (Math.floor(i / 4) % 2) === 0;
         m.insertChordAtCursor({ notes: [mk(high ? 'g' : 'b', high ? 6 : 4)], duration: '4', dots: 0 });
@@ -429,7 +429,7 @@ export const FIXTURES = {
   pageBalanceDeleteAtSectionEnd: {
     setup: `
       m.setCursor(0, 1);
-      const mk = (p, o) => ({ q: 0, r: 0, pname: p, accid: '', oct: o, midi: 57, colorHex: '#888', lightColorHex: '#fff', velocity: 80 });
+      const mk = (p, o) => (__key({ q: 0, r: 0, pname: p, accid: '', oct: o, midi: 57, colorHex: '#888', lightColorHex: '#fff', velocity: 80 }));
       for (let i = 0; i < 4 * 26; i++) {
         const high = (Math.floor(i / 4) % 2) === 0;
         m.insertChordAtCursor({ notes: [mk(high ? 'g' : 'b', high ? 6 : 4)], duration: '4', dots: 0 });
@@ -495,7 +495,7 @@ export const FIXTURES = {
          slack under its 6th line, so growing that line at both extremes spills
          it (a 3-staff build left a system's worth of slack and never did). */
       m.setCursor(0, 1);
-      const mk = (p, o) => ({ q: 0, r: 0, pname: p, accid: '', oct: o, midi: 57, colorHex: '#888', lightColorHex: '#fff', velocity: 80 });
+      const mk = (p, o) => (__key({ q: 0, r: 0, pname: p, accid: '', oct: o, midi: 57, colorHex: '#888', lightColorHex: '#fff', velocity: 80 }));
       for (let i = 0; i < 200; i++) {
         const high = (Math.floor(i / 4) % 2) === 0;
         m.insertChordAtCursor({ notes: [mk(high ? 'g' : 'b', high ? 6 : 4)], duration: '4', dots: 0 });
@@ -541,7 +541,7 @@ export const FIXTURES = {
     setup: `
       window.__hkl_composer.renderer.setViewMode('page');
       m.setCursor(0, 1);
-      const mk = (p, o) => ({ q: 0, r: 0, pname: p, accid: '', oct: o, midi: 57, colorHex: '#888', lightColorHex: '#fff', velocity: 80 });
+      const mk = (p, o) => (__key({ q: 0, r: 0, pname: p, accid: '', oct: o, midi: 57, colorHex: '#888', lightColorHex: '#fff', velocity: 80 }));
       for (let i = 0; i < 200; i++) {
         const high = (Math.floor(i / 4) % 2) === 0;
         m.insertChordAtCursor({ notes: [mk(high ? 'g' : 'b', high ? 6 : 4)], duration: '4', dots: 0 });
@@ -555,7 +555,7 @@ export const FIXTURES = {
     setup: `
       window.__hkl_composer.renderer.setViewMode('page');
       m.setCursor(0, 1);
-      const mk = (p, o) => ({ q: 0, r: 0, pname: p, accid: '', oct: o, midi: 57, colorHex: '#888', lightColorHex: '#fff', velocity: 80 });
+      const mk = (p, o) => (__key({ q: 0, r: 0, pname: p, accid: '', oct: o, midi: 57, colorHex: '#888', lightColorHex: '#fff', velocity: 80 }));
       for (let i = 0; i < 200; i++) {
         const high = (Math.floor(i / 4) % 2) === 0;
         m.insertChordAtCursor({ notes: [mk(high ? 'g' : 'b', high ? 6 : 4)], duration: '4', dots: 0 });
@@ -569,7 +569,7 @@ export const FIXTURES = {
     setup: `
       window.__hkl_composer.renderer.setViewMode('page');
       m.setCursor(0, 1);
-      const mk = (p, o) => ({ q: 0, r: 0, pname: p, accid: '', oct: o, midi: 57, colorHex: '#888', lightColorHex: '#fff', velocity: 80 });
+      const mk = (p, o) => (__key({ q: 0, r: 0, pname: p, accid: '', oct: o, midi: 57, colorHex: '#888', lightColorHex: '#fff', velocity: 80 }));
       for (let i = 0; i < 200; i++) {
         const high = (Math.floor(i / 4) % 2) === 0;
         m.insertChordAtCursor({ notes: [mk(high ? 'g' : 'b', high ? 6 : 4)], duration: '4', dots: 0 });
@@ -583,7 +583,7 @@ export const FIXTURES = {
     setup: `
       window.__hkl_composer.renderer.setViewMode('page');
       m.setCursor(0, 1);
-      const mk = (p, o) => ({ q: 0, r: 0, pname: p, accid: '', oct: o, midi: 57, colorHex: '#888', lightColorHex: '#fff', velocity: 80 });
+      const mk = (p, o) => (__key({ q: 0, r: 0, pname: p, accid: '', oct: o, midi: 57, colorHex: '#888', lightColorHex: '#fff', velocity: 80 }));
       for (let i = 0; i < 200; i++) {
         const high = (Math.floor(i / 4) % 2) === 0;
         m.insertChordAtCursor({ notes: [mk(high ? 'g' : 'b', high ? 6 : 4)], duration: '4', dots: 0 });
@@ -597,7 +597,7 @@ export const FIXTURES = {
     setup: `
       window.__hkl_composer.renderer.setViewMode('page');
       m.setCursor(0, 1);
-      const mk = (p, o) => ({ q: 0, r: 0, pname: p, accid: '', oct: o, midi: 57, colorHex: '#888', lightColorHex: '#fff', velocity: 80 });
+      const mk = (p, o) => (__key({ q: 0, r: 0, pname: p, accid: '', oct: o, midi: 57, colorHex: '#888', lightColorHex: '#fff', velocity: 80 }));
       for (let i = 0; i < 200; i++) {
         const high = (Math.floor(i / 4) % 2) === 0;
         m.insertChordAtCursor({ notes: [mk(high ? 'g' : 'b', high ? 6 : 4)], duration: '4', dots: 0 });
@@ -617,7 +617,7 @@ export const FIXTURES = {
     setup: `
       window.__hkl_composer.renderer.setViewMode('page');
       m.setCursor(0, 1);
-      const mk = (p, o) => ({ q: 0, r: 0, pname: p, accid: '', oct: o, midi: 57, colorHex: '#888', lightColorHex: '#fff', velocity: 80 });
+      const mk = (p, o) => (__key({ q: 0, r: 0, pname: p, accid: '', oct: o, midi: 57, colorHex: '#888', lightColorHex: '#fff', velocity: 80 }));
       for (let i = 0; i < 800; i++) {
         const high = (Math.floor(i / 4) % 2) === 0;
         m.insertChordAtCursor({ notes: [mk(high ? 'g' : 'b', high ? 6 : 4)], duration: '4', dots: 0 });
@@ -634,7 +634,7 @@ export const FIXTURES = {
     setup: `
       window.__hkl_composer.renderer.setViewMode('page');
       m.setCursor(0, 1);
-      const mk = (p, o) => ({ q: 0, r: 0, pname: p, accid: '', oct: o, midi: 57, colorHex: '#888', lightColorHex: '#fff', velocity: 80 });
+      const mk = (p, o) => (__key({ q: 0, r: 0, pname: p, accid: '', oct: o, midi: 57, colorHex: '#888', lightColorHex: '#fff', velocity: 80 }));
       for (let i = 0; i < 800; i++) {
         const high = (Math.floor(i / 4) % 2) === 0;
         m.insertChordAtCursor({ notes: [mk(high ? 'g' : 'b', high ? 6 : 4)], duration: '4', dots: 0 });
@@ -659,7 +659,7 @@ export const FIXTURES = {
     setup: `
       window.__hkl_composer.renderer.setViewMode('page');
       m.setCursor(0, 1);
-      const mk = (p, o) => ({ q: 0, r: 0, pname: p, accid: '', oct: o, midi: 57, colorHex: '#888', lightColorHex: '#fff', velocity: 80 });
+      const mk = (p, o) => (__key({ q: 0, r: 0, pname: p, accid: '', oct: o, midi: 57, colorHex: '#888', lightColorHex: '#fff', velocity: 80 }));
       for (let i = 0; i < 800; i++) {
         const high = (Math.floor(i / 4) % 2) === 0;
         m.insertChordAtCursor({ notes: [mk(high ? 'g' : 'b', high ? 6 : 4)], duration: '4', dots: 0 });
@@ -683,7 +683,7 @@ export const FIXTURES = {
     setup: `
       window.__hkl_composer.renderer.setViewMode('page');
       m.setCursor(0, 1);
-      const mk = (p, o) => ({ q: 0, r: 0, pname: p, accid: '', oct: o, midi: 57, colorHex: '#888', lightColorHex: '#fff', velocity: 80 });
+      const mk = (p, o) => (__key({ q: 0, r: 0, pname: p, accid: '', oct: o, midi: 57, colorHex: '#888', lightColorHex: '#fff', velocity: 80 }));
       for (let i = 0; i < 400; i++) {
         const high = (Math.floor(i / 4) % 2) === 0;
         m.insertChordAtCursor({ notes: [mk(high ? 'g' : 'b', high ? 6 : 4)], duration: '4', dots: 0 });
@@ -699,7 +699,7 @@ export const FIXTURES = {
     setup: `
       window.__hkl_composer.renderer.setViewMode('page');
       m.setCursor(0, 1);
-      const mk = (p, o) => ({ q: 0, r: 0, pname: p, accid: '', oct: o, midi: 57, colorHex: '#888', lightColorHex: '#fff', velocity: 80 });
+      const mk = (p, o) => (__key({ q: 0, r: 0, pname: p, accid: '', oct: o, midi: 57, colorHex: '#888', lightColorHex: '#fff', velocity: 80 }));
       for (let i = 0; i < 48; i++) m.insertChordAtCursor({ notes: [mk('b', 4)], duration: '4', dots: 0 });
       r();
       window.__hkl_composer.renderer.runExtentsJobNow();
@@ -778,7 +778,7 @@ export const FIXTURES = {
       window.__hkl_composer.renderer.setViewMode('page');
       m.addInstrument({ name: 'Viola', staffCount: 1 });
       /* Lattice-consistent spellings (the render clone derives accidentals from q/r): a♭ = (-2, 1), e♭ = (-2, 2), b♭ = (-2, 3), c = (0, 0) + a fourth. */
-      const N = (p, o, midi, accid = '', q = 0, r = 0) => ({ q, r, pname: p, accid, oct: o, midi, colorHex: '#888', velocity: 80 });
+      const N = (p, o, midi, accid = '', q = 0, r = 0) => (__key({ q, r, pname: p, accid, oct: o, midi, colorHex: '#888', velocity: 80 }));
       /* Piano RH, voice 1: a slurred triplet of flatted a5s (stems up, beam +
          numeral above); voice 2: a c4 whole note → two-voice, slur flipped below. */
       m.setVoice(1); m.setCursor(0, 1);
@@ -897,7 +897,7 @@ export const FIXTURES = {
       const sel = document.getElementById('viewModeSelect');
       if (sel.value !== 'scroll') { sel.value = 'scroll'; sel.dispatchEvent(new Event('change', { bubbles: true })); }
       m.setCursor(0, 1);
-      const mk = (p, o) => ({ q: 0, r: 0, pname: p, accid: '', oct: o, midi: 57, colorHex: '#888', lightColorHex: '#fff', velocity: 80 });
+      const mk = (p, o) => (__key({ q: 0, r: 0, pname: p, accid: '', oct: o, midi: 57, colorHex: '#888', lightColorHex: '#fff', velocity: 80 }));
       for (let i = 0; i < 16; i++) m.insertChordAtCursor({ notes: [mk('g', 4)], duration: '4', dots: 0 });
       r();
       m.setCursor(m.getMeasureStartCursor(1, 2), 1);
@@ -973,7 +973,7 @@ export const FIXTURES = {
   partF_wideMeasureAlone: {
     setup: `
       m.setCursor(0, 1);
-      const mk = (p, o) => ({ q: 0, r: 0, pname: p, accid: '', oct: o, midi: 57, colorHex: '#888', lightColorHex: '#fff', velocity: 80 });
+      const mk = (p, o) => (__key({ q: 0, r: 0, pname: p, accid: '', oct: o, midi: 57, colorHex: '#888', lightColorHex: '#fff', velocity: 80 }));
       for (let i = 0; i < 4 * 17; i++) m.insertChordAtCursor({ notes: [mk('b', 4)], duration: '4', dots: 0 });
       /* Bar 9 in 32/4 (a 4/4 bar cannot get wider than ~0.96 of a line:
          64 sixty-fourths measured 18100 against an 18790 budget), 4/4 again
@@ -1415,7 +1415,7 @@ export const ASSERTIONS = {
         const J = JSON.stringify;
         const before = L();
         m.setCursor(m.getMeasureStartCursor(1, 7), 1);
-        m.insertChordAtCursor({ notes: [{ q: 0, r: 0, pname: 'g', accid: '', oct: 4, midi: 67, colorHex: '#888', lightColorHex: '#fff', velocity: 80 }], duration: '8', dots: 0 });
+        m.insertChordAtCursor({ notes: [__key({ q: 0, r: 0, pname: 'g', accid: '', oct: 4, midi: 67, colorHex: '#888', lightColorHex: '#fff', velocity: 80 })], duration: '8', dots: 0 });
         H.reRender();
         const ok = pb.lastDeriveReason === '' && J(L()) === J(before) && pb.lastRefillLines === 0 && m.hardBreakBefore(7) === 'lock' && J(locks()) === '[7]';
         return { ok, detail: J({ before, after: L(), moved: pb.lastRefillLines, derive: pb.lastDeriveReason, ledger: last() }) };
@@ -1488,7 +1488,7 @@ export const ASSERTIONS = {
           H.reRender();
           if (pb.lastDeriveReason !== '') return null;   // derive taken — expected refill
           m.setCursor(m.getMeasureStartCursor(1, 5), 1);
-          m.insertChordAtCursor({ notes: [{ q: 0, r: 0, pname: 'b', accid: '', oct: 4, midi: 59, colorHex: '#888', lightColorHex: '#fff', velocity: 80 }], duration: '4', dots: 0 });
+          m.insertChordAtCursor({ notes: [__key({ q: 0, r: 0, pname: 'b', accid: '', oct: 4, midi: 59, colorHex: '#888', lightColorHex: '#fff', velocity: 80 })], duration: '4', dots: 0 });
           H.reRender();
           if (pb.lastDeriveReason !== '') return null;
           return pb['startIds'].join();
@@ -1674,7 +1674,7 @@ export const ASSERTIONS = {
         /* A real edit: a quarter past the end of the viola part (a new bar). An
            insert INTO a full bar is refused by the model and renders nothing. */
         m.setVoice(5); m.setCursor(m.getVoiceLength(5), 5);
-        m.insertChordAtCursor({ notes: [{ q: 0, r: 0, pname: 'a', accid: '', oct: 4, midi: 69, colorHex: '#888', lightColorHex: '#fff', velocity: 80 }], duration: '4', dots: 0 });
+        m.insertChordAtCursor({ notes: [__key({ q: 0, r: 0, pname: 'a', accid: '', oct: 4, midi: 69, colorHex: '#888', lightColorHex: '#fff', velocity: 80 })], duration: '4', dots: 0 });
         H.reRender();
         /* A render after a heavy derive may be deferred behind the busy badge (T2.2). */
         for (let i = 0; i < 100 && led.length <= before; i++) await new Promise((res) => setTimeout(res, 30));
@@ -1765,7 +1765,7 @@ export const ASSERTIONS = {
            forgive a real full engrave during the appends, which is the thing
            being tested. Clearing the ledger here keeps the gate live. */
         H.renderer.renderLedger().length = 0;
-        const mk = (p, o) => ({ q: 0, r: 0, pname: p, accid: '', oct: o, midi: 57, colorHex: '#888', lightColorHex: '#fff', velocity: 80 });
+        const mk = (p, o) => (__key({ q: 0, r: 0, pname: p, accid: '', oct: o, midi: 57, colorHex: '#888', lightColorHex: '#fff', velocity: 80 }));
         const linesBefore = pb['startIds'].length;
         let bars = 0;
         while (bars < 12 && pb['startIds'].length === linesBefore) {

@@ -2,18 +2,20 @@
 // Fixture spec: { setup?: string, setupKeys?: string[], ...flags }; ASSERTIONS maps
 // fixture name → [{ name, expr }]. See ../README.md.
 
+import { NO_REF_SENT } from './_helpers.mjs';
+
 /* Trill scenarios (2026-09-20). C5/D5 are the ornament's two cells — the
    selection-mode trill requires a diatonic step — and every pitch carries its
    own color so a mis-keyed identity cannot pass by coincidence. */
-const T_C5 = `{ q: 0, r: 0, pname: 'c', accid: '', oct: 5, midi: 72, colorHex: '#ff0000', lightColorHex: '#ff0000', velocity: 80 }`;
+const T_C5 = `__key({ q: 0, r: 0, pname: 'c', accid: '', oct: 5, midi: 72, colorHex: '#ff0000', lightColorHex: '#ff0000', velocity: 80 })`;
 
-const T_D5 = `{ q: 3, r: -1, pname: 'd', accid: '', oct: 5, midi: 74, colorHex: '#00ff00', lightColorHex: '#00ff00', velocity: 80 }`;
+const T_D5 = `__key({ q: 3, r: -1, pname: 'd', accid: '', oct: 5, midi: 74, colorHex: '#00ff00', lightColorHex: '#00ff00', velocity: 80 })`;
 
-const T_E5 = `{ q: 1, r: 0, pname: 'e', accid: '', oct: 5, midi: 76, colorHex: '#0000ff', lightColorHex: '#0000ff', velocity: 80 }`;
+const T_E5 = `__key({ q: 1, r: 0, pname: 'e', accid: '', oct: 5, midi: 76, colorHex: '#0000ff', lightColorHex: '#0000ff', velocity: 80 })`;
 
-const T_F5 = `{ q: 2, r: -1, pname: 'f', accid: '', oct: 5, midi: 77, colorHex: '#ff00ff', lightColorHex: '#ff00ff', velocity: 80 }`;
+const T_F5 = `__key({ q: 2, r: -1, pname: 'f', accid: '', oct: 5, midi: 77, colorHex: '#ff00ff', lightColorHex: '#ff00ff', velocity: 80 })`;
 
-const T_G3 = `{ q: 0, r: -1, pname: 'g', accid: '', oct: 3, midi: 55, colorHex: '#ffff00', lightColorHex: '#ffff00', velocity: 80 }`;
+const T_G3 = `__key({ q: 0, r: -1, pname: 'g', accid: '', oct: 3, midi: 55, colorHex: '#ffff00', lightColorHex: '#ffff00', velocity: 80 })`;
 
 /* Two quarters collapsed by the selection ornament into a HALF-note trill on
    C5 (upper cell D5) over beats 1–2 of m1, cursor left just past it. */
@@ -37,23 +39,24 @@ export const FIXTURES = {
     setup: `
       window.__bridgeMock.reset();
       m.setCursor(0, 1);
-      m.insertChordAtCursor({ notes: [{ q: 0, r: 0, pname: 'a', accid: '', oct: 3, midi: 57, colorHex: '#888', lightColorHex: '#888', velocity: 80 }], duration: '4', dots: 0 });
-      m.insertChordAtCursor({ notes: [{ q: 0, r: 1, pname: 'e', accid: '', oct: 4, midi: 64, colorHex: '#888', lightColorHex: '#888', velocity: 80 }], duration: '4', dots: 0 });
+      m.insertChordAtCursor({ notes: [__key({ q: 0, r: 0, pname: 'a', accid: '', oct: 3, midi: 57, colorHex: '#888', lightColorHex: '#888', velocity: 80 })], duration: '4', dots: 0 });
+      m.insertChordAtCursor({ notes: [__key({ q: 0, r: 1, pname: 'e', accid: '', oct: 4, midi: 64, colorHex: '#888', lightColorHex: '#888', velocity: 80 })], duration: '4', dots: 0 });
       m.setVoice(3);
       m.setCursor(0, 3);
-      m.insertChordAtCursor({ notes: [{ q: -4, r: -2, pname: 'c', accid: '', oct: 4, midi: 60, colorHex: '#888', lightColorHex: '#888', velocity: 80 }], duration: '2', dots: 0 });
+      m.insertChordAtCursor({ notes: [__key({ q: -4, r: -2, pname: 'c', accid: '', oct: 4, midi: 60, colorHex: '#888', lightColorHex: '#888', velocity: 80 })], duration: '2', dots: 0 });
     `,
   },
-  /* Transport-follow: the score-ref tracks the SOUNDING position, not the
-     parked editing cursor. M_1 is C major, M_2 is A major; advancing the
-     performance bar into M_2 must re-broadcast the A tonic. Driven through
-     the __performance hook (synchronous start + strikes). */
-  perfScoreRefFollowsPosition: {
+  /* A key signature sets no ref on HKL, in Performance mode as anywhere
+     (until 2026-12-03 the tonic at the sounding position was HKL's home ref).
+     M_1 is C major, M_2 is A major; advancing the performance bar into M_2
+     sends no reference. Driven through the __performance hook (synchronous
+     start + strikes). */
+  perfKeyChangeSendsNoRef: {
     setup: `
       m.setKeySig('0');
       m.setKeyMode('major');
       m.setCursor(0, 1);
-      const A3 = { q: 0, r: 0, pname: 'a', accid: '', oct: 3, midi: 57, colorHex: '#888', lightColorHex: '#888', velocity: 80 };
+      const A3 = __key({ q: 0, r: 0, pname: 'a', accid: '', oct: 3, midi: 57, colorHex: '#888', lightColorHex: '#888', velocity: 80 });
       m.insertChordAtCursor({ notes: [A3], duration: '1', dots: 0 });
       m.appendMeasure();
       m.setCursor(m.getMeasureStartCursor(1, 1), 1);
@@ -72,8 +75,8 @@ export const FIXTURES = {
     setup: `
       window.__bridgeMock.reset();
       m.setCursor(0, 1);
-      m.insertChordAtCursor({ notes: [{ q: 0, r: 0, pname: 'a', accid: '', oct: 3, midi: 57, colorHex: '#888', lightColorHex: '#888', velocity: 80 }], duration: '4', dots: 0 });
-      m.insertChordAtCursor({ notes: [{ q: 0, r: 1, pname: 'e', accid: '', oct: 4, midi: 64, colorHex: '#888', lightColorHex: '#888', velocity: 80 }], duration: '4', dots: 0 });
+      m.insertChordAtCursor({ notes: [__key({ q: 0, r: 0, pname: 'a', accid: '', oct: 3, midi: 57, colorHex: '#888', lightColorHex: '#888', velocity: 80 })], duration: '4', dots: 0 });
+      m.insertChordAtCursor({ notes: [__key({ q: 0, r: 1, pname: 'e', accid: '', oct: 4, midi: 64, colorHex: '#888', lightColorHex: '#888', velocity: 80 })], duration: '4', dots: 0 });
     `,
   },
   /* One voice, one triad chord [A3, C4, E4]: striking a single member must NOT
@@ -84,9 +87,9 @@ export const FIXTURES = {
       window.__bridgeMock.reset();
       m.setCursor(0, 1);
       m.insertChordAtCursor({ notes: [
-        { q: 0, r: 0, pname: 'a', accid: '', oct: 3, midi: 57, colorHex: '#888', lightColorHex: '#888', velocity: 80 },
-        { q: -4, r: -2, pname: 'c', accid: '', oct: 4, midi: 60, colorHex: '#888', lightColorHex: '#888', velocity: 80 },
-        { q: 0, r: 1, pname: 'e', accid: '', oct: 4, midi: 64, colorHex: '#888', lightColorHex: '#888', velocity: 80 },
+        __key({ q: 0, r: 0, pname: 'a', accid: '', oct: 3, midi: 57, colorHex: '#888', lightColorHex: '#888', velocity: 80 }),
+        __key({ q: -4, r: -2, pname: 'c', accid: '', oct: 4, midi: 60, colorHex: '#888', lightColorHex: '#888', velocity: 80 }),
+        __key({ q: 0, r: 1, pname: 'e', accid: '', oct: 4, midi: 64, colorHex: '#888', lightColorHex: '#888', velocity: 80 }),
       ], duration: '4', dots: 0 });
     `,
   },
@@ -104,12 +107,12 @@ export const FIXTURES = {
       m.appendMeasure();
       m.setVoice(1);
       m.setCursor(m.getMeasureStartCursor(1, 0), 1);
-      m.insertChordAtCursor({ notes: [{ q: 0, r: 0, pname: 'a', accid: '', oct: 3, midi: 57, colorHex: '#888', lightColorHex: '#888', velocity: 80 }], duration: '1', dots: 0 });
+      m.insertChordAtCursor({ notes: [__key({ q: 0, r: 0, pname: 'a', accid: '', oct: 3, midi: 57, colorHex: '#888', lightColorHex: '#888', velocity: 80 })], duration: '1', dots: 0 });
       m.setCursor(m.getMeasureStartCursor(1, 1), 1);
-      m.insertChordAtCursor({ notes: [{ q: 0, r: 2, pname: 'b', accid: '', oct: 3, midi: 59, colorHex: '#888', lightColorHex: '#888', velocity: 80 }], duration: '1', dots: 0 });
+      m.insertChordAtCursor({ notes: [__key({ q: 0, r: 2, pname: 'b', accid: '', oct: 3, midi: 59, colorHex: '#888', lightColorHex: '#888', velocity: 80 })], duration: '1', dots: 0 });
       m.setVoice(3);
       m.setCursor(m.getMeasureStartCursor(3, 2), 3);
-      m.insertChordAtCursor({ notes: [{ q: 0, r: 0, pname: 'a', accid: '', oct: 3, midi: 57, colorHex: '#888', lightColorHex: '#888', velocity: 80 }], duration: '1', dots: 0 });
+      m.insertChordAtCursor({ notes: [__key({ q: 0, r: 0, pname: 'a', accid: '', oct: 3, midi: 57, colorHex: '#888', lightColorHex: '#888', velocity: 80 })], duration: '1', dots: 0 });
     `,
   },
   /* MEASURE GATE — mid-piece gap. V1 plays m1/m2/m3; V3 plays m1, is EMPTY in
@@ -124,16 +127,16 @@ export const FIXTURES = {
       m.appendMeasure();
       m.setVoice(1);
       m.setCursor(m.getMeasureStartCursor(1, 0), 1);
-      m.insertChordAtCursor({ notes: [{ q: 0, r: 0, pname: 'a', accid: '', oct: 3, midi: 57, colorHex: '#888', lightColorHex: '#888', velocity: 80 }], duration: '1', dots: 0 });
+      m.insertChordAtCursor({ notes: [__key({ q: 0, r: 0, pname: 'a', accid: '', oct: 3, midi: 57, colorHex: '#888', lightColorHex: '#888', velocity: 80 })], duration: '1', dots: 0 });
       m.setCursor(m.getMeasureStartCursor(1, 1), 1);
-      m.insertChordAtCursor({ notes: [{ q: 0, r: 1, pname: 'e', accid: '', oct: 4, midi: 64, colorHex: '#888', lightColorHex: '#888', velocity: 80 }], duration: '1', dots: 0 });
+      m.insertChordAtCursor({ notes: [__key({ q: 0, r: 1, pname: 'e', accid: '', oct: 4, midi: 64, colorHex: '#888', lightColorHex: '#888', velocity: 80 })], duration: '1', dots: 0 });
       m.setCursor(m.getMeasureStartCursor(1, 2), 1);
-      m.insertChordAtCursor({ notes: [{ q: 0, r: 2, pname: 'b', accid: '', oct: 3, midi: 59, colorHex: '#888', lightColorHex: '#888', velocity: 80 }], duration: '1', dots: 0 });
+      m.insertChordAtCursor({ notes: [__key({ q: 0, r: 2, pname: 'b', accid: '', oct: 3, midi: 59, colorHex: '#888', lightColorHex: '#888', velocity: 80 })], duration: '1', dots: 0 });
       m.setVoice(3);
       m.setCursor(m.getMeasureStartCursor(3, 0), 3);
-      m.insertChordAtCursor({ notes: [{ q: -4, r: -2, pname: 'c', accid: '', oct: 4, midi: 60, colorHex: '#888', lightColorHex: '#888', velocity: 80 }], duration: '1', dots: 0 });
+      m.insertChordAtCursor({ notes: [__key({ q: -4, r: -2, pname: 'c', accid: '', oct: 4, midi: 60, colorHex: '#888', lightColorHex: '#888', velocity: 80 })], duration: '1', dots: 0 });
       m.setCursor(m.getMeasureStartCursor(3, 2), 3);
-      m.insertChordAtCursor({ notes: [{ q: 0, r: 1, pname: 'e', accid: '', oct: 4, midi: 64, colorHex: '#888', lightColorHex: '#888', velocity: 80 }], duration: '1', dots: 0 });
+      m.insertChordAtCursor({ notes: [__key({ q: 0, r: 1, pname: 'e', accid: '', oct: 4, midi: 64, colorHex: '#888', lightColorHex: '#888', velocity: 80 })], duration: '1', dots: 0 });
     `,
   },
   /* MEASURE GATE — a WRITTEN rest is content, so it keeps the voice on stage.
@@ -148,12 +151,12 @@ export const FIXTURES = {
       m.appendMeasure();
       m.setVoice(1);
       m.setCursor(m.getMeasureStartCursor(1, 0), 1);
-      m.insertChordAtCursor({ notes: [{ q: 0, r: 0, pname: 'a', accid: '', oct: 3, midi: 57, colorHex: '#888', lightColorHex: '#888', velocity: 80 }], duration: '1', dots: 0 });
+      m.insertChordAtCursor({ notes: [__key({ q: 0, r: 0, pname: 'a', accid: '', oct: 3, midi: 57, colorHex: '#888', lightColorHex: '#888', velocity: 80 })], duration: '1', dots: 0 });
       m.setCursor(m.getMeasureStartCursor(1, 1), 1);
-      m.insertChordAtCursor({ notes: [{ q: 0, r: 2, pname: 'b', accid: '', oct: 3, midi: 59, colorHex: '#888', lightColorHex: '#888', velocity: 80 }], duration: '1', dots: 0 });
+      m.insertChordAtCursor({ notes: [__key({ q: 0, r: 2, pname: 'b', accid: '', oct: 3, midi: 59, colorHex: '#888', lightColorHex: '#888', velocity: 80 })], duration: '1', dots: 0 });
       m.setVoice(3);
       m.setCursor(m.getMeasureStartCursor(3, 0), 3);
-      m.insertChordAtCursor({ notes: [{ q: -4, r: -2, pname: 'c', accid: '', oct: 4, midi: 60, colorHex: '#888', lightColorHex: '#888', velocity: 80 }], duration: '1', dots: 0 });
+      m.insertChordAtCursor({ notes: [__key({ q: -4, r: -2, pname: 'c', accid: '', oct: 4, midi: 60, colorHex: '#888', lightColorHex: '#888', velocity: 80 })], duration: '1', dots: 0 });
       m.setCursor(m.getMeasureStartCursor(3, 1), 3);
       m.insertRestAtCursor({ duration: '1', dots: 0 });
     `,
@@ -173,12 +176,12 @@ export const FIXTURES = {
       window.__bridgeMock.reset();
       m.setCursor(0, 1);
       m.insertChordAtCursor({ notes: [
-        { q: -1, r: 0, pname: 'f', accid: '', oct: 3, midi: 53, colorHex: '#ff0000', lightColorHex: '#ff0000', velocity: 80 },
-        { q: -1, r: 1, pname: 'c', accid: '', oct: 4, midi: 60, colorHex: '#00ff00', lightColorHex: '#00ff00', velocity: 80 },
+        __key({ q: -1, r: 0, pname: 'f', accid: '', oct: 3, midi: 53, colorHex: '#ff0000', lightColorHex: '#ff0000', velocity: 80 }),
+        __key({ q: -1, r: 1, pname: 'c', accid: '', oct: 4, midi: 60, colorHex: '#00ff00', lightColorHex: '#00ff00', velocity: 80 }),
       ], duration: '4', dots: 0 });
       m.insertChordAtCursor({ notes: [
-        { q: -1, r: 1, pname: 'c', accid: '', oct: 4, midi: 60, colorHex: '#00ff00', lightColorHex: '#00ff00', velocity: 80 },
-        { q: 0, r: 1, pname: 'e', accid: '', oct: 4, midi: 64, colorHex: '#0000ff', lightColorHex: '#0000ff', velocity: 80 },
+        __key({ q: -1, r: 1, pname: 'c', accid: '', oct: 4, midi: 60, colorHex: '#00ff00', lightColorHex: '#00ff00', velocity: 80 }),
+        __key({ q: 0, r: 1, pname: 'e', accid: '', oct: 4, midi: 64, colorHex: '#0000ff', lightColorHex: '#0000ff', velocity: 80 }),
       ], duration: '4', dots: 0 });
       /* flat = [wrapper, chord1, chord2]; cursor=1 makes chord1 the toggle
          target, whose DOM order is [F3, C4] — so member index 1 ties the C4
@@ -316,9 +319,60 @@ export const FIXTURES = {
       m.insertChordAtCursor({ notes: [${T_E5}], duration: '4', dots: 0 });
     `,
   },
+  /* Identity is the note record (Max, 2026-12-03): a just note matches on its
+   * pitch vector and its layout's orientation, an Equal note on its MIDI note
+   * alone, and no layout takes part. Three quarters: the just E4 (3/2) from the
+   * default layout, an Equal C♯4 (HKL in Equal), and the just C♯4 (5/4) from
+   * Randal, an inverted layout. Asserted by FIXTURE_ASSERTIONS.perfMatchesOnRecord. */
+  perfMatchesOnRecord: {
+    setup: `
+      window.__bridgeMock.reset();
+      const K = (q, r, layout) => ({ ...__key({ q, r }, { mode: '5', mapping: 'euler', banded: true, ...layout }), state: { mode: '5', mapping: 'euler', banded: true, ...layout } });
+      m.setVoice(1); m.setCursor(0, 1);
+      m.insertChordAtCursor({ notes: [K(0, 1, {})], duration: '4', dots: 0 });
+      m.insertChordAtCursor({ notes: [K(1, 0, { mode: 'E' })], duration: '4', dots: 0 });
+      m.insertChordAtCursor({ notes: [K(1, 0, { mapping: 'randal' })], duration: '4', dots: 0 });
+    `,
+  },
 };
 
 export const ASSERTIONS = {
+  perfMatchesOnRecord: [
+    { name: 'the three notes are the records the fixture means',
+      expr: `(() => {
+        const got = [...window.__hkl_composer.model.getDoc().querySelectorAll('note')].map((n) => n.getAttribute('data-pitch') + (n.getAttribute('data-inv') === '1' ? 'i' : ''));
+        const want = ['-1,1,0,0', 'm61', '-2,0,1,0i'];
+        return JSON.stringify(got) === JSON.stringify(want) ? { ok: true } : { ok: false, detail: 'got ' + JSON.stringify(got) + ' want ' + JSON.stringify(want) };
+      })()` },
+    { name: 'a just note wants its vector and orientation, an Equal note its MIDI note; any layout that has the pitch will do',
+      expr: `(() => {
+        const M = window.__hkl_composer;
+        const evs = M.buildPlayback(M.model).filter(e => e.notes.length && e.meiId && e.voice === 1);
+        if (evs.length !== 3) return { ok: false, detail: 'expected 3 events, got ' + evs.length };
+        const [e4, cisEq, cisInv] = evs.map((e) => e.meiId);
+        const at = () => { const b = M.__performance.bars()[1]; return b ? b.meiId + '@' + b.edge : 'none'; };
+        /* a strike as HKL sends it: only the pitch and the orientation are read */
+        const strike = (pitch, invert) => M.__performance.strike(
+          { pitch, invert, fifth: 0, pname: 'a', accid: '', oct: 3, midi: 57, colorHex: '#888', lightColorHex: '#888', velocity: 80 });
+        const key = (q, r, layout) => M.__performance.strike(__key({ q, r }, { mode: '5', mapping: 'euler', banded: true, ...layout }));
+        const steps = [];
+        const step = (name, want) => { const got = at(); if (got !== want) steps.push(name + ': bar ' + got + ', want ' + want); };
+        M.__performance.start();
+        step('start', e4 + '@left');
+        strike('3,-3,1,0', false);                 step('E4 a comma low (40/27) is not the note', e4 + '@left');
+        strike('-1,1,0,0', true);                  step('the same vector from an inverted layout is not the note', e4 + '@left');
+        strike('m64', false);                      step('an Equal E4 is not a just E4', e4 + '@left');
+        key(3, 1, { mapping: 'janko' });           step('the Janko key that sounds 3/2 is the note', e4 + '@right');
+        strike('-2,0,1,0', false);                 step('a just C#4 is not an Equal C#4', e4 + '@right');
+        key(1, 0, { mode: 'E', mapping: 'randal' }); step('an Equal C#4 from an inverted layout is the note', cisEq + '@right');
+        key(1, 0, {});                             step('the plain-layout 5/4 is not the inverted-layout 5/4', cisEq + '@right');
+        key(1, 0, { mapping: 'randal' });          step('the Randal key is the note', cisInv + '@right');
+        const finished = M.__performance.isFinished();
+        document.getElementById('btnPerform').click();
+        if (steps.length) return { ok: false, detail: steps.join('; ') };
+        return finished ? { ok: true } : { ok: false, detail: 'not finished after the last note' };
+      })()` },
+  ],
   /* Performance mode: per-voice frontier matching. Drives the real
    * startPerformance + strike handler synchronously via __performance (the
    * bridge transport is async and wouldn't settle in a sync fixture). Verifies
@@ -345,9 +399,9 @@ export const ASSERTIONS = {
           return n.getAttribute('color');
         };
         const strike = (q, r) => M.__performance.strike(
-          { q, r, pname: 'a', accid: '', oct: 3, midi: 57, colorHex: colorOf(a3), lightColorHex: '#888', velocity: 80 });
+          __key({ q, r, pname: 'a', accid: '', oct: 3, midi: 57, colorHex: colorOf(a3), lightColorHex: '#888', velocity: 80 }));
         const strikeAt = (q, r, color) => M.__performance.strike(
-          { q, r, pname: 'a', accid: '', oct: 3, midi: 57, colorHex: color, lightColorHex: '#888', velocity: 80 });
+          __key({ q, r, pname: 'a', accid: '', oct: 3, midi: 57, colorHex: color, lightColorHex: '#888', velocity: 80 }));
         const at = (v) => { const b = M.__performance.bars()[v]; return b ? b.meiId + '@' + b.edge : 'none'; };
         M.__performance.start();
         if (!M.__performance.isActive()) return { ok: false, detail: 'not active after start' };
@@ -382,8 +436,8 @@ export const ASSERTIONS = {
   /* Rendered geometry of the trailing bar: before the first note at the start,
    * then at each played note's RIGHT edge (+CURSOR_HPAD, the same offset the
    * voice cursor uses after entering a note), with x strictly increasing. */
-  perfScoreRefFollowsPosition: [
-    { name: 'advancing the performance bar into the A-major bar re-broadcasts (0, 0)',
+  perfKeyChangeSendsNoRef: [
+    { name: 'advancing the performance bar into the A-major bar sends HKL no reference',
       expr: `(async () => {
         /* BroadcastChannel delivery is asynchronous: the mock only sees a send
            after a turn of the event loop, so captured() must be read behind a
@@ -402,19 +456,14 @@ export const ASSERTIONS = {
           return n.getAttribute('color');
         };
         const strike = (meiId) => M.__performance.strike(
-          { q: 0, r: 0, pname: 'a', accid: '', oct: 3, midi: 57,
-            colorHex: colorOf(meiId), lightColorHex: '#888', velocity: 80 });
+          __key({ q: 0, r: 0, pname: 'a', accid: '', oct: 3, midi: 57,
+            colorHex: colorOf(meiId), lightColorHex: '#888', velocity: 80 }));
         M.__performance.start();
         window.__bridgeMock.reset();
         strike(evs[0].meiId);   /* completes M_1's whole note */
         strike(evs[1].meiId);   /* advances into M_2 (A major) */
         await frames();
-        const sr = window.__bridgeMock.captured().filter((m) => m.type === 'set-score-ref');
-        if (sr.length === 0) return { ok: false, detail: 'no set-score-ref captured during performance' };
-        const last = sr[sr.length - 1];
-        return last.q === 0 && last.r === 0
-          ? { ok: true, detail: 'q=' + last.q + ' r=' + last.r }
-          : { ok: false, detail: 'q=' + last.q + ' r=' + last.r + ' (expected 0, 0 = A3)' };
+        return ${NO_REF_SENT};
       })()` },
   ],
   perfBarTrailsPlayed: [
@@ -433,7 +482,7 @@ export const ASSERTIONS = {
           return n.getAttribute('color');
         };
         const strike = (q, r, meiId) => M.__performance.strike(
-          { q, r, pname: 'a', accid: '', oct: 3, midi: 57, colorHex: colorOf(meiId), lightColorHex: '#888', velocity: 80 });
+          __key({ q, r, pname: 'a', accid: '', oct: 3, midi: 57, colorHex: colorOf(meiId), lightColorHex: '#888', velocity: 80 }));
         const barX = () => {
           const b = document.querySelector('[data-cursor-role="playback"]');
           if (!b || b.getAttribute('opacity') === '0') return null;
@@ -475,7 +524,7 @@ export const ASSERTIONS = {
         const el = m.flatChildren(loc.voice)[loc.index];
         const color = el.querySelector('note').getAttribute('color');
         const strike = (q, r) => M.__performance.strike(
-          { q, r, pname: 'a', accid: '', oct: 3, midi: 57, colorHex: color, lightColorHex: '#888', velocity: 80 });
+          __key({ q, r, pname: 'a', accid: '', oct: 3, midi: 57, colorHex: color, lightColorHex: '#888', velocity: 80 }));
         const at = () => { const b = M.__performance.bars()[1]; return b ? b.meiId + '@' + b.edge : 'none'; };
         M.__performance.start();
         if (at() !== chordId + '@left') return { ok: false, detail: 'initial bar ' + at() };
@@ -512,7 +561,7 @@ export const ASSERTIONS = {
           return n.getAttribute('color');
         };
         const strikeAt = (q, r, color) => M.__performance.strike(
-          { q, r, pname: 'a', accid: '', oct: 3, midi: 57, colorHex: color, lightColorHex: '#888', velocity: 80 });
+          __key({ q, r, pname: 'a', accid: '', oct: 3, midi: 57, colorHex: color, lightColorHex: '#888', velocity: 80 }));
         const at = (v) => { const b = M.__performance.bars()[v]; return b ? b.meiId + '@' + b.edge : 'none'; };
         const exp = () => M.__performance.expected().slice().sort((a, b) => a - b).join(',');
         const evs = M.buildPlayback(m).filter(e => e.notes.length && e.meiId);
@@ -568,7 +617,7 @@ export const ASSERTIONS = {
           return n.getAttribute('color');
         };
         const strikeAt = (q, r, color) => M.__performance.strike(
-          { q, r, pname: 'a', accid: '', oct: 3, midi: 57, colorHex: color, lightColorHex: '#888', velocity: 80 });
+          __key({ q, r, pname: 'a', accid: '', oct: 3, midi: 57, colorHex: color, lightColorHex: '#888', velocity: 80 }));
         const at = (v) => { const b = M.__performance.bars()[v]; return b ? b.meiId + '@' + b.edge : 'none'; };
         const exp = () => M.__performance.expected().slice().sort((a, b) => a - b).join(',');
         const evs = M.buildPlayback(m).filter(e => e.notes.length && e.meiId);
@@ -618,7 +667,7 @@ export const ASSERTIONS = {
           return n.getAttribute('color');
         };
         const strikeAt = (q, r, color) => M.__performance.strike(
-          { q, r, pname: 'a', accid: '', oct: 3, midi: 57, colorHex: color, lightColorHex: '#888', velocity: 80 });
+          __key({ q, r, pname: 'a', accid: '', oct: 3, midi: 57, colorHex: color, lightColorHex: '#888', velocity: 80 }));
         const at = (v) => { const b = M.__performance.bars()[v]; return b ? b.meiId + '@' + b.edge : 'none'; };
         const exp = () => M.__performance.expected().slice().sort((a, b) => a - b).join(',');
         const evs = M.buildPlayback(m).filter(e => e.notes.length && e.meiId);
@@ -666,10 +715,10 @@ export const ASSERTIONS = {
         if (new Set(cols).size !== 3) return { ok: false, detail: 'colors not distinct: ' + cols.join(',') };
         /* Chord 1 splits in two (F3 quarter, C4 half); chord 2 attacks E4 only. */
         const evs = M.buildPlayback(m).filter(e => e.notes.length && e.meiId);
-        const shape = evs.map(e => e.notes.map(c => c.q + ',' + c.r).join('+')).join(' | ');
+        const shape = evs.map(e => e.notes.map(c => __cell(c).q + ',' + __cell(c).r).join('+')).join(' | ');
         if (shape !== '-1,0 | -1,1 | 0,1') return { ok: false, detail: 'playback shape: ' + shape };
         const strikeAt = (q, r, color) => M.__performance.strike(
-          { q, r, pname: 'a', accid: '', oct: 3, midi: 57, colorHex: color, lightColorHex: '#888', velocity: 80 });
+          __key({ q, r, pname: 'a', accid: '', oct: 3, midi: 57, colorHex: color, lightColorHex: '#888', velocity: 80 }));
         const at = () => { const b = M.__performance.bars()[1]; return b ? b.meiId + '@' + b.edge : 'none'; };
         M.__performance.start();
         if (at() !== id1 + '@left') return { ok: false, detail: 'initial bar ' + at() };
@@ -701,7 +750,7 @@ export const ASSERTIONS = {
       expr: `(() => {
         const M = window.__hkl_composer, m = M.model;
         const P = M.__performance;
-        const N = (q, r, c) => ({ q, r, pname: 'a', accid: '', oct: 4, midi: 60, colorHex: c, lightColorHex: c, velocity: 80 });
+        const N = (q, r, c) => (__key({ q, r, pname: 'a', accid: '', oct: 4, midi: 60, colorHex: c, lightColorHex: c, velocity: 80 }));
         const C5 = N(0, 0, '#ff0000'), D5 = N(3, -1, '#00ff00');
         const E5 = N(1, 0, '#0000ff'), F5 = N(2, -1, '#ff00ff'), G3 = N(0, -1, '#ffff00');
         const ids = m.flatChildren(1).filter(e => e.localName !== 'measure').map(e => e.getAttribute('xml:id'));
@@ -739,7 +788,7 @@ export const ASSERTIONS = {
       expr: `(() => {
         const M = window.__hkl_composer, m = M.model;
         const P = M.__performance;
-        const N = (q, r, c) => ({ q, r, pname: 'a', accid: '', oct: 4, midi: 60, colorHex: c, lightColorHex: c, velocity: 80 });
+        const N = (q, r, c) => (__key({ q, r, pname: 'a', accid: '', oct: 4, midi: 60, colorHex: c, lightColorHex: c, velocity: 80 }));
         const C5 = N(0, 0, '#ff0000'), D5 = N(3, -1, '#00ff00');
         const E5 = N(1, 0, '#0000ff'), F5 = N(2, -1, '#ff00ff'), G3 = N(0, -1, '#ffff00');
         const ids = m.flatChildren(1).filter(e => e.localName !== 'measure').map(e => e.getAttribute('xml:id'));
@@ -773,7 +822,7 @@ export const ASSERTIONS = {
       expr: `(() => {
         const M = window.__hkl_composer, m = M.model;
         const P = M.__performance;
-        const N = (q, r, c) => ({ q, r, pname: 'a', accid: '', oct: 4, midi: 60, colorHex: c, lightColorHex: c, velocity: 80 });
+        const N = (q, r, c) => (__key({ q, r, pname: 'a', accid: '', oct: 4, midi: 60, colorHex: c, lightColorHex: c, velocity: 80 }));
         const C5 = N(0, 0, '#ff0000'), D5 = N(3, -1, '#00ff00');
         const E5 = N(1, 0, '#0000ff'), F5 = N(2, -1, '#ff00ff'), G3 = N(0, -1, '#ffff00');
         const ids = m.flatChildren(1).filter(e => e.localName !== 'measure').map(e => e.getAttribute('xml:id'));
@@ -798,7 +847,7 @@ export const ASSERTIONS = {
       expr: `(() => {
         const M = window.__hkl_composer, m = M.model;
         const P = M.__performance;
-        const N = (q, r, c) => ({ q, r, pname: 'a', accid: '', oct: 4, midi: 60, colorHex: c, lightColorHex: c, velocity: 80 });
+        const N = (q, r, c) => (__key({ q, r, pname: 'a', accid: '', oct: 4, midi: 60, colorHex: c, lightColorHex: c, velocity: 80 }));
         const C5 = N(0, 0, '#ff0000'), D5 = N(3, -1, '#00ff00');
         const E5 = N(1, 0, '#0000ff'), F5 = N(2, -1, '#ff00ff'), G3 = N(0, -1, '#ffff00');
         const ids = m.flatChildren(1).filter(e => e.localName !== 'measure').map(e => e.getAttribute('xml:id'));
@@ -822,7 +871,7 @@ export const ASSERTIONS = {
       expr: `(() => {
         const M = window.__hkl_composer, m = M.model;
         const P = M.__performance;
-        const N = (q, r, c) => ({ q, r, pname: 'a', accid: '', oct: 4, midi: 60, colorHex: c, lightColorHex: c, velocity: 80 });
+        const N = (q, r, c) => (__key({ q, r, pname: 'a', accid: '', oct: 4, midi: 60, colorHex: c, lightColorHex: c, velocity: 80 }));
         const C5 = N(0, 0, '#ff0000'), D5 = N(3, -1, '#00ff00');
         const E5 = N(1, 0, '#0000ff'), F5 = N(2, -1, '#ff00ff'), G3 = N(0, -1, '#ffff00');
         const ids = m.flatChildren(1).filter(e => e.localName !== 'measure').map(e => e.getAttribute('xml:id'));
@@ -849,7 +898,7 @@ export const ASSERTIONS = {
       expr: `(() => {
         const M = window.__hkl_composer, m = M.model;
         const P = M.__performance;
-        const N = (q, r, c) => ({ q, r, pname: 'a', accid: '', oct: 4, midi: 60, colorHex: c, lightColorHex: c, velocity: 80 });
+        const N = (q, r, c) => (__key({ q, r, pname: 'a', accid: '', oct: 4, midi: 60, colorHex: c, lightColorHex: c, velocity: 80 }));
         const C5 = N(0, 0, '#ff0000'), D5 = N(3, -1, '#00ff00');
         const E5 = N(1, 0, '#0000ff'), F5 = N(2, -1, '#ff00ff'), G3 = N(0, -1, '#ffff00');
         const ids = m.flatChildren(1).filter(e => e.localName !== 'measure').map(e => e.getAttribute('xml:id'));
@@ -877,7 +926,7 @@ export const ASSERTIONS = {
       expr: `(() => {
         const M = window.__hkl_composer, m = M.model;
         const P = M.__performance;
-        const N = (q, r, c) => ({ q, r, pname: 'a', accid: '', oct: 4, midi: 60, colorHex: c, lightColorHex: c, velocity: 80 });
+        const N = (q, r, c) => (__key({ q, r, pname: 'a', accid: '', oct: 4, midi: 60, colorHex: c, lightColorHex: c, velocity: 80 }));
         const C5 = N(0, 0, '#ff0000'), D5 = N(3, -1, '#00ff00');
         const E5 = N(1, 0, '#0000ff'), F5 = N(2, -1, '#ff00ff'), G3 = N(0, -1, '#ffff00');
         const ids = m.flatChildren(1).filter(e => e.localName !== 'measure').map(e => e.getAttribute('xml:id'));
@@ -917,7 +966,7 @@ export const ASSERTIONS = {
       expr: `(() => {
         const M = window.__hkl_composer, m = M.model;
         const P = M.__performance;
-        const N = (q, r, c) => ({ q, r, pname: 'a', accid: '', oct: 4, midi: 60, colorHex: c, lightColorHex: c, velocity: 80 });
+        const N = (q, r, c) => (__key({ q, r, pname: 'a', accid: '', oct: 4, midi: 60, colorHex: c, lightColorHex: c, velocity: 80 }));
         const C5 = N(0, 0, '#ff0000'), D5 = N(3, -1, '#00ff00');
         const E5 = N(1, 0, '#0000ff'), F5 = N(2, -1, '#ff00ff');
         const at = (v) => { const b = P.bars()[v]; return b ? b.meiId + '@' + b.edge : 'none'; };
@@ -951,7 +1000,7 @@ export const ASSERTIONS = {
       expr: `(() => {
         const M = window.__hkl_composer, m = M.model;
         const P = M.__performance;
-        const N = (q, r, c) => ({ q, r, pname: 'a', accid: '', oct: 4, midi: 60, colorHex: c, lightColorHex: c, velocity: 80 });
+        const N = (q, r, c) => (__key({ q, r, pname: 'a', accid: '', oct: 4, midi: 60, colorHex: c, lightColorHex: c, velocity: 80 }));
         const C5 = N(0, 0, '#ff0000'), D5 = N(3, -1, '#00ff00');
         const E5 = N(1, 0, '#0000ff'), F5 = N(2, -1, '#ff00ff');
         const at = (v) => { const b = P.bars()[v]; return b ? b.meiId + '@' + b.edge : 'none'; };

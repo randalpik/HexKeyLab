@@ -13,7 +13,7 @@
 
 import type { ComposerModel, Voice } from '../model/index.js';
 import { isTupletPlaceholder } from '../model/index.js';
-import type { PlaybackEvent, CoordRef, PedalEvent } from '@hkl/bridge/protocol.js';
+import type { PlaybackEvent, PitchRef, PedalEvent } from '@hkl/bridge/protocol.js';
 import {
   collectDynams, collectHairpins, getDynamicMap, absoluteTickForMoment,
   collectTempi, getGradualPercents, collectDirs,
@@ -24,7 +24,8 @@ import { collectSlurs } from '../slurs.js';
 import { articulationsOn, type ArticKind } from '../articulations.js';
 import { realTicks, writtenTicks } from '../model/ticks.js';
 import { DEFAULT_DYNAMIC_MAP } from '@hkl/shared/dynamics.js';
-import { bandWidth, vecFromEuler, type Mapping } from '@hkl/shared/mapping.js';
+import { recordFromKey, recordMidi, shiftOctave, pitchKey, isEqualRecord, type NoteRecord } from '@hkl/shared/record.js';
+import { noteRecord, TRILL_PITCH_ATTR } from '@hkl/notation/note-record.js';
 
 /* Articulation playback shaping constants. Tuned by ear; all configurable
  * here so a future Setup-dialog control can expose them. */
@@ -273,13 +274,10 @@ function elementDurationTicks(el: Element): number {
   return realTicks(el);
 }
 
-function extractCoords(noteEl: Element): CoordRef | null {
-  const qs = noteEl.getAttribute('data-q');
-  const rs = noteEl.getAttribute('data-r');
-  if (qs === null || rs === null) return null;
-  const q = parseInt(qs, 10);
-  const r = parseInt(rs, 10);
-  return Number.isFinite(q) && Number.isFinite(r) ? { q, r } : null;
+/** A record as a playback note: its pitch, and its layout's orientation
+ *  (which the Performance matcher reads; HKL sounds and lights by the pitch). */
+function pitchRef(rec: NoteRecord): PitchRef {
+  return rec.invert ? { pitch: pitchKey(rec), invert: true } : { pitch: pitchKey(rec) };
 }
 
 /** Diatonic pitch rank (oct·7 + step) for ordering a chord's written notes. */
@@ -307,28 +305,34 @@ function harmonicParts(noteEls: Element[]): { diamond: Element | null; ref: Elem
   return { diamond, ref };
 }
 
-/** Compute the SOUNDING coord of a string harmonic from its diamond + the
- *  next-lowest reference note (Max's rules):
- *   - Natural (no reference below the diamond): +1 octave (q+3) above diamond.
+/** `rec` raised by two octaves and a pure fifth (×6): the sixth partial. An
+ *  Equal note goes up 31 semitones. */
+function sixthPartial(rec: NoteRecord): NoteRecord {
+  if (isEqualRecord(rec)) return { midi: rec.midi + 31, invert: rec.invert };
+  const e = rec.exps;
+  return { exps: [e[0] + 1, e[1] + 1, e[2], e[3]], invert: rec.invert };
+}
+
+/** The SOUNDING note of a string harmonic, from its diamond + the next-lowest
+ *  reference note (Max's rules):
+ *   - Natural (no reference below the diamond): 1 octave above the diamond.
  *   - Artificial: the interval from the reference up to the diamond decides —
- *     P4 → 2 octaves above the reference (q+6); M3 → 2 octaves + P5 above the
- *     reference (q+6, r+1); anything else → +1 octave above the diamond.
- *  Coord deltas (Euler): octave = q+3 (band structure), P5 = r+1, M3 = q+1,
- *  P4 = octave−P5 = (q+3, r−1); expressed in the score's `mapping` via
- *  vecFromEuler, null where the layout has no such vector (a 4-wide band's M3),
- *  which then doesn't match. Returns null if the diamond lacks coords. */
-function harmonicSoundingCoord(diamond: Element, ref: Element | null, mapping: Mapping): CoordRef | null {
-  const d = extractCoords(diamond);
+ *     a fourth → 2 octaves above the reference; a major third → 2 octaves and
+ *     a fifth above the reference; anything else → 1 octave above the diamond.
+ *  The interval is read from the two notes' nominal MIDI notes (5 semitones, 4
+ *  semitones), so it does not depend on the layout either was entered in or on
+ *  which comma variant of the interval was written; the result is an exact
+ *  multiple of the reference (×4, ×6) or of the diamond (×2). Null if the
+ *  diamond has no record. */
+function harmonicSoundingRecord(diamond: Element, ref: Element | null): NoteRecord | null {
+  const d = noteRecord(diamond);
   if (!d) return null;
-  const plus = (c: CoordRef, v: [number, number] | null): CoordRef | null => v && { q: c.q + v[0], r: c.r + v[1] };
-  const is = (dq: number, dr: number, v: [number, number] | null): boolean => v !== null && dq === v[0] && dr === v[1];
-  const octave = vecFromEuler(3, 0, mapping);
-  const lo = ref ? extractCoords(ref) : null;
-  if (!lo) return plus(d, octave);                                              /* natural → +octave */
-  const dq = d.q - lo.q, dr = d.r - lo.r;
-  if (is(dq, dr, vecFromEuler(1, 0, mapping))) return plus(lo, vecFromEuler(6, 1, mapping));  /* M3 → 2 oct + P5 */
-  if (is(dq, dr, vecFromEuler(3, -1, mapping))) return plus(lo, vecFromEuler(6, 0, mapping)); /* P4 → 2 oct */
-  return plus(d, octave);                                                       /* fallback → +octave */
+  const lo = ref ? noteRecord(ref) : null;
+  if (!lo) return shiftOctave(d, 1);                       /* natural → +octave */
+  const semis = recordMidi(d) - recordMidi(lo);
+  if (semis === 4) return sixthPartial(lo);                /* M3 → 2 oct + P5 */
+  if (semis === 5) return shiftOctave(lo, 2);              /* P4 → 2 oct */
+  return shiftOctave(d, 1);                                /* fallback → +octave */
 }
 
 /** The slot-bearing element for a note. A note inside a chord inherits the
@@ -555,46 +559,43 @@ function buildPlaybackCore(model: ComposerModel, startMs: number): { events: Pla
   const velocity = buildVelocityLookup(mei);
   const articCueAt = buildArticCueLookup(mei);
   const noteById = buildNoteIdIndex(mei);
-  /* 8va/8vb spans: a note on the bracketed staff within the span sounds an
-     octave shifted, one band (W, 0) per octave in the score's mapping (3
-     columns Euler, 6 Wicki-Hayden, 12 chromatic). Returns the q-shift for
-     (staff, tick). */
+  /* 8va/8vb spans: a note on the bracketed staff within the span sounds
+     shifted by whole octaves (`shiftOctave` on its record; the stored note is
+     unchanged). Returns the number of octaves for (staff, tick). */
   const octaves = collectOctaves(mei);
-  const W = bandWidth(model.getLayoutReq().mapping);
-  const octaveQShift = (staff: number, tick: number): number => {
+  const octaveShift = (staff: number, tick: number): number => {
     let shift = 0;
     for (const o of octaves) {
-      if (o.staff === staff && tick >= o.startTick - 1e-6 && tick < o.endTick - 1e-6) shift += o.octaves * W;
+      if (o.staff === staff && tick >= o.startTick - 1e-6 && tick < o.endTick - 1e-6) shift += o.octaves;
     }
     return shift;
   };
+  /* a note's record as it sounds under `oct` octaves of 8va, as a playback note */
+  const sounding = (rec: NoteRecord, oct: number): PitchRef => pitchRef(oct !== 0 ? shiftOctave(rec, oct) : rec);
 
-  /* Trill anchors: slot xml:id → the alternation cell (the SECOND source note's
-     exact lattice position, preserved on the kept note as data-hkl-trill-q/r).
-     A trill with no stored alt cell (voice-mode, single note) plays as a plain
-     note. */
-  const trillAlt = new Map<string, CoordRef | null>();
+  /* Trill anchors: slot xml:id → the alternation note (the SECOND source
+     note's exact pitch, preserved on the kept note as data-hkl-trill-pitch; it
+     shares the kept note's orientation). A trill with no stored alternation
+     (voice-mode, single note) plays as a plain note. */
+  const trillAlt = new Map<string, NoteRecord | null>();
   for (const tr of Array.from(mei.querySelectorAll('trill'))) {
     const sid = (tr.getAttribute('startid') ?? '').replace('#', '');
     if (!sid) continue;
     const slot = mei.querySelector(`[*|id="${sid}"]`);
-    const qs = slot?.getAttribute('data-hkl-trill-q');
-    const rs = slot?.getAttribute('data-hkl-trill-r');
-    const q = qs !== null && qs !== undefined ? parseInt(qs, 10) : NaN;
-    const r = rs !== null && rs !== undefined ? parseInt(rs, 10) : NaN;
-    trillAlt.set(sid, Number.isFinite(q) && Number.isFinite(r) ? { q, r } : null);
+    const alt = slot?.getAttribute(TRILL_PITCH_ATTR) ?? null;
+    trillAlt.set(sid, alt === null || !slot ? null : recordFromKey(alt, !!noteRecord(slot)?.invert));
   }
 
-  /* All coords (chord members or single note) of a slot, with the 8va shift
+  /* All notes (chord members or single note) of a slot, with the 8va shift
      applied. */
-  const slotCoords = (slot: Element, qShift: number): CoordRef[] => {
+  const slotNotes = (slot: Element, oct: number): PitchRef[] => {
     const noteEls = slot.localName === 'note'
       ? [slot]
       : Array.from(slot.children).filter((n) => n.localName === 'note');
-    const out: CoordRef[] = [];
+    const out: PitchRef[] = [];
     for (const n of noteEls) {
-      const c = extractCoords(n);
-      if (c) out.push(qShift !== 0 ? { q: c.q + qShift, r: c.r } : c);
+      const rec = noteRecord(n);
+      if (rec) out.push(sounding(rec, oct));
     }
     return out;
   };
@@ -605,7 +606,7 @@ function buildPlaybackCore(model: ComposerModel, startMs: number): { events: Pla
      is slurred to the next so HKL applies the instrument's glide/overlap. The
      speed is a static ~TRILL_NOTE_MS per note (tunable later). */
   const emitAlternation = (
-    groups: CoordRef[][], startTick: number, spanTicks: number,
+    groups: PitchRef[][], startTick: number, spanTicks: number,
     meiId: string | undefined, vel: number, voice: Voice, mi: number,
   ): void => {
     const cycle = groups.filter((g) => g.length > 0);
@@ -809,12 +810,12 @@ function buildPlaybackCore(model: ComposerModel, startMs: number): { events: Pla
       }
 
       /* Tremolo: alternate between the two (or one) wrapped slots' EXACT
-         lattice cells across the wrapper's span. */
+         pitches across the wrapper's span. */
       if (local === 'fTrem' || local === 'bTrem') {
-        const qShift = octaveQShift(staffN, tTicks);
+        const oct = octaveShift(staffN, tTicks);
         const groups = Array.from(child.children)
           .filter((n) => n.localName === 'note' || n.localName === 'chord')
-          .map((slot) => slotCoords(slot, qShift));
+          .map((slot) => slotNotes(slot, oct));
         emitAlternation(groups, tTicks + delay, ticks - delay, child.getAttribute('xml:id') ?? undefined,
           velocity.at(tTicks), voice, streamMi[i]);
         prevAttack = null; /* a tremolo is its own legato unit */
@@ -824,15 +825,15 @@ function buildPlaybackCore(model: ComposerModel, startMs: number): { events: Pla
         continue;
       }
 
-      /* Trill: a note/chord carrying a <trill>. Alternate between its cell and
-         the preserved alternation cell (the second source note); if none was
+      /* Trill: a note/chord carrying a <trill>. Alternate between its pitch and
+         the preserved alternation pitch (the second source note); if none was
          stored (voice-mode single-note trill), it plays as a plain note. */
       const slotId = child.getAttribute('xml:id') ?? undefined;
       if ((local === 'note' || local === 'chord') && slotId && trillAlt.has(slotId)) {
-        const qShift = octaveQShift(staffN, tTicks);
-        const base = slotCoords(child, qShift);
+        const oct = octaveShift(staffN, tTicks);
+        const base = slotNotes(child, oct);
         const alt = trillAlt.get(slotId);
-        const groups = alt ? [base, [{ q: alt.q + qShift, r: alt.r }]] : [base];
+        const groups = alt ? [base, [sounding(alt, oct)]] : [base];
         emitAlternation(groups, tTicks + delay, ticks - delay, slotId, velocity.at(tTicks), voice, streamMi[i]);
         prevAttack = null;
         prevAttackOnset = tTicks + delay;
@@ -850,37 +851,35 @@ function buildPlaybackCore(model: ComposerModel, startMs: number): { events: Pla
         ? [child]
         : Array.from(child.children).filter((n) => n.localName === 'note');
 
-      const byDuration = new Map<number, CoordRef[]>();
+      const byDuration = new Map<number, PitchRef[]>();
       const isHarmonic = child.getAttribute('data-hkl-harmonic') === 'true';
       const { diamond, ref } = isHarmonic ? harmonicParts(noteEls) : { diamond: null, ref: null };
-      const harmonicCoord = diamond ? harmonicSoundingCoord(diamond, ref, model.getLayoutReq().mapping) : null;
-      if (harmonicCoord) {
+      const harmonicRec = diamond ? harmonicSoundingRecord(diamond, ref) : null;
+      if (harmonicRec) {
         /* String harmonic: the diamond sounds its computed harmonic pitch; the
            reference (next-lowest, the stopped note) is consumed (silent); every
            OTHER chord note sounds at its written pitch (so a harmonic in a
            larger chord never silences the rest). 8va composes on top. */
-        const qShift = octaveQShift(staffN, tTicks);
-        const coords: CoordRef[] = [];
+        const oct = octaveShift(staffN, tTicks);
+        const sounded: PitchRef[] = [];
         for (const n of noteEls) {
           const t = n.getAttribute('tie');
           if (t === 't' || t === 'm') continue;
           if (n === ref) continue;
-          const c = n === diamond ? harmonicCoord : extractCoords(n);
-          if (!c) continue;
-          coords.push(qShift !== 0 ? { q: c.q + qShift, r: c.r } : c);
+          const rec = n === diamond ? harmonicRec : noteRecord(n);
+          if (!rec) continue;
+          sounded.push(sounding(rec, oct));
         }
-        if (coords.length > 0) byDuration.set(elementDurationTicks(child), coords);
+        if (sounded.length > 0) byDuration.set(elementDurationTicks(child), sounded);
       } else {
         for (const n of noteEls) {
           const t = n.getAttribute('tie');
           if (t === 't' || t === 'm') continue;
-          const coord = extractCoords(n);
-          if (!coord) continue;
-          const qShift = octaveQShift(staffN, tTicks);
-          const shifted = qShift !== 0 ? { q: coord.q + qShift, r: coord.r } : coord;
+          const rec = noteRecord(n);
+          if (!rec) continue;
           const durTicks = coalescedDurationTicks(n, noteById);
           const list = byDuration.get(durTicks) ?? [];
-          list.push(shifted);
+          list.push(sounding(rec, octaveShift(staffN, tTicks)));
           byDuration.set(durTicks, list);
         }
       }
@@ -948,10 +947,10 @@ function buildPlaybackCore(model: ComposerModel, startMs: number): { events: Pla
     if (voice >= model.totalVoices()) break;
   }
 
-  /* Same-instrument unison collapse. HKL now keys audio voices by a VoiceId =
-     (instrument, q, r), so DIFFERENT instruments sounding the same pitch at the
+  /* Same-instrument unison collapse. HKL keys a playback voice by a VoiceId =
+     (instrument, pitch), so DIFFERENT instruments sounding the same pitch at the
      same moment each get their OWN voice — they overlap, as intended. But two
-     voices of the SAME instrument hitting the same (q, r) at the same onset
+     voices of the SAME instrument hitting the same pitch at the same onset
      would collide on one VoiceId, so collapse those to a single note here (the
      engine would dedup them anyway; doing it up front avoids a redundant
      release+retrigger at the shared onset). Dedup is per (instrument, pitch);
@@ -968,13 +967,13 @@ function buildPlaybackCore(model: ComposerModel, startMs: number): { events: Pla
     while (g < order.length) {
       let hi = g + 1;
       while (hi < order.length && Math.abs(events[order[hi]].atMs - events[order[g]].atMs) < ONSET_EPS) hi++;
-      const claimed = new Set<string>(); /* "instrumentName\0q,r" sounding this onset */
+      const claimed = new Set<string>(); /* "instrumentName\0pitch" sounding this onset */
       for (let k = g; k < hi; k++) {
         const ev = events[order[k]];
         if (ev.notes.length === 0) continue;
         const instr = ev.instrumentName ?? '';
         const kept = ev.notes.filter((n) => {
-          const key = instr + '\0' + n.q + ',' + n.r;
+          const key = instr + '\0' + n.pitch;
           if (claimed.has(key)) return false; /* same instrument already has this pitch */
           claimed.add(key);
           return true;

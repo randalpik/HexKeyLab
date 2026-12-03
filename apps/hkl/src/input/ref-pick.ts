@@ -12,8 +12,8 @@ import { savePrefs } from '../state/persistence.js';
 import { withRefSlide } from '../effects/onRefChanged.js';
 
 /** Pick cell (q, r) as the reference note — the manual selection tier. Picking
- *  the current effective ref clears the selection instead (revealing the
- *  score-ref tier or the A3 default). Never touches the play selection.
+ *  the current effective ref clears the selection instead (revealing the A3
+ *  default). Never touches the play selection.
  *  A cell that fails validation flashes the reason and changes nothing. */
 export function pickRef(q: number, r: number): void {
   const isCurrentRef = (q === referenceNote.q && r === referenceNote.r);

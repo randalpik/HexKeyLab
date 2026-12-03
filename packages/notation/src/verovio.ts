@@ -43,7 +43,7 @@ export const VEROVIO_URL = 'https://www.verovio.org/javascript/6.3.0/verovio-too
 /* Mirrors Composer's BASE_OPTIONS svgAdditionalAttribute exactly (incl.
    note@hkl-paren-caut, which injectHejiGlyphs reads to nudge paren-cautionary
    accidentals — omitting it would render those differently). */
-const ADDITIONAL_ATTRS = ['note@data-q', 'note@data-r', 'note@color', 'note@data-light-color', 'note@hkl-paren-caut', 'rest@data-tuplet-placeholder', 'rest@visible', 'rest@data-hkl-cosmetic', 'accid@type',
+const ADDITIONAL_ATTRS = ['note@color', 'note@data-light-color', 'note@hkl-paren-caut', 'rest@data-tuplet-placeholder', 'rest@visible', 'rest@data-hkl-cosmetic', 'accid@type',
   'staff@n', 'dynam@staff', 'dynam@place', 'dir@staff', 'dir@place', 'hairpin@staff', 'hairpin@place',
   'tempo@staff', 'tempo@place', 'dynam@tstamp', 'dir@tstamp',
   'tie@startid', 'fermata@startid', 'trill@startid', 'lv@startid', 'octave@staff',
@@ -157,8 +157,8 @@ export function applyNotationTheme(container: HTMLElement | SVGElement, theme: N
   for (const note of Array.from(container.querySelectorAll('g.note'))) {
     const heads = note.querySelectorAll(':scope > g.notehead, :scope > g.notehead *');
     /* Verovio prefixes svgAdditionalAttribute names with `data-`, so the MEI
-       `data-light-color` surfaces as `data-data-light-color` in the SVG (same
-       quirk as data-q → data-data-q). Read that, with a plain fallback. The
+       `data-light-color` surfaces as `data-data-light-color` in the SVG. Read
+       that, with a plain fallback. The
        baked ink color (MEI @color) likewise surfaces as `data-color`. */
     const light = note.getAttribute('data-data-light-color') ?? note.getAttribute('data-light-color');
     const ink = note.getAttribute('data-color') ?? note.getAttribute('color');

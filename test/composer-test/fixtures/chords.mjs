@@ -12,9 +12,9 @@ const CHORD_CEG_THEN_A = `
   m.setCursor(0, 1);
   m.insertChordAtCursor({
     notes: [
-      { q: -4, r: -2, pname: 'c', accid: '', oct: 4, midi: 60, colorHex: '#888888', velocity: 80 },
-      { q:  1, r:  0, pname: 'e', accid: '', oct: 4, midi: 64, colorHex: '#888888', velocity: 80 },
-      { q:  0, r:  1, pname: 'g', accid: '', oct: 4, midi: 67, colorHex: '#888888', velocity: 80 },
+      __key({ q: -4, r: -2, pname: 'c', accid: '', oct: 4, midi: 60, colorHex: '#888888', velocity: 80 }),
+      __key({ q:  1, r:  0, pname: 'e', accid: '', oct: 4, midi: 64, colorHex: '#888888', velocity: 80 }),
+      __key({ q:  0, r:  1, pname: 'g', accid: '', oct: 4, midi: 67, colorHex: '#888888', velocity: 80 }),
     ],
     duration: '4', dots: 0,
   });
@@ -64,9 +64,9 @@ export const FIXTURES = {
     setup: `
       m.setCursor(0, 1);
       const notes = [
-        { q: -4, r: -2, pname: 'c', accid: '', oct: 4, midi: 60, colorHex: '#888888', velocity: 80 },
-        { q:  1, r:  0, pname: 'e', accid: '', oct: 4, midi: 64, colorHex: '#888888', velocity: 80 },
-        { q:  0, r:  1, pname: 'g', accid: '', oct: 4, midi: 67, colorHex: '#888888', velocity: 80 },
+        __key({ q: -4, r: -2, pname: 'c', accid: '', oct: 4, midi: 60, colorHex: '#888888', velocity: 80 }),
+        __key({ q:  1, r:  0, pname: 'e', accid: '', oct: 4, midi: 64, colorHex: '#888888', velocity: 80 }),
+        __key({ q:  0, r:  1, pname: 'g', accid: '', oct: 4, midi: 67, colorHex: '#888888', velocity: 80 }),
       ];
       m.insertChordAtCursor({ notes, duration: '4', dots: 0 });
       m.insertChordAtCursor({ notes, duration: '4', dots: 0 });
@@ -107,7 +107,7 @@ export const FIXTURES = {
     setup: `
       m.setCursor(0, 1);
       m.insertChordAtCursor({
-        notes: [{ q: 0, r: 0, pname: 'a', accid: '', oct: 3, midi: 57, colorHex: '#888888', velocity: 80 }],
+        notes: [__key({ q: 0, r: 0, pname: 'a', accid: '', oct: 3, midi: 57, colorHex: '#888888', velocity: 80 })],
         duration: '4', dots: 0,
       });
     `,
@@ -120,7 +120,7 @@ export const FIXTURES = {
     setup: `
       m.setCursor(0, 1);
       m.insertChordAtCursor({
-        notes: [{ q: 0, r: 0, pname: 'a', accid: '', oct: 3, midi: 57, colorHex: '#888888', velocity: 80 }],
+        notes: [__key({ q: 0, r: 0, pname: 'a', accid: '', oct: 3, midi: 57, colorHex: '#888888', velocity: 80 })],
         duration: '4', dots: 0,
       });
     `,
@@ -139,14 +139,14 @@ export const FIXTURES = {
       m.setCursor(0, 1);
       m.insertChordAtCursor({
         notes: [
-          { q: -4, r: -2, pname: 'c', accid: '', oct: 4, midi: 60, colorHex: '#888888', velocity: 80 },
-          { q:  1, r:  0, pname: 'e', accid: '', oct: 4, midi: 64, colorHex: '#888888', velocity: 80 },
-          { q:  0, r:  1, pname: 'g', accid: '', oct: 4, midi: 67, colorHex: '#888888', velocity: 80 },
+          __key({ q: -4, r: -2, pname: 'c', accid: '', oct: 4, midi: 60, colorHex: '#888888', velocity: 80 }),
+          __key({ q:  1, r:  0, pname: 'e', accid: '', oct: 4, midi: 64, colorHex: '#888888', velocity: 80 }),
+          __key({ q:  0, r:  1, pname: 'g', accid: '', oct: 4, midi: 67, colorHex: '#888888', velocity: 80 }),
         ],
         duration: '4', dots: 0,
       });
       window.__bridgeMock.sendHeldKeys([
-        { q: 4, r: 1, pname: 'b', accid: '', oct: 4, midi: 80, colorHex: '#aa3344', velocity: 80 },
+        __key({ q: 4, r: 1, pname: 'b', accid: '', oct: 4, midi: 80, colorHex: '#aa3344', velocity: 80 }),
       ]);
     `,
     setupKeys: [
@@ -165,15 +165,15 @@ export const FIXTURES = {
     setup: `
       m.setCursor(0, 1);
       m.insertChordAtCursor({
-        notes: [{ q: 0, r: 0, pname: 'a', accid: '', oct: 3, midi: 57, colorHex: '#888888', velocity: 80 }],
+        notes: [__key({ q: 0, r: 0, pname: 'a', accid: '', oct: 3, midi: 57, colorHex: '#888888', velocity: 80 })],
         duration: '4', dots: 0,
       });
       /* Stash the bare note's xml:id so the assertion can verify the
          original element survived under the new chord wrapper. */
       window.__test_bareNoteId = m.getDoc().querySelector('note').getAttribute('xml:id');
       window.__bridgeMock.sendHeldKeys([
-        { q: 1, r: 0, pname: 'e', accid: '', oct: 4, midi: 61, colorHex: '#aa3344', velocity: 80 },
-        { q: 0, r: 1, pname: 'g', accid: '', oct: 4, midi: 64, colorHex: '#44aa33', velocity: 80 },
+        __key({ q: 1, r: 0, pname: 'e', accid: '', oct: 4, midi: 61, colorHex: '#aa3344', velocity: 80 }),
+        __key({ q: 0, r: 1, pname: 'g', accid: '', oct: 4, midi: 64, colorHex: '#44aa33', velocity: 80 }),
       ]);
     `,
     setupKeys: [
@@ -189,14 +189,14 @@ export const FIXTURES = {
       m.setCursor(0, 1);
       m.insertChordAtCursor({
         notes: [
-          { q: -4, r: -2, pname: 'c', accid: '', oct: 4, midi: 60, colorHex: '#888888', velocity: 80 },
-          { q:  1, r:  0, pname: 'e', accid: '', oct: 4, midi: 64, colorHex: '#888888', velocity: 80 },
-          { q:  0, r:  1, pname: 'g', accid: '', oct: 4, midi: 67, colorHex: '#888888', velocity: 80 },
+          __key({ q: -4, r: -2, pname: 'c', accid: '', oct: 4, midi: 60, colorHex: '#888888', velocity: 80 }),
+          __key({ q:  1, r:  0, pname: 'e', accid: '', oct: 4, midi: 64, colorHex: '#888888', velocity: 80 }),
+          __key({ q:  0, r:  1, pname: 'g', accid: '', oct: 4, midi: 67, colorHex: '#888888', velocity: 80 }),
         ],
         duration: '4', dots: 0,
       });
       window.__bridgeMock.sendHeldKeys([
-        { q: -4, r: -2, pname: 'c', accid: '', oct: 4, midi: 60, colorHex: '#888888', velocity: 80 },
+        __key({ q: -4, r: -2, pname: 'c', accid: '', oct: 4, midi: 60, colorHex: '#888888', velocity: 80 }),
       ]);
     `,
     setupKeys: [
@@ -214,8 +214,8 @@ export const FIXTURES = {
       m.setCursor(0, 1);
       m.insertChordAtCursor({
         notes: [
-          { q: -4, r: -2, pname: 'c', accid: '', oct: 4, midi: 60, colorHex: '#888888', velocity: 80 },
-          { q:  1, r:  0, pname: 'e', accid: '', oct: 4, midi: 64, colorHex: '#888888', velocity: 80 },
+          __key({ q: -4, r: -2, pname: 'c', accid: '', oct: 4, midi: 60, colorHex: '#888888', velocity: 80 }),
+          __key({ q:  1, r:  0, pname: 'e', accid: '', oct: 4, midi: 64, colorHex: '#888888', velocity: 80 }),
         ],
         duration: '4', dots: 0,
       });
@@ -321,11 +321,11 @@ export const ASSERTIONS = {
            at noteIndex 0 in the resorted chord (since C is now the lowest
            letter regardless of spelling). */
         const target = notes.find(n =>
-          n.getAttribute('data-q') === '3' && n.getAttribute('data-r') === '-6');
+          String(__cell(n).q) === '3' && String(__cell(n).r) === '-6');
         return target
           ? { ok: true }
           : { ok: false, detail: 'transposed note not found; notes=' +
-              notes.map(n => '(' + n.getAttribute('data-q') + ',' + n.getAttribute('data-r') + ')').join(',') };
+              notes.map(n => '(' + String(__cell(n).q) + ',' + String(__cell(n).r) + ')').join(',') };
       })()` },
     { name: 'all three notes still in chord post-transpose',
       expr: `(() => {
@@ -346,7 +346,7 @@ export const ASSERTIONS = {
         const n = notes[0];
         if (n.parentElement?.localName !== 'layer')
           return { ok: false, detail: 'note not bare; parent=' + n.parentElement?.localName };
-        const q = n.getAttribute('data-q'), r = n.getAttribute('data-r');
+        const q = String(__cell(n).q), r = String(__cell(n).r);
         return (q === '-7' && r === '4')
           ? { ok: true }
           : { ok: false, detail: '(q,r)=(' + q + ',' + r + ')' };
@@ -422,7 +422,7 @@ export const ASSERTIONS = {
         const chord = m.getDoc().querySelector('chord');
         const notes = Array.from(chord.children).filter(c => c.localName === 'note');
         const last = notes[notes.length - 1];
-        const q = last.getAttribute('data-q'), r = last.getAttribute('data-r');
+        const q = String(__cell(last).q), r = String(__cell(last).r);
         return (q === '4' && r === '1')
           ? { ok: true }
           : { ok: false, detail: 'last note (q,r)=(' + q + ',' + r + ')' };
@@ -445,7 +445,7 @@ export const ASSERTIONS = {
         const allNotes = Array.from(window.__hkl_composer.model.getDoc().querySelectorAll('note'));
         const note = allNotes.find(n => n.getAttribute('xml:id') === sel.noteId);
         if (!note) return { ok: false, detail: 'sel.noteId not found' };
-        const q = note.getAttribute('data-q'), r = note.getAttribute('data-r');
+        const q = String(__cell(note).q), r = String(__cell(note).r);
         return (q === '4' && r === '1')
           ? { ok: true }
           : { ok: false, detail: 'sel note (q,r)=(' + q + ',' + r + ')' };
@@ -500,7 +500,7 @@ export const ASSERTIONS = {
         const allNotes = Array.from(window.__hkl_composer.model.getDoc().querySelectorAll('note'));
         const note = allNotes.find(n => n.getAttribute('xml:id') === sel.noteId);
         if (!note) return { ok: false, detail: 'sel.noteId not found' };
-        const q = note.getAttribute('data-q'), r = note.getAttribute('data-r');
+        const q = String(__cell(note).q), r = String(__cell(note).r);
         return (q === '1' && r === '0')
           ? { ok: true }
           : { ok: false, detail: 'sel note (q,r)=(' + q + ',' + r + ')' };
@@ -521,7 +521,7 @@ export const ASSERTIONS = {
         const m = window.__hkl_composer.model;
         const chord = m.getDoc().querySelector('chord');
         const notes = Array.from(chord.children).filter(c => c.localName === 'note');
-        const keys = notes.map(n => n.getAttribute('data-q') + ',' + n.getAttribute('data-r'));
+        const keys = notes.map(n => String(__cell(n).q) + ',' + String(__cell(n).r));
         const dups = keys.filter((k, i) => keys.indexOf(k) !== i);
         return dups.length === 0
           ? { ok: true }
@@ -543,7 +543,7 @@ export const ASSERTIONS = {
         const notes = Array.from(m.getDoc().querySelectorAll('note'));
         if (notes.length !== 1) return { ok: false, detail: 'expected 1 note, got ' + notes.length };
         const n = notes[0];
-        const q = n.getAttribute('data-q'), r = n.getAttribute('data-r');
+        const q = String(__cell(n).q), r = String(__cell(n).r);
         return (q === '1' && r === '0')
           ? { ok: true }
           : { ok: false, detail: '(q,r)=(' + q + ',' + r + ')' };

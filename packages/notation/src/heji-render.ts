@@ -5,9 +5,10 @@
 // glyph.num path in 6.x) and collapses repeated same-token <accid> children
 // onto one slot, so it can't stack accidentals past ±3 either. This module
 // works around both with a two-step transform, applied ONLY on the render path
-// (never to the saved/.hkc doc — (q, r) stays the source of truth):
+// (never to the saved/.hkc doc — the note's record and spelling stay the
+// source of truth, note-record.ts):
 //
-//   1. transformDocForHeji(doc, mode, mapping, banded, hejiEnabled): for each note whose label
+//   1. transformDocForHeji(doc, hejiEnabled): for each note whose label
 //      needs more than Verovio can draw natively (any syntonic arrow, any
 //      septimal hook, or |alter| > 3), replace its single @accid with a row of
 //      DISTINCT placeholder <accid> children. Distinct tokens force Verovio to
@@ -22,10 +23,9 @@
 // commas are left untouched — Verovio draws them natively (and with the global
 // font:'Bravura' option they match the injected glyphs).
 
-import { hejiChain, hejiCommasFor, type HejiGlyphFamily } from '@hkl/shared/heji.js';
-import type { TuningMode } from '@hkl/shared/freq.js';
-import type { Mapping } from '@hkl/shared/mapping.js';
+import { hejiChain, hejiCommasOfRecord, type HejiCommas, type HejiGlyphFamily } from '@hkl/shared/heji.js';
 import { noteAlter } from './accidentals.js';
+import { noteRecord, noteFifth } from './note-record.js';
 
 const MEI_NS = 'http://www.music-encoding.org/ns/mei';
 const SVG_NS = 'http://www.w3.org/2000/svg';
@@ -106,33 +106,26 @@ function needsInjection(alter: number, syn5: number, sept7: number): boolean {
   return syn5 !== 0 || sept7 !== 0 || Math.abs(alter) > 3;
 }
 
-/** The anchor (Syntonic / Polysyntonic home band; the key's band unbanded) a
- *  render-MEI note sounds and is spelled under: its render-only `data-anchor`
- *  (stamped per measure from the key by Composer where the layout reads it,
- *  written by buildChordMei for HKL's inset). Absent → 0, which banded layouts
- *  other than S/Y ignore. */
-export function noteAnchor(note: Element): number {
-  const a = note.getAttribute('data-anchor');
-  return a === null ? 0 : parseInt(a, 10);
+/** The comma arrows and hooks of a note: its record against its spelling
+ *  (`hejiCommasOfRecord`). None for an Equal note, for a note with no record
+ *  or spelling, and for a record its spelling cannot reach by commas. */
+export function noteCommas(note: Element): HejiCommas {
+  const rec = noteRecord(note), fifth = noteFifth(note);
+  return (rec && fifth !== null ? hejiCommasOfRecord(rec, fifth) : null) ?? { syn5: 0, sept7: 0 };
 }
 
 /** Step 1 — rewrite notes needing injection into tagged placeholder rows.
  *  Operates on the render clone AFTER the visible @accid has been set (so only
  *  notes with a visible @accid are touched). Idempotent. */
-export function transformDocForHeji(doc: Document, mode: TuningMode, mapping: Mapping, banded: boolean, hejiEnabled: boolean): void {
+export function transformDocForHeji(doc: Document, hejiEnabled: boolean): void {
   for (const note of Array.from(doc.querySelectorAll('note'))) {
     /* Visible accidental can live either as the @accid attribute OR as an
        <accid> child element (the latter is how paren-cautionary marks are
        encoded, via @enclose="paren" on the child). Check both forms. */
     const childAccid = Array.from(note.children).find((c) => c.localName === 'accid' && c.hasAttribute('accid')) as Element | undefined;
     if (!note.hasAttribute('accid') && !childAccid) continue;
-    const alter = noteAlter(note, mapping, noteAnchor(note), banded);
-    const qs = note.getAttribute('data-q');
-    const rs = note.getAttribute('data-r');
-    const hasCoord = qs !== null && rs !== null;
-    const { syn5, sept7 } = (hejiEnabled && hasCoord)
-      ? hejiCommasFor(mode, parseInt(qs!, 10), parseInt(rs!, 10), mapping, noteAnchor(note), banded)
-      : { syn5: 0, sept7: 0 };
+    const alter = noteAlter(note);
+    const { syn5, sept7 } = hejiEnabled ? noteCommas(note) : { syn5: 0, sept7: 0 };
     if (!needsInjection(alter, syn5, sept7)) continue;
 
     const glyphs = hejiChain(alter, syn5, sept7); // visual left-to-right

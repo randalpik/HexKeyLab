@@ -13,7 +13,7 @@ export const FIXTURES = {
     setup: `
       /* Distinct pitches per instrument (q,r differ) so this exercises
          instrument-NAME tagging, not the same-pitch conflict resolution. */
-      const N = (q, r, oct, midi) => ({ q, r, pname: 'a', accid: '', oct, midi, colorHex: '#888', velocity: 80 });
+      const N = (q, r, oct, midi) => (__key({ q, r, pname: 'a', accid: '', oct, midi, colorHex: '#888', velocity: 80 }));
       m.addInstrument({ name: 'Violin', staffCount: 1 });
       m.setVoice(1); m.setCursor(0, 1); m.insertChordAtCursor({ notes: [N(0, 0, 4, 69)], duration: '4', dots: 0 });
       m.setVoice(5); m.setCursor(0, 5); m.insertChordAtCursor({ notes: [N(0, 1, 5, 81)], duration: '4', dots: 0 });
@@ -37,8 +37,8 @@ export const FIXTURES = {
   instr_reorder: {
     setup: `
       m.addInstrument({ name: 'Violin', staffCount: 1 });
-      m.setVoice(1); m.setCursor(0, 1); m.insertChordAtCursor({ notes: [{ q: 0, r: 0, pname: 'c', accid: '', oct: 3, midi: 48, colorHex: '#888', velocity: 80 }], duration: '4', dots: 0 });
-      m.setVoice(5); m.setCursor(0, 5); m.insertChordAtCursor({ notes: [{ q: 0, r: 0, pname: 'c', accid: '', oct: 6, midi: 84, colorHex: '#888', velocity: 80 }], duration: '4', dots: 0 });
+      m.setVoice(1); m.setCursor(0, 1); m.insertChordAtCursor({ notes: [__key({ q: 0, r: 0, pname: 'c', accid: '', oct: 3, midi: 48, colorHex: '#888', velocity: 80 })], duration: '4', dots: 0 });
+      m.setVoice(5); m.setCursor(0, 5); m.insertChordAtCursor({ notes: [__key({ q: 0, r: 0, pname: 'c', accid: '', oct: 6, midi: 84, colorHex: '#888', velocity: 80 })], duration: '4', dots: 0 });
       m.reorderInstruments([1, 0]);
       m.setVoice(1); m.setCursor(0, 1);
       r();
@@ -70,7 +70,7 @@ export const FIXTURES = {
      FIXTURE_ASSERTIONS via buildPlayback. */
   instr_crossInstrument_samePitchOverlap: {
     setup: `
-      const N = { q: 0, r: 0, pname: 'a', accid: '', oct: 4, midi: 69, colorHex: '#888', velocity: 80 };
+      const N = __key({ q: 0, r: 0, pname: 'a', accid: '', oct: 4, midi: 69, colorHex: '#888', velocity: 80 });
       m.addInstrument({ name: 'Violin', staffCount: 1 });
       m.setVoice(1); m.setCursor(0, 1); m.insertChordAtCursor({ notes: [N], duration: '4', dots: 0 });
       m.setVoice(5); m.setCursor(0, 5); m.insertChordAtCursor({ notes: [N], duration: '4', dots: 0 });
@@ -84,7 +84,7 @@ export const FIXTURES = {
      events keeps the note. (Complements the cross-instrument overlap above.) */
   instr_sameInstrument_unisonCollapses: {
     setup: `
-      const N = { q: 0, r: 0, pname: 'a', accid: '', oct: 4, midi: 69, colorHex: '#888', velocity: 80 };
+      const N = __key({ q: 0, r: 0, pname: 'a', accid: '', oct: 4, midi: 69, colorHex: '#888', velocity: 80 });
       m.addInstrument({ name: 'Violin', staffCount: 1 });
       m.setVoice(5); m.setCursor(0); m.insertChordAtCursor({ notes: [N], duration: '4', dots: 0 });
       m.setVoice(6); m.setCursor(0); m.insertChordAtCursor({ notes: [N], duration: '4', dots: 0 });
@@ -97,7 +97,7 @@ export const FIXTURES = {
      and the placeholder budget holds across 8 voices / 4 staves. */
   instr_two_grand_staves: {
     setup: `
-      const N = { q: 0, r: 0, pname: 'a', accid: '', oct: 4, midi: 69, colorHex: '#888', velocity: 80 };
+      const N = __key({ q: 0, r: 0, pname: 'a', accid: '', oct: 4, midi: 69, colorHex: '#888', velocity: 80 });
       m.addInstrument({ name: 'Organ', staffCount: 2 });
       m.setVoice(1); m.setCursor(0, 1); m.insertChordAtCursor({ notes: [N], duration: '4', dots: 0 });
       m.setVoice(7); m.setCursor(0, 7); m.insertChordAtCursor({ notes: [N], duration: '4', dots: 0 });
@@ -109,7 +109,7 @@ export const FIXTURES = {
      notehead (the render clone drops @color; the live doc keeps it). */
   instr_ignore_color: {
     setup: `
-      const N = { q: 0, r: 0, pname: 'a', accid: '', oct: 4, midi: 69, colorHex: '#cc0000', velocity: 80 };
+      const N = __key({ q: 0, r: 0, pname: 'a', accid: '', oct: 4, midi: 69, colorHex: '#cc0000', velocity: 80 });
       m.setVoice(1); m.setCursor(0, 1); m.insertChordAtCursor({ notes: [N], duration: '4', dots: 0 });
       m.setIgnoreColor(true);
       m.setVoice(1); m.setCursor(0, 1);
@@ -122,7 +122,7 @@ export const FIXTURES = {
      parks in the violin's voice. */
   instr_single_part_view: {
     setup: `
-      const N = (q, r, oct, midi) => ({ q, r, pname: 'a', accid: '', oct, midi, colorHex: '#888', velocity: 80 });
+      const N = (q, r, oct, midi) => (__key({ q, r, pname: 'a', accid: '', oct, midi, colorHex: '#888', velocity: 80 }));
       m.addInstrument({ name: 'Violin', staffCount: 1 });
       m.setVoice(1); m.setCursor(0, 1); m.insertChordAtCursor({ notes: [N(0, 0, 4, 69)], duration: '4', dots: 0 });
       m.setVoice(5); m.setCursor(0, 5); m.insertChordAtCursor({ notes: [N(0, 1, 5, 81)], duration: '4', dots: 0 });
@@ -142,7 +142,7 @@ export const FIXTURES = {
      notes: beats 1-2 pizz, beats 3-4 arco. */
   instr_pizz_arco: {
     setup: `
-      const N = (q, r, oct, midi) => ({ q, r, pname: 'a', accid: '', oct, midi, colorHex: '#888', velocity: 80 });
+      const N = (q, r, oct, midi) => (__key({ q, r, pname: 'a', accid: '', oct, midi, colorHex: '#888', velocity: 80 }));
       m.addInstrument({ name: 'Violin', staffCount: 1 });
       /* Piano at a low, distinct cell so it never collides with the violin. */
       m.setVoice(1); m.setCursor(0, 1); m.insertChordAtCursor({ notes: [N(0, -1, 3, 53)], duration: '4', dots: 0 });
@@ -161,7 +161,7 @@ export const FIXTURES = {
   instr_string_harmonic: {
     setup: `
       m.setCursor(0, 1);
-      m.insertChordAtCursor({ notes: [{ q: 0, r: 0, pname: 'a', accid: '', oct: 4, midi: 69, colorHex: '#888', velocity: 80 }], duration: '4', dots: 0 });
+      m.insertChordAtCursor({ notes: [__key({ q: 0, r: 0, pname: 'a', accid: '', oct: 4, midi: 69, colorHex: '#888', velocity: 80 })], duration: '4', dots: 0 });
       m.setCursor(1, 1);  /* park on the note */
       document.dispatchEvent(new KeyboardEvent('keydown', { key: 'h', altKey: true, bubbles: true }));
     `,
@@ -173,8 +173,8 @@ export const FIXTURES = {
     setup: `
       m.setCursor(0, 1);
       m.insertChordAtCursor({ notes: [
-        { q: 0, r: 0, pname: 'c', accid: '', oct: 4, midi: 60, colorHex: '#888', velocity: 80 },
-        { q: 1, r: 0, pname: 'e', accid: '', oct: 4, midi: 64, colorHex: '#888', velocity: 80 },
+        __key({ q: 0, r: 0, pname: 'c', accid: '', oct: 4, midi: 60, colorHex: '#888', velocity: 80 }),
+        __key({ q: 1, r: 0, pname: 'e', accid: '', oct: 4, midi: 64, colorHex: '#888', velocity: 80 }),
       ], duration: '4', dots: 0 });
       m.setCursor(1, 1);
       document.dispatchEvent(new KeyboardEvent('keydown', { key: 'h', altKey: true, bubbles: true }));
@@ -186,7 +186,7 @@ export const FIXTURES = {
      violin whose major-third pitch carries a syntonic comma arrow). */
   instr_pdf_split_view: {
     setup: `
-      const N = (q, r, oct, midi) => ({ q, r, pname: 'a', accid: '', oct, midi, colorHex: '#888', velocity: 80 });
+      const N = (q, r, oct, midi) => (__key({ q, r, pname: 'a', accid: '', oct, midi, colorHex: '#888', velocity: 80 }));
       m.addInstrument({ name: 'Violin', staffCount: 1 });
       m.setVoice(1); m.setCursor(0, 1); m.insertChordAtCursor({ notes: [N(0, 0, 4, 69)], duration: '4', dots: 0 });
       m.setVoice(5); m.setCursor(0, 5); m.insertChordAtCursor({ notes: [N(1, 0, 5, 85)], duration: '4', dots: 0 });
@@ -209,9 +209,9 @@ export const FIXTURES = {
     setup: `
       m.setCursor(0, 1);
       m.insertChordAtCursor({ notes: [
-        { q: 0, r: 0, pname: 'c', accid: '', oct: 4, midi: 60, colorHex: '#888', velocity: 80 },
-        { q: 1, r: 0, pname: 'e', accid: '', oct: 4, midi: 64, colorHex: '#888', velocity: 80 },
-        { q: 0, r: 1, pname: 'g', accid: '', oct: 4, midi: 67, colorHex: '#888', velocity: 80 },
+        __key({ q: 0, r: 0, pname: 'c', accid: '', oct: 4, midi: 60, colorHex: '#888', velocity: 80 }),
+        __key({ q: 1, r: 0, pname: 'e', accid: '', oct: 4, midi: 64, colorHex: '#888', velocity: 80 }),
+        __key({ q: 0, r: 1, pname: 'g', accid: '', oct: 4, midi: 67, colorHex: '#888', velocity: 80 }),
       ], duration: '4', dots: 0 });
       m.setCursor(1, 1);
       document.dispatchEvent(new KeyboardEvent('keydown', { key: 'h', altKey: true, bubbles: true }));
@@ -222,7 +222,7 @@ export const FIXTURES = {
      violin's GLOBAL staff @n (3), not clamped to the old 1|2 grand-staff. */
   instr_multi_selection: {
     setup: `
-      const N = (q, r, oct, midi) => ({ q, r, pname: 'a', accid: '', oct, midi, colorHex: '#888', velocity: 80 });
+      const N = (q, r, oct, midi) => (__key({ q, r, pname: 'a', accid: '', oct, midi, colorHex: '#888', velocity: 80 }));
       m.addInstrument({ name: 'Violin', staffCount: 1 });
       m.setVoice(5); m.setCursor(0, 5); m.insertChordAtCursor({ notes: [N(0, 1, 5, 81)], duration: '4', dots: 0 });
       m.setVoice(5); m.setCursor(0, 5);
@@ -280,7 +280,7 @@ export const ASSERTIONS = {
         const evs = h.buildPlayback(h.model);
         const v1 = evs.find(e => e.voice === 1);
         const v5 = evs.find(e => e.voice === 5);
-        const has00 = (e) => e && e.notes.length === 1 && e.notes[0].q === 0 && e.notes[0].r === 0;
+        const has00 = (e) => e && e.notes.length === 1 && __cell(e.notes[0]).q === 0 && __cell(e.notes[0]).r === 0;
         if (!has00(v1)) return { ok: false, detail: 'piano notes=' + JSON.stringify(v1 && v1.notes) };
         if (!has00(v5)) return { ok: false, detail: 'violin notes=' + JSON.stringify(v5 && v5.notes) + ' (expected kept, not dropped)' };
         if (v1.instrumentName === v5.instrumentName)
@@ -416,7 +416,7 @@ export const ASSERTIONS = {
         if (slot.getAttribute('data-hkl-harmonic') !== 'true')
           return { ok: false, detail: 'no data-hkl-harmonic' };
         const ev = h.buildPlayback(m).find(e => e.notes.length > 0);
-        if (!ev || ev.notes[0].q !== 3 || ev.notes[0].r !== 0)
+        if (!ev || __cell(ev.notes[0]).q !== 3 || __cell(ev.notes[0]).r !== 0)
           return { ok: false, detail: 'sounded=' + JSON.stringify(ev && ev.notes) + ' (expected q3,r0)' };
         return { ok: true };
       })()` },
@@ -431,7 +431,7 @@ export const ASSERTIONS = {
         if (dia.length !== 1 || dia[0].getAttribute('pname') !== 'e')
           return { ok: false, detail: 'diamond notes=' + dia.map(n => n.getAttribute('pname')).join(',') };
         const ev = h.buildPlayback(m).find(e => e.notes.length > 0);
-        if (!ev || ev.notes.length !== 1 || ev.notes[0].q !== 6 || ev.notes[0].r !== 1)
+        if (!ev || ev.notes.length !== 1 || __cell(ev.notes[0]).q !== 6 || __cell(ev.notes[0]).r !== 1)
           return { ok: false, detail: 'sounded=' + JSON.stringify(ev && ev.notes) + ' (expected one note q6,r1)' };
         return { ok: true };
       })()` },
@@ -479,7 +479,7 @@ export const ASSERTIONS = {
           return { ok: false, detail: 'diamond not void: head.fill=' + diamonds[0].getAttribute('head.fill') };
         const ev = h.buildPlayback(m).find(e => e.notes.length > 0);
         if (!ev) return { ok: false, detail: 'no sounding event (chord went silent!)' };
-        const set = ev.notes.map(n => n.q + ',' + n.r).sort().join(' | ');
+        const set = ev.notes.map(n => __cell(n).q + ',' + __cell(n).r).sort().join(' | ');
         /* C=(0,0) written + G harmonic G=(0,1)->+oct=(3,1); E=(1,0) reference dropped. */
         if (set !== '0,0 | 3,1') return { ok: false, detail: 'sounded=' + set + ' (expected 0,0 | 3,1)' };
         return { ok: true };

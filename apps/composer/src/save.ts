@@ -1,5 +1,5 @@
 // File I/O for Composer:
-//   - .hkc save/load (canonical MEI with HKL data-q/data-r attrs)
+//   - .hkc save/load (canonical MEI with each note's record in data-* attrs)
 //   - .musicxml export (one-way, lossy — colors and lattice tags preserved
 //     where the spec allows; advanced markings like dynamics aren't emitted
 //     because the model doesn't carry them yet).
@@ -131,8 +131,6 @@ interface XmlNoteSpec {
   alter: number;
   octave: number;
   color?: string;
-  q?: number;
-  r?: number;
   tieStart: boolean;
   tieStop: boolean;
   /** MEI xml:id — what note-anchored control events (slurs, fermatas, trills,
@@ -284,8 +282,6 @@ function readNote(node: Element, alterOf: AlterOf): XmlNoteSpec {
      the actual pitch as a signed integer. */
   const alter = alterOf(node);
   const color = node.getAttribute('color') ?? undefined;
-  const qStr = node.getAttribute('data-q');
-  const rStr = node.getAttribute('data-r');
   const ties = readTieFlags(node);
   const headShape = node.getAttribute('head.shape') ?? undefined;
   return {
@@ -293,8 +289,6 @@ function readNote(node: Element, alterOf: AlterOf): XmlNoteSpec {
     alter,
     octave: oct,
     color,
-    q: qStr !== null ? parseInt(qStr, 10) : undefined,
-    r: rStr !== null ? parseInt(rStr, 10) : undefined,
     tieStart: ties.tieStart,
     tieStop: ties.tieStop,
     id: node.getAttribute('xml:id') ?? undefined,
@@ -364,11 +358,10 @@ function eventFromSlot(
 }
 
 function gatherEventsFromDoc(doc: Document, divisions: number, model: ComposerModel): XmlNoteEvent[] {
-  /* Derives from (q, r) via noteAlter, spelled under the note's measure anchor,
-     so any magnitude (incl. >±3 stacks) exports correctly; falls back to the
-     @accid token for coordinate-less notes. */
-  const { mapping, banded } = model.getLayoutReq();
-  const alterOf: AlterOf = (n) => noteAlter(n, mapping, model.anchorOfNote(n, mapping), banded);
+  /* The note's stored spelling (noteAlter), so any magnitude (incl. >±3
+     stacks) exports correctly; falls back to the @accid token for a note
+     without one. */
+  const alterOf: AlterOf = noteAlter;
   const out: XmlNoteEvent[] = [];
   const measures = Array.from(doc.querySelectorAll('measure'));
   const totalVoices = model.totalVoices();

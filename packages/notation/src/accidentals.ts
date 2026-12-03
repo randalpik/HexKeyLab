@@ -1,7 +1,7 @@
 // Pure accidental helpers shared between HKL Composer's notation pipeline and
 // HKL's live-chord staff inset. No MEI-document or measure-context logic lives
 // here (that stays Composer-side in notation/accidental-display.ts) — only the
-// token<->integer conversions and the (q, r)-derived true alteration.
+// token<->integer conversions and the true alteration from the stored spelling.
 //
 // Count-form accidental string (HKL bridge format):
 //   ''     no accidental         'n'     explicit natural sign
@@ -9,8 +9,7 @@
 //   'ss'   +2     'ff'   -2
 //   'sss'  +3     'fff'  -3
 
-import { noteName, parseNote, accToVal } from '@hkl/shared/notes.js';
-import type { Mapping } from '@hkl/shared/mapping.js';
+import { noteFifth, alterOfFifth } from './note-record.js';
 
 /** Convert a single MEI accidental token to signed integer alteration. */
 export function alterFromToken(t: string): number {
@@ -63,22 +62,12 @@ export function gesturalTokenFromAlter(alter: number): string | null {
   return t === 'x' ? 'ss' : t;
 }
 
-/** True alteration for a note, derived from its lattice coordinate (q, r) —
- *  in the score's `mapping` frame, spelled under `anchor` / `banded` (see
- *  noteName) — so any magnitude is represented (the @accid token caps at ±3).
- *  Falls back to the @accid token when no coordinate is present (e.g.
- *  MusicXML-imported notes). */
-export function noteAlter(note: Element, mapping: Mapping, anchor: number, banded: boolean): number {
-  const qs = note.getAttribute('data-q');
-  const rs = note.getAttribute('data-r');
-  if (qs !== null && rs !== null) {
-    const q = parseInt(qs, 10);
-    const r = parseInt(rs, 10);
-    if (Number.isFinite(q) && Number.isFinite(r)) {
-      return accToVal(parseNote(noteName(q, r, mapping, anchor, banded)).acc);
-    }
-  }
-  return getNoteAlter(note);
+/** True alteration of a note, from its place on the line of fifths
+ *  (`data-fifth`), so any magnitude is represented: the @accid token caps at
+ *  ±3. Falls back to the token on a note with no stored spelling. */
+export function noteAlter(note: Element): number {
+  const fifth = noteFifth(note);
+  return fifth === null ? getNoteAlter(note) : alterOfFifth(fifth);
 }
 
 /** Net alteration on a note, reading from @accid then @accid.ges. */

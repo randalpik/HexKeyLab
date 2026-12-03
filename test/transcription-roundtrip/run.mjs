@@ -8,7 +8,7 @@
 //      does (model.replaceDocument, which runs normalizeTies + normalizePlaceholders)
 //      and assert the structural invariants a hand-edited score must satisfy.
 //
-// This is the regression guard for the emitter's measure/tie/coord assembly and
+// This is the regression guard for the emitter's measure/tie/note-record assembly and
 // for the Composer-side import — neither is covered by the keystroke-driven
 // Composer suite. Requires the dev proxy running (`pnpm dev`) at
 // http://localhost:5170.
@@ -19,6 +19,9 @@ import { launchChromium, newTabWsUrl } from '../composer-test/lib/chromium.mjs';
 import { openPage } from '../composer-test/lib/cdp.mjs';
 import { INJECT_LIB } from '../composer-test/lib/runner-core.mjs';
 import { isolatedHklUrl } from '../composer-test/lib/private-relay.mjs';
+import { fileURLToPath } from 'node:url';
+
+const REPO_ROOT = fileURLToPath(new URL('../..', import.meta.url)).replace(/\/$/, '');
 
 const BASE = process.env.HKL_URL ?? 'http://localhost:5170';
 const WAIT_MS = Number(process.env.WAIT_MS ?? 2500);
@@ -27,8 +30,9 @@ const WAIT_MS = Number(process.env.WAIT_MS ?? 2500);
    across a bar line (→ a tie), and a trailing rest. bpmHint pins the tempo so
    the DP result is stable run-to-run. */
 /* mapping: the recording's layout; at: Euler (q, r) → that layout's cell (Janko
-   (2q + 3r, r), Randal (q + 3r, −r): the same note). A recording comes out in its
-   own mapping, at the cells it was played on. */
+   (2q + 3r, r), Randal (q + 3r, −r): the same note). A recording comes out as the
+   pitches its keys sounded in its own layout, a custom one included, each note
+   naming that layout as its state. */
 const BUILD_AND_TRANSCRIBE = (mapping = 'euler', at = '(q, r) => [q, r]') => `
 (() => {
   const snapshot = { tuning:'5', septimalEnabled:false, equalEnabled:false,
@@ -65,13 +69,14 @@ function assertExpr(hkc) {
     if (doc.querySelector('parsererror')) return { ok:false, stage:'parse', detail:'parsererror' };
     const notes = Array.from(doc.querySelectorAll('note'));
     const missingCoord = notes.filter((n) =>
-      !n.hasAttribute('data-q') || !n.hasAttribute('data-r') || !n.hasAttribute('color')).length;
+      !n.hasAttribute('data-pitch') || !n.hasAttribute('data-fifth') || !n.hasAttribute('data-layout') || !n.hasAttribute('color')).length;
+    const leftoverCells = notes.filter((n) => n.hasAttribute('data-q') || n.hasAttribute('data-r')).length;
     const tieCount = notes.filter((n) => n.getAttribute('tie')).length;
     const orphan = window.__test.assertNoTieOrphans();
     const ph = window.__test.assertPlaceholderInvariant
       ? window.__test.assertPlaceholderInvariant() : { ok:true };
-    /* Origin spot-check: A3 = (q=0, r=0) must spell as pname 'a', octave 3. */
-    const origin = doc.querySelector('note[data-q="0"][data-r="0"]');
+    /* Origin spot-check: A3 (the pitch 1/1, "0,0,0,0") must spell as pname 'a', octave 3. */
+    const origin = doc.querySelector('note[data-pitch="0,0,0,0"]');
     const originOk = origin
       ? (origin.getAttribute('pname') === 'a' && origin.getAttribute('oct') === '3') : null;
     /* Round-trip stability via the suite's helper (placeholder xml:ids are
@@ -81,7 +86,7 @@ function assertExpr(hkc) {
       ok:true,
       measures: doc.querySelectorAll('measure').length,
       noteCount: notes.length,
-      missingCoord, tieCount, orphan, ph, originOk,
+      missingCoord, leftoverCells, tieCount, orphan, ph, originOk,
       roundtripStable: rt.ok,
     };
   })()
@@ -106,8 +111,8 @@ async function main() {
       await browser.stop();
       process.exit(1);
     }
-    if (!hkc.includes('<measure') || !hkc.includes('data-q')) {
-      console.error('FAIL — emitted .hkc missing <measure>/data-q');
+    if (!hkc.includes('<measure') || !hkc.includes('data-pitch')) {
+      console.error('FAIL — emitted .hkc missing <measure>/data-pitch');
       console.error(hkc.slice(0, 500));
       await browser.stop();
       process.exit(1);
@@ -117,6 +122,20 @@ async function main() {
     const cmpCdp = await openPage(await newTabWsUrl(browser.port), BASE + '/composer/', { waitMs: WAIT_MS });
     await cmpCdp.evalJSON(INJECT_LIB);
     const r = await cmpCdp.evalJSON(assertExpr(hkc));
+    /* What each recorded key sounds, from the shared record module itself (not the
+       emitter's note builder): [pitch, inverted] per Euler cell of the recording,
+       for each layout. */
+    const EULER_CELLS = [[0, 1], [0, -1], [0, 0], [1, 0], [-1, 1]];
+    const expected = await cmpCdp.evalJSON(`(async () => {
+      const rec = await import('/composer/@fs' + ${JSON.stringify(REPO_ROOT)} + '/packages/shared/src/record.ts');
+      const out = {};
+      for (const [mapping, at] of [['euler', (q, r) => [q, r]], ['janko', (q, r) => [2 * q + 3 * r, r]], ['randal', (q, r) => [q + 3 * r, -r]],
+        ['6:-2', (q, r) => [2 * q - 2 * r, r]], ['12:0:i', (q, r) => [4 * q + 12 * r, -r]]]) {
+        out[mapping] = ${JSON.stringify(EULER_CELLS)}.map(([q, r]) => { const [a, b] = at(q, r);
+          const x = rec.recordAt(a, b, { mode: '5', mapping, anchor: 0, banded: true }); return rec.pitchKey(x) + (x.invert ? '|1' : '|'); });
+      }
+      return out;
+    })()`);
     cmpCdp.close();
 
     const checks = [];
@@ -129,34 +148,43 @@ async function main() {
     check('replaceDocument + parse', r.ok === true, r.stage + ': ' + (r.detail ?? ''));
     if (r.ok) {
       check('measure count ≥ 2', r.measures >= 2, 'got ' + r.measures);
-      check('all notes carry data-q/data-r/color', r.missingCoord === 0, r.missingCoord + ' missing');
+      check('all notes carry data-pitch/data-fifth/data-layout/color', r.missingCoord === 0, r.missingCoord + ' missing');
+      check('no note carries a lattice cell', r.leftoverCells === 0, r.leftoverCells + ' with data-q/data-r');
       check('no tie orphans', r.orphan && r.orphan.ok, r.orphan && r.orphan.detail);
       check('placeholder invariant', r.ph && r.ph.ok, r.ph && r.ph.detail);
-      check('origin (0,0) spells A3', r.originOk !== false, 'origin note mis-spelled');
+      check('origin (the pitch 0,0,0,0) spells A3', r.originOk === true, r.originOk === null ? 'no note at the origin pitch' : 'origin note mis-spelled');
       check('serialize round-trip stable', r.roundtripStable === true, 'serialize drift');
-      /* Janko (sheared) and Randal (inverted) recordings: a score in the recording's own
-         mapping, the same spelled notes as the Euler recording, at the cells played */
+      /* Every recording (Euler; Janko, sheared; Randal, inverted; two layout-builder custom
+         layouts): each note is the pitch its key sounded in the recording's own layout, with
+         that layout's orientation, and names one layout state, the recording's mode, mapping and
+         banding (no ref, no alignment: a take records neither). The spelled notes are the Euler
+         recording's. */
       const fieldsOf = (x, fields) => (x.match(/<note\b[^>]*>/g) ?? []).map((t) => fields
         .map((a) => (t.match(new RegExp(' ' + a + '="([^"]*)"')) ?? [])[1] ?? ''));
       const spelled = (x) => fieldsOf(x, ['pname', 'accid', 'oct']).map((f) => f.join('/')).sort().join(' ');
-      const cellsOf = (x) => fieldsOf(x, ['data-q', 'data-r']).map((f) => f.join(',')).sort().join(' ');
-      const eulerCells = fieldsOf(hkc, ['data-q', 'data-r']).map(([q, r]) => [Number(q), Number(r)]);
-      /* A custom-layout recording: a score cannot hold a custom layout, so it comes out in the
-         finest preset of the layout's orientation (plain → Chromatic, inverted → Park), the same
-         spelled notes at that preset's cells (`at`: Euler (q, r) → the score's cell). */
-      for (const [name, x, mapping, score, at, where] of [
-        ['Janko', hkcJanko, 'janko', 'Janko', (q, r) => [2 * q + 3 * r, r], 'at the cells played'],
-        ['Randal', hkcRandal, 'randal', 'Randal', (q, r) => [q + 3 * r, -r], 'at the cells played'],
-        ['Custom 6:-2', hkcPlain, 'chromatic', 'Chromatic', (q, r) => [4 * q, r], 'at its Chromatic cells'],
-        ['Custom 12:0:i', hkcInverted, 'park', 'Park', (q, r) => [2 * q + 6 * r, -r], 'at its Park cells'],
+      const pitchSet = (x) => [...new Set(fieldsOf(x, ['data-pitch', 'data-inv']).map((f) => f.join('|')))].sort().join(' ');
+      for (const [name, x, mapping] of [
+        ['Euler', hkc, 'euler'],
+        ['Janko', hkcJanko, 'janko'],
+        ['Randal', hkcRandal, 'randal'],
+        ['Custom 6:-2', hkcPlain, '6:-2'],
+        ['Custom 12:0:i', hkcInverted, '12:0:i'],
       ]) {
-        const lr = typeof x === 'string' ? (x.match(/<hkl:layoutReq\b[^>]*>/) ?? [''])[0] : '';
-        check(name + ' recording → a ' + score + ' score', lr.includes('mapping="' + mapping + '"'), lr || JSON.stringify(x));
-        check(name + ' recording → the same spelled notes', typeof x === 'string' && spelled(x) === spelled(hkc),
-          typeof x === 'string' ? spelled(x) + ' vs ' + spelled(hkc) : JSON.stringify(x));
-        const want = eulerCells.map(([q, r]) => at(q, r).join(',')).sort().join(' ');
-        check(name + ' recording → ' + where, typeof x === 'string' && cellsOf(x) === want,
-          typeof x === 'string' ? cellsOf(x) + ' vs ' + want : JSON.stringify(x));
+        const isText = typeof x === 'string';
+        const rows = isText ? (x.match(/<hkl:layout\b[^>]*>/g) ?? []) : [];
+        const row = rows[0] ?? '';
+        check(name + ' recording → one layout state, its own mode, mapping and banding',
+          rows.length === 1 && row.includes('mode="5"') && row.includes('mapping="' + mapping + '"') && row.includes('banded="true"')
+            && !row.includes(' ref=') && !row.includes(' alignment='),
+          isText ? rows.join(' ') || 'no <hkl:layout> row' : JSON.stringify(x));
+        const id = (row.match(/ id="([^"]*)"/) ?? [])[1];
+        const named = isText ? fieldsOf(x, ['data-layout']).every(([l]) => l === id) : false;
+        check(name + ' recording → every note names that state', named, 'row id ' + id);
+        check(name + ' recording → the same spelled notes', isText && spelled(x) === spelled(hkc),
+          isText ? spelled(x) + ' vs ' + spelled(hkc) : JSON.stringify(x));
+        const want = [...new Set(expected[mapping])].sort().join(' ');
+        check(name + ' recording → the pitches its keys sounded', isText && pitchSet(x) === want,
+          isText ? pitchSet(x) + ' vs ' + want : JSON.stringify(x));
       }
       if (r.tieCount === 0) {
         console.warn('  ! warning: no ties in output — tie path not exercised this run');

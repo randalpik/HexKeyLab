@@ -116,6 +116,15 @@ export function fmtNote(name: string): string {
   return s;
 }
 
+/** A spelling from its place on the line of fifths (A = 0): the letter, the
+ *  alteration of any size (sharps positive) and, with the note's nominal MIDI
+ *  note, the octave. The inverse of `fifthIndex`; the octave follows the letter
+ *  (below), so it is the natural letter's. */
+export function spellingOf(fifth: number, midi: number): { letter: string; alter: number; oct: number } {
+  const p = parseNote(fifthName(fifth)), alter = accToVal(p.acc);
+  return { letter: p.letter, alter, oct: Math.floor((midi - alter) / 12) - 1 };
+}
+
 /* octave boundary is determined by letter name only, ignoring accidentals:
    Cb4 is octave 4 (C-letter), B#3 is octave 3 (B-letter). The nominal MIDI
    never changes with the spelling, so the unbanded respelling only moves the

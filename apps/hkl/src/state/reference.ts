@@ -2,31 +2,33 @@
 // input is resolved against, and that the piano outline / dashed marker
 // center on — and DERIVES the two anchors that follow it.
 //
-// Three tiers, first one set wins:
+// Two tiers, first one set wins:
 //   1. selection — two slots:
-//        • manual: the user's Ctrl+click. Persists (prefs.manualRef) and
+//        • manual: the user's Ctrl+click, or the ref of a layout state a sync
+//          applied (ui/layout-state.ts). Persists (prefs.manualRef) and
 //          survives composer-bye.
 //        • cursor: Composer's "previous note in voice" broadcast. Only
 //          relevant in the piano outline; cleared on composer-bye.
 //      In the piano outline the more recently set of the two is the
 //      selection (last writer wins). In every other outline only the manual
 //      slot applies, so a cursor move never displaces a Ctrl+click.
-//   2. scoreRef — the score's cursor-independent fallback ref, set by Composer
-//      from the key at its position (set-score-ref). When HKL's "Sync to
-//      Composer" toggle is on, a scoreRef update also clears the selection
-//      (so the lattice matches the score exactly); sync off leaves it alone.
-//   3. default — A3 at (0, 0).
+//   2. default — A3 at (0, 0).
+//
+// Until 2026-12-03 a score-ref tier sat between them: the tonic of the key at
+// Composer's cursor. A score no longer sets a ref from its key signature; its
+// layout reaches HKL only through the two sync paths, which write the manual
+// slot.
 //
 // Composer never broadcasts clear-* messages — its cursor moving past an
 // empty stretch does NOT clear the selection. Tier-clearing happens only via
-// user Ctrl+click (clears the selection), the sync-gated scoreRef path, or
-// `composer-bye` (clears scoreRef and the cursor slot).
+// user Ctrl+click (clears the selection) or `composer-bye` (clears the cursor
+// slot).
 //
 // `referenceNote: { q, r }` is the effective coord — kept in sync with the
 // tiers on every mutation so read-only consumers (render/draw.ts, midi/piano.ts,
 // ui/controls.ts) just read it.
 //
-// The HOME ref is manual ?? scoreRef ?? A3 — the effective ref minus the
+// The HOME ref is manual ?? A3 — the effective ref minus the
 // cursor slot. Two anchors are derived from it here and nowhere else:
 //   • the keyboard anchor `view.kbAnchorQ/R` = home itself, banded or not
 //     (decisions.md 2026-11-09): where the Lumatone / QWERTY layout sits, and the center
@@ -72,7 +74,6 @@ let cursor: RefCoord | null = null;
 /** Piano outline: the cursor slot is the selection iff it was set after the
  *  manual slot. */
 let cursorNewer = false;
-let scoreRef: RefCoord | null = null;
 let anchorOverride: number | null = null;
 let anchorListener: (() => void) | null = null;
 let anchorNotifyQueued = false;
@@ -88,7 +89,7 @@ function readOutlineMode(): string {
 }
 
 function homeRef(): RefCoord {
-  return manual ?? scoreRef ?? A3;
+  return manual ?? A3;
 }
 
 function effectiveRef(): RefCoord {
@@ -180,8 +181,7 @@ export function setSelectionFromComposer(q: number, r: number): boolean {
 }
 
 /** Clear the selection (both slots). Used by Ctrl+click on the current
- *  effective ref-note, the Sync-to-Composer paths, and a tuning / layout change
- *  that invalidates the ref. Returns whether the effective ref or the keyboard
+ *  effective ref-note. Returns whether the effective ref or the keyboard
  *  anchor changed. */
 export function clearSelection(): boolean {
   if (manual === null && cursor === null) return false;
@@ -201,32 +201,6 @@ export function manualSelection(): RefCoord | null {
   return manual;
 }
 
-/** Set the score-ref tier. `clearSelection` (Sync to Composer on) drops both
- *  selection slots in the same step, so the change fans out once. */
-export function setScoreRef(q: number, r: number, opts?: { clearSelection?: boolean }): boolean {
-  const clear = opts?.clearSelection === true && (manual !== null || cursor !== null);
-  if (!clear && scoreRef && scoreRef.q === q && scoreRef.r === r) return false;
-  if (clear) { manual = null; cursor = null; cursorNewer = false; }
-  scoreRef = { q, r };
-  return recompute();
-}
-
-export function clearScoreRef(): boolean {
-  if (scoreRef === null) return false;
-  scoreRef = null;
-  return recompute();
-}
-
-/** True iff a selection slot is set whose coords differ from the current
- *  scoreRef tier (or scoreRef is unset). Used by the "Sync to Composer" enable
- *  path to decide whether to clear the selection so the lattice snaps to the
- *  score's ref. */
-export function selectionDiffersFromScoreRef(): boolean {
-  const differs = (c: RefCoord | null): boolean =>
-    c !== null && (scoreRef === null || c.q !== scoreRef.q || c.r !== scoreRef.r);
-  return differs(manual) || differs(cursor);
-}
-
 /** Re-express every tier in a new coordinate frame (mapping switch): `convert`
  *  maps a cell of the old frame to its cell in the new one; a tier whose new
  *  cell fails `isValid` is dropped. Silent — the ref listener does NOT run
@@ -243,16 +217,14 @@ export function convertReferenceFrame(
   };
   manual = conv(manual);
   cursor = conv(cursor);
-  scoreRef = conv(scoreRef);
   if (cursor === null) cursorNewer = false;
   recompute(false);
 }
 
-/** Apply composer-bye semantics: drop the score-ref tier and the cursor slot.
- *  A manual selection persists. */
+/** Apply composer-bye semantics: drop the cursor slot. A manual selection
+ *  persists. */
 export function onComposerBye(): boolean {
-  if (scoreRef === null && cursor === null) return false;
-  scoreRef = null;
+  if (cursor === null) return false;
   cursor = null;
   cursorNewer = false;
   return recompute();

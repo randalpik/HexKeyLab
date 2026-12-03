@@ -12,7 +12,7 @@ export const FIXTURES = {
   trill_voice: {
     setup: `
       m.setCursor(0, 1);
-      m.insertChordAtCursor({ notes: [{ q: 0, r: 0, pname: 'a', accid: '', oct: 4, midi: 69, colorHex: '#888', velocity: 80 }], duration: '4', dots: 0 });
+      m.insertChordAtCursor({ notes: [__key({ q: 0, r: 0, pname: 'a', accid: '', oct: 4, midi: 69, colorHex: '#888', velocity: 80 })], duration: '4', dots: 0 });
     `,
     setupKeys: [{ key: 'r', ctrl: true }],
     visualBaseline: 'trill_voice',
@@ -22,8 +22,8 @@ export const FIXTURES = {
   tremolo_select: {
     setup: `
       m.setCursor(0, 1);
-      m.insertChordAtCursor({ notes: [{ q: 0, r: 0, pname: 'c', accid: '', oct: 5, midi: 72, colorHex: '#888', velocity: 80 }], duration: '4', dots: 0 });
-      m.insertChordAtCursor({ notes: [{ q: 1, r: 0, pname: 'e', accid: '', oct: 5, midi: 76, colorHex: '#888', velocity: 80 }], duration: '4', dots: 0 });
+      m.insertChordAtCursor({ notes: [__key({ q: 0, r: 0, pname: 'c', accid: '', oct: 5, midi: 72, colorHex: '#888', velocity: 80 })], duration: '4', dots: 0 });
+      m.insertChordAtCursor({ notes: [__key({ q: 1, r: 0, pname: 'e', accid: '', oct: 5, midi: 76, colorHex: '#888', velocity: 80 })], duration: '4', dots: 0 });
       m.setCursor(0, 1);
     `,
     setupKeys: [
@@ -38,8 +38,8 @@ export const FIXTURES = {
   trill_select_step: {
     setup: `
       m.setCursor(0, 1);
-      m.insertChordAtCursor({ notes: [{ q: 0, r: 0, pname: 'c', accid: '', oct: 5, midi: 72, colorHex: '#888', velocity: 80 }], duration: '4', dots: 0 });
-      m.insertChordAtCursor({ notes: [{ q: 3, r: -1, pname: 'd', accid: '', oct: 5, midi: 74, colorHex: '#888', velocity: 80 }], duration: '4', dots: 0 });
+      m.insertChordAtCursor({ notes: [__key({ q: 0, r: 0, pname: 'c', accid: '', oct: 5, midi: 72, colorHex: '#888', velocity: 80 })], duration: '4', dots: 0 });
+      m.insertChordAtCursor({ notes: [__key({ q: 3, r: -1, pname: 'd', accid: '', oct: 5, midi: 74, colorHex: '#888', velocity: 80 })], duration: '4', dots: 0 });
       m.setCursor(0, 1);
     `,
     setupKeys: [
@@ -99,7 +99,7 @@ export const FIXTURES = {
   hideRest_onNote_noop: {
     setup: `
       m.setCursor(0, 1);
-      m.insertChordAtCursor({ notes: [{ q: 0, r: 0, pname: 'a', accid: '', oct: 3, midi: 57, colorHex: '#888', velocity: 80 }], duration: '4', dots: 0 });
+      m.insertChordAtCursor({ notes: [__key({ q: 0, r: 0, pname: 'a', accid: '', oct: 3, midi: 57, colorHex: '#888', velocity: 80 })], duration: '4', dots: 0 });
     `,
     setupKeys: [{ key: 'h' }],
   },
@@ -107,7 +107,7 @@ export const FIXTURES = {
   parenCaut_bareNote_on: {
     setup: `
       m.setCursor(0, 1);
-      m.insertChordAtCursor({ notes: [{ q: 0, r: 0, pname: 'a', accid: '', oct: 3, midi: 57, colorHex: '#888', velocity: 80 }], duration: '4', dots: 0 });
+      m.insertChordAtCursor({ notes: [__key({ q: 0, r: 0, pname: 'a', accid: '', oct: 3, midi: 57, colorHex: '#888', velocity: 80 })], duration: '4', dots: 0 });
     `,
     setupKeys: [{ key: 'p' }],
   },
@@ -116,10 +116,10 @@ export const FIXTURES = {
      bypassed HEJI by writing <accid> child form. */
   parenCaut_preserves_heji: {
     setup: `
-      m.setLayoutReq({ tuningMode: 'D' });
+      window.__bridgeMock.setLayout({ mode: 'D' });
       m.setHejiEnabled(true);
       m.setCursor(0, 1);
-      m.insertChordAtCursor({ notes: [{ q: 1, r: 0, pname: 'c', accid: 's', oct: 4, midi: 61, colorHex: '#888', velocity: 80 }], duration: '4', dots: 0 });
+      m.insertChordAtCursor({ notes: [__key({ q: 1, r: 0, pname: 'c', accid: 's', oct: 4, midi: 61, colorHex: '#888', velocity: 80 })], duration: '4', dots: 0 });
       m.setCursor(1, 1);
       r();
     `,
@@ -129,7 +129,7 @@ export const FIXTURES = {
   parenCaut_toggle_off: {
     setup: `
       m.setCursor(0, 1);
-      m.insertChordAtCursor({ notes: [{ q: 0, r: 0, pname: 'a', accid: '', oct: 3, midi: 57, colorHex: '#888', velocity: 80 }], duration: '4', dots: 0 });
+      m.insertChordAtCursor({ notes: [__key({ q: 0, r: 0, pname: 'a', accid: '', oct: 3, midi: 57, colorHex: '#888', velocity: 80 })], duration: '4', dots: 0 });
     `,
     setupKeys: [{ key: 'p' }, { key: 'p' }],
   },
@@ -138,9 +138,9 @@ export const FIXTURES = {
     setup: `
       m.setCursor(0, 1);
       m.insertChordAtCursor({ notes: [
-        { q: 0, r: 0, pname: 'a', accid: '', oct: 3, midi: 57, colorHex: '#888', velocity: 80 },
-        { q: -1, r: 1, pname: 'c', accid: '', oct: 4, midi: 60, colorHex: '#888', velocity: 80 },
-        { q: 0, r: 1, pname: 'e', accid: '', oct: 4, midi: 64, colorHex: '#888', velocity: 80 },
+        __key({ q: 0, r: 0, pname: 'a', accid: '', oct: 3, midi: 57, colorHex: '#888', velocity: 80 }),
+        __key({ q: -1, r: 1, pname: 'c', accid: '', oct: 4, midi: 60, colorHex: '#888', velocity: 80 }),
+        __key({ q: 0, r: 1, pname: 'e', accid: '', oct: 4, midi: 64, colorHex: '#888', velocity: 80 }),
       ], duration: '4', dots: 0 });
     `,
     setupKeys: [{ key: 'p' }],
@@ -150,9 +150,9 @@ export const FIXTURES = {
     setup: `
       m.setCursor(0, 1);
       m.insertChordAtCursor({ notes: [
-        { q: 0, r: 0, pname: 'a', accid: '', oct: 3, midi: 57, colorHex: '#888', velocity: 80 },
-        { q: -1, r: 1, pname: 'c', accid: '', oct: 4, midi: 60, colorHex: '#888', velocity: 80 },
-        { q: 0, r: 1, pname: 'e', accid: '', oct: 4, midi: 64, colorHex: '#888', velocity: 80 },
+        __key({ q: 0, r: 0, pname: 'a', accid: '', oct: 3, midi: 57, colorHex: '#888', velocity: 80 }),
+        __key({ q: -1, r: 1, pname: 'c', accid: '', oct: 4, midi: 60, colorHex: '#888', velocity: 80 }),
+        __key({ q: 0, r: 1, pname: 'e', accid: '', oct: 4, midi: 64, colorHex: '#888', velocity: 80 }),
       ], duration: '4', dots: 0 });
     `,
     setupKeys: [{ key: 'ArrowUp', alt: true }, { key: 'p' }],
@@ -188,7 +188,7 @@ export const FIXTURES = {
   insertMeasure_atFirstNote_insertsAfter: {
     setup: `
       m.setCursor(0, 1);
-      m.insertChordAtCursor({ notes: [{ q: 0, r: 0, pname: 'a', accid: '', oct: 4, midi: 69, colorHex: '#888', velocity: 80 }], duration: '4', dots: 0 });
+      m.insertChordAtCursor({ notes: [__key({ q: 0, r: 0, pname: 'a', accid: '', oct: 4, midi: 69, colorHex: '#888', velocity: 80 })], duration: '4', dots: 0 });
       m.setCursor(1, 1);  /* past the first note */
     `,
     setupKeys: [{ key: 'm' }],
@@ -200,8 +200,8 @@ export const FIXTURES = {
     setup: `
       m.setCursor(0, 1);
       for (let i = 0; i < 3; i++) m.insertRestAtCursor({ duration: '4', dots: 0 });
-      m.insertChordAtCursor({ notes: [{ q: 0, r: 0, pname: 'a', accid: '', oct: 4, midi: 69, colorHex: '#888', velocity: 80 }], duration: '4', dots: 0 });
-      m.insertChordAtCursor({ notes: [{ q: 0, r: 1, pname: 'e', accid: '', oct: 4, midi: 64, colorHex: '#888', velocity: 80 }], duration: '4', dots: 0 });
+      m.insertChordAtCursor({ notes: [__key({ q: 0, r: 0, pname: 'a', accid: '', oct: 4, midi: 69, colorHex: '#888', velocity: 80 })], duration: '4', dots: 0 });
+      m.insertChordAtCursor({ notes: [__key({ q: 0, r: 1, pname: 'e', accid: '', oct: 4, midi: 64, colorHex: '#888', velocity: 80 })], duration: '4', dots: 0 });
       for (let i = 0; i < 3; i++) m.insertRestAtCursor({ duration: '4', dots: 0 });
       const flat = m.flatChildren(1);
       const notes = flat.filter(e => e.localName === 'note');
@@ -230,8 +230,8 @@ export const FIXTURES = {
     setup: `
       m.setCursor(0, 1);
       for (let i = 0; i < 3; i++) m.insertRestAtCursor({ duration: '4', dots: 0 });
-      m.insertChordAtCursor({ notes: [{ q: 0, r: 0, pname: 'a', accid: '', oct: 4, midi: 69, colorHex: '#888', velocity: 80 }], duration: '4', dots: 0 });
-      m.insertChordAtCursor({ notes: [{ q: 0, r: 0, pname: 'a', accid: '', oct: 4, midi: 69, colorHex: '#888', velocity: 80 }], duration: '4', dots: 0 });
+      m.insertChordAtCursor({ notes: [__key({ q: 0, r: 0, pname: 'a', accid: '', oct: 4, midi: 69, colorHex: '#888', velocity: 80 })], duration: '4', dots: 0 });
+      m.insertChordAtCursor({ notes: [__key({ q: 0, r: 0, pname: 'a', accid: '', oct: 4, midi: 69, colorHex: '#888', velocity: 80 })], duration: '4', dots: 0 });
       for (let i = 0; i < 3; i++) m.insertRestAtCursor({ duration: '4', dots: 0 });
       /* Mark the first A as wanting forward tie; normalize so the tie realizes. */
       const firstNote = m.getDoc().querySelector('note[pname="a"]');
@@ -252,7 +252,7 @@ export const FIXTURES = {
   stemFlip_bareNote_freezes: {
     setup: `
       m.setCursor(0, 1);
-      m.insertChordAtCursor({ notes: [{ q: 0, r: 0, pname: 'a', accid: '', oct: 4, midi: 69, colorHex: '#888', velocity: 80 }], duration: '4', dots: 0 });
+      m.insertChordAtCursor({ notes: [__key({ q: 0, r: 0, pname: 'a', accid: '', oct: 4, midi: 69, colorHex: '#888', velocity: 80 })], duration: '4', dots: 0 });
       m.setCursor(1, 1);
       r();
     `,
@@ -262,7 +262,7 @@ export const FIXTURES = {
   stemFlip_secondPress_unfreezes: {
     setup: `
       m.setCursor(0, 1);
-      m.insertChordAtCursor({ notes: [{ q: 0, r: 0, pname: 'a', accid: '', oct: 4, midi: 69, colorHex: '#888', velocity: 80 }], duration: '4', dots: 0 });
+      m.insertChordAtCursor({ notes: [__key({ q: 0, r: 0, pname: 'a', accid: '', oct: 4, midi: 69, colorHex: '#888', velocity: 80 })], duration: '4', dots: 0 });
       m.setCursor(1, 1);
       r();
     `,
@@ -274,7 +274,7 @@ export const FIXTURES = {
     setup: `
       m.setCursor(0, 1);
       for (const oct of [4, 4, 4, 4]) {
-        m.insertChordAtCursor({ notes: [{ q: 0, r: 0, pname: 'a', accid: '', oct, midi: 69, colorHex: '#888', velocity: 80 }], duration: '8', dots: 0 });
+        m.insertChordAtCursor({ notes: [__key({ q: 0, r: 0, pname: 'a', accid: '', oct, midi: 69, colorHex: '#888', velocity: 80 })], duration: '8', dots: 0 });
       }
       m.setCursor(1, 1);  /* park on the first eighth */
       r();
@@ -289,7 +289,7 @@ export const FIXTURES = {
     setup: `
       m.setCursor(0, 1);
       for (let i = 0; i < 4; i++) {
-        m.insertChordAtCursor({ notes: [{ q: 0, r: 0, pname: 'a', accid: '', oct: 4, midi: 69, colorHex: '#888', velocity: 80 }], duration: '8', dots: 0 });
+        m.insertChordAtCursor({ notes: [__key({ q: 0, r: 0, pname: 'a', accid: '', oct: 4, midi: 69, colorHex: '#888', velocity: 80 })], duration: '8', dots: 0 });
       }
       /* Manually set @hkl-beam-break on the 3rd note. */
       const notes = [...m.getDoc().querySelectorAll('layer > note')];
@@ -304,7 +304,7 @@ export const FIXTURES = {
   beamSplit_marksThird: {
     setup: `
       m.setCursor(0, 1);
-      for (let i = 0; i < 8; i++) m.insertChordAtCursor({ notes: [{ q: 0, r: 0, pname: 'a', accid: '', oct: 4, midi: 69, colorHex: '#888', velocity: 80 }], duration: '8', dots: 0 });
+      for (let i = 0; i < 8; i++) m.insertChordAtCursor({ notes: [__key({ q: 0, r: 0, pname: 'a', accid: '', oct: 4, midi: 69, colorHex: '#888', velocity: 80 })], duration: '8', dots: 0 });
       m.setCursor(2, 1);  /* between e2 and e3 */
       r();
     `,
@@ -314,7 +314,7 @@ export const FIXTURES = {
   beamSplit_toggleOff: {
     setup: `
       m.setCursor(0, 1);
-      for (let i = 0; i < 8; i++) m.insertChordAtCursor({ notes: [{ q: 0, r: 0, pname: 'a', accid: '', oct: 4, midi: 69, colorHex: '#888', velocity: 80 }], duration: '8', dots: 0 });
+      for (let i = 0; i < 8; i++) m.insertChordAtCursor({ notes: [__key({ q: 0, r: 0, pname: 'a', accid: '', oct: 4, midi: 69, colorHex: '#888', velocity: 80 })], duration: '8', dots: 0 });
       m.setCursor(2, 1);
       r();
     `,
@@ -328,7 +328,7 @@ export const FIXTURES = {
   beamSplit_overridesBeatBoundary: {
     setup: `
       m.setCursor(0, 1);
-      for (let i = 0; i < 8; i++) m.insertChordAtCursor({ notes: [{ q: 0, r: 0, pname: 'a', accid: '', oct: 4, midi: 69, colorHex: '#888', velocity: 80 }], duration: '8', dots: 0 });
+      for (let i = 0; i < 8; i++) m.insertChordAtCursor({ notes: [__key({ q: 0, r: 0, pname: 'a', accid: '', oct: 4, midi: 69, colorHex: '#888', velocity: 80 })], duration: '8', dots: 0 });
       m.setCursor(4, 1);  /* between notes 4 and 5 (= start of M_1 beat 3 = the half-measure boundary) */
       r();
     `,
@@ -338,7 +338,7 @@ export const FIXTURES = {
   beamSplit_onRest_noop: {
     setup: `
       m.setCursor(0, 1);
-      m.insertChordAtCursor({ notes: [{ q: 0, r: 0, pname: 'a', accid: '', oct: 4, midi: 69, colorHex: '#888', velocity: 80 }], duration: '8', dots: 0 });
+      m.insertChordAtCursor({ notes: [__key({ q: 0, r: 0, pname: 'a', accid: '', oct: 4, midi: 69, colorHex: '#888', velocity: 80 })], duration: '8', dots: 0 });
       m.insertRestAtCursor({ duration: '8', dots: 0 });
       m.setCursor(1, 1);  /* between note and rest */
       r();
@@ -349,7 +349,7 @@ export const FIXTURES = {
   artic_staccato_on_note: {
     setup: `
       m.setCursor(0, 1);
-      m.insertChordAtCursor({ notes: [{ q: 0, r: 0, pname: 'a', accid: '', oct: 4, midi: 69, colorHex: '#888', velocity: 80 }], duration: '4', dots: 0 });
+      m.insertChordAtCursor({ notes: [__key({ q: 0, r: 0, pname: 'a', accid: '', oct: 4, midi: 69, colorHex: '#888', velocity: 80 })], duration: '4', dots: 0 });
       m.setCursor(1, 1);  /* park on the note */
     `,
     setupKeys: [{ key: 's' }],
@@ -357,7 +357,7 @@ export const FIXTURES = {
   artic_accent_on_note: {
     setup: `
       m.setCursor(0, 1);
-      m.insertChordAtCursor({ notes: [{ q: 0, r: 0, pname: 'a', accid: '', oct: 4, midi: 69, colorHex: '#888', velocity: 80 }], duration: '4', dots: 0 });
+      m.insertChordAtCursor({ notes: [__key({ q: 0, r: 0, pname: 'a', accid: '', oct: 4, midi: 69, colorHex: '#888', velocity: 80 })], duration: '4', dots: 0 });
       m.setCursor(1, 1);
     `,
     setupKeys: [{ key: 'a' }],
@@ -365,7 +365,7 @@ export const FIXTURES = {
   artic_tenuto_on_note: {
     setup: `
       m.setCursor(0, 1);
-      m.insertChordAtCursor({ notes: [{ q: 0, r: 0, pname: 'a', accid: '', oct: 4, midi: 69, colorHex: '#888', velocity: 80 }], duration: '4', dots: 0 });
+      m.insertChordAtCursor({ notes: [__key({ q: 0, r: 0, pname: 'a', accid: '', oct: 4, midi: 69, colorHex: '#888', velocity: 80 })], duration: '4', dots: 0 });
       m.setCursor(1, 1);
     `,
     setupKeys: [{ key: 't' }],
@@ -373,7 +373,7 @@ export const FIXTURES = {
   artic_fermata_on_note: {
     setup: `
       m.setCursor(0, 1);
-      m.insertChordAtCursor({ notes: [{ q: 0, r: 0, pname: 'a', accid: '', oct: 4, midi: 69, colorHex: '#888', velocity: 80 }], duration: '4', dots: 0 });
+      m.insertChordAtCursor({ notes: [__key({ q: 0, r: 0, pname: 'a', accid: '', oct: 4, midi: 69, colorHex: '#888', velocity: 80 })], duration: '4', dots: 0 });
       m.setCursor(1, 1);
     `,
     setupKeys: [{ key: 'f' }],
@@ -381,7 +381,7 @@ export const FIXTURES = {
   artic_breath_on_note: {
     setup: `
       m.setCursor(0, 1);
-      m.insertChordAtCursor({ notes: [{ q: 0, r: 0, pname: 'a', accid: '', oct: 4, midi: 69, colorHex: '#888', velocity: 80 }], duration: '4', dots: 0 });
+      m.insertChordAtCursor({ notes: [__key({ q: 0, r: 0, pname: 'a', accid: '', oct: 4, midi: 69, colorHex: '#888', velocity: 80 })], duration: '4', dots: 0 });
       m.setCursor(1, 1);
     `,
     setupKeys: [{ key: 'b' }],
@@ -398,7 +398,7 @@ export const FIXTURES = {
       m.appendMeasure();
       m.setMeterAt(1, 4, 4);
       m.setCursor(m.getMeasureStartCursor(1, 1), 1);
-      for (let i = 0; i < 4; i++) m.insertChordAtCursor({ notes: [{ q: 0, r: 0, pname: 'a', accid: '', oct: 4, midi: 69, colorHex: '#888', velocity: 80 }], duration: '4', dots: 0 });
+      for (let i = 0; i < 4; i++) m.insertChordAtCursor({ notes: [__key({ q: 0, r: 0, pname: 'a', accid: '', oct: 4, midi: 69, colorHex: '#888', velocity: 80 })], duration: '4', dots: 0 });
       r();
     `,
     setupKeys: [{ key: 'b' }],
@@ -409,9 +409,9 @@ export const FIXTURES = {
   breath_onTupletMemberCountsNestedTicks: {
     setup: `
       m.setCursor(0, 1);
-      m.insertChordAtCursor({ notes: [{ q: 0, r: 0, pname: 'a', accid: '', oct: 4, midi: 69, colorHex: '#888', velocity: 80 }], duration: '4', dots: 0 });
+      m.insertChordAtCursor({ notes: [__key({ q: 0, r: 0, pname: 'a', accid: '', oct: 4, midi: 69, colorHex: '#888', velocity: 80 })], duration: '4', dots: 0 });
       m.createTupletAtCursor({ num: 3, numbase: 2, atomicDur: '8', spanDur: '4', spanDots: 0 });
-      for (let i = 0; i < 3; i++) m.insertChordAtCursor({ notes: [{ q: 0, r: 0, pname: 'c', accid: '', oct: 5, midi: 72, colorHex: '#888', velocity: 80 }], duration: '8', dots: 0 });
+      for (let i = 0; i < 3; i++) m.insertChordAtCursor({ notes: [__key({ q: 0, r: 0, pname: 'c', accid: '', oct: 5, midi: 72, colorHex: '#888', velocity: 80 })], duration: '8', dots: 0 });
       const last = m.getDoc().querySelector('tuplet > note:last-of-type');
       window.__breathProbe = { lastId: last?.getAttribute('xml:id') ?? null, toggle: m.toggleArticulationAtCursor('insert', 'breath') };
       r();
@@ -460,7 +460,7 @@ export const FIXTURES = {
   artic_staccato_toggle_off: {
     setup: `
       m.setCursor(0, 1);
-      m.insertChordAtCursor({ notes: [{ q: 0, r: 0, pname: 'a', accid: '', oct: 4, midi: 69, colorHex: '#888', velocity: 80 }], duration: '4', dots: 0 });
+      m.insertChordAtCursor({ notes: [__key({ q: 0, r: 0, pname: 'a', accid: '', oct: 4, midi: 69, colorHex: '#888', velocity: 80 })], duration: '4', dots: 0 });
       m.setCursor(1, 1);
     `,
     setupKeys: [{ key: 's' }, { key: 's' }],
@@ -469,7 +469,7 @@ export const FIXTURES = {
   artic_multiple_stack: {
     setup: `
       m.setCursor(0, 1);
-      m.insertChordAtCursor({ notes: [{ q: 0, r: 0, pname: 'a', accid: '', oct: 4, midi: 69, colorHex: '#888', velocity: 80 }], duration: '4', dots: 0 });
+      m.insertChordAtCursor({ notes: [__key({ q: 0, r: 0, pname: 'a', accid: '', oct: 4, midi: 69, colorHex: '#888', velocity: 80 })], duration: '4', dots: 0 });
       m.setCursor(1, 1);
     `,
     setupKeys: [{ key: 's' }, { key: 'a' }],
@@ -478,7 +478,7 @@ export const FIXTURES = {
   artic_accent_playback_velocity: {
     setup: `
       m.setCursor(0, 1);
-      m.insertChordAtCursor({ notes: [{ q: 0, r: 0, pname: 'a', accid: '', oct: 4, midi: 69, colorHex: '#888', velocity: 80 }], duration: '4', dots: 0 });
+      m.insertChordAtCursor({ notes: [__key({ q: 0, r: 0, pname: 'a', accid: '', oct: 4, midi: 69, colorHex: '#888', velocity: 80 })], duration: '4', dots: 0 });
       m.setCursor(1, 1);
     `,
     setupKeys: [{ key: 'a' }],
@@ -487,7 +487,7 @@ export const FIXTURES = {
   artic_staccato_playback_duration: {
     setup: `
       m.setCursor(0, 1);
-      m.insertChordAtCursor({ notes: [{ q: 0, r: 0, pname: 'a', accid: '', oct: 4, midi: 69, colorHex: '#888', velocity: 80 }], duration: '4', dots: 0 });
+      m.insertChordAtCursor({ notes: [__key({ q: 0, r: 0, pname: 'a', accid: '', oct: 4, midi: 69, colorHex: '#888', velocity: 80 })], duration: '4', dots: 0 });
       m.setCursor(1, 1);
     `,
     setupKeys: [{ key: 's' }],
@@ -534,7 +534,7 @@ export const ASSERTIONS = {
         const m = window.__hkl_composer.model;
         const evs = window.__hkl_composer.buildPlayback(m).filter(e => e.notes.length > 0);
         if (evs.length < 4) return { ok: false, detail: 'events=' + evs.length };
-        const qs = evs.map(e => e.notes[0].q);
+        const qs = evs.map(e => __cell(e.notes[0]).q);
         const alternates = qs[0] !== qs[1] && qs[0] === qs[2] && qs[1] === qs[3];
         const slurred = evs.slice(0, -1).every(e => e.slurredToNext);
         const span = evs[evs.length - 1].atMs + evs[evs.length - 1].durationMs;
@@ -552,7 +552,7 @@ export const ASSERTIONS = {
         const noFtrem = doc.querySelector('fTrem') === null;
         if (notes.length !== 1) return { ok: false, detail: 'notes=' + notes.length };
         if (notes[0].getAttribute('dur') !== '2') return { ok: false, detail: 'dur=' + notes[0].getAttribute('dur') };
-        if (notes[0].getAttribute('data-hkl-trill-q') === null) return { ok: false, detail: 'alt cell not preserved' };
+        if (notes[0].getAttribute('data-hkl-trill-pitch') === null) return { ok: false, detail: 'the other pitch is not preserved' };
         return (trills === 1 && noFtrem) ? { ok: true } : { ok: false, detail: 'trills=' + trills + ' noFtrem=' + noFtrem };
       })()` },
     { name: 'playback alternates between the two preserved cells, slurred',
@@ -560,7 +560,7 @@ export const ASSERTIONS = {
         const m = window.__hkl_composer.model;
         const evs = window.__hkl_composer.buildPlayback(m).filter(e => e.notes.length > 0);
         if (evs.length < 4) return { ok: false, detail: 'events=' + evs.length };
-        const cells = evs.map(e => e.notes[0].q + '/' + e.notes[0].r);
+        const cells = evs.map(e => __cell(e.notes[0]).q + '/' + __cell(e.notes[0]).r);
         const alternates = cells[0] !== cells[1] && cells[0] === cells[2] && cells[1] === cells[3];
         const slurred = evs.slice(0, -1).every(e => e.slurredToNext);
         return (alternates && slurred) ? { ok: true } : { ok: false, detail: 'cells=' + cells.slice(0, 4).join(',') + ' slurred=' + slurred };

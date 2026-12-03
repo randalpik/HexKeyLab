@@ -14,7 +14,7 @@ export const FIXTURES = {
   scrollExprLayerFollowsMoment: {
     setup: `
       window.__hkl_composer.renderer.setViewMode('page');
-      const N = (o, midi) => ({ q: 0, r: 0, pname: 'a', accid: '', oct: o, midi, colorHex: '#888', velocity: 80 });
+      const N = (o, midi) => (__key({ q: 0, r: 0, pname: 'a', accid: '', oct: o, midi, colorHex: '#888', velocity: 80 }));
       m.setVoice(1); m.setCursor(0, 1);
       for (let i = 0; i < 4 * 80; i++) m.insertChordAtCursor({ notes: [N(4, 69)], duration: '4', dots: 0 });
       const doc = m.getDoc(); const MEI = 'http://www.music-encoding.org/ns/mei';
@@ -113,7 +113,7 @@ export const FIXTURES = {
    * Asserted via FIXTURE_ASSERTIONS.scrollPickupDeleteKeepsScoreStart. */
   scrollPickupDeleteKeepsScoreStart: {
     setup: `
-      const A = { q: 0, r: 0, pname: 'a', accid: '', oct: 4, midi: 69, colorHex: '#888', velocity: 80 };
+      const A = __key({ q: 0, r: 0, pname: 'a', accid: '', oct: 4, midi: 69, colorHex: '#888', velocity: 80 });
       m.setCursor(0, 1);
       for (let i = 0; i < 6; i++) m.insertChordAtCursor({ notes: [A], duration: '1', dots: 0 });
       m.setPickupAt(0, 4);
@@ -153,7 +153,7 @@ export const FIXTURES = {
     skipCursorTrace: true,
     setup: `
       m.setCursor(0, 1);
-      const mk = (p, o) => ({ q: 0, r: 0, pname: p, accid: '', oct: o, midi: 57, colorHex: '#888', lightColorHex: '#fff', velocity: 80 });
+      const mk = (p, o) => (__key({ q: 0, r: 0, pname: p, accid: '', oct: o, midi: 57, colorHex: '#888', lightColorHex: '#fff', velocity: 80 }));
       for (let i = 0; i < 48; i++) m.insertChordAtCursor({ notes: [mk('g', 5)], duration: '4', dots: 0 });
       const sel = document.getElementById('viewModeSelect');
       sel.value = 'scroll';
@@ -168,7 +168,7 @@ export const FIXTURES = {
     skipCursorTrace: true,
     setup: `
       m.setCursor(0, 1);
-      const mk = (p, o) => ({ q: 0, r: 0, pname: p, accid: '', oct: o, midi: 57, colorHex: '#888', lightColorHex: '#fff', velocity: 80 });
+      const mk = (p, o) => (__key({ q: 0, r: 0, pname: p, accid: '', oct: o, midi: 57, colorHex: '#888', lightColorHex: '#fff', velocity: 80 }));
       for (let i = 0; i < 48; i++) m.insertChordAtCursor({ notes: [mk('g', 5)], duration: '4', dots: 0 });
       const sel = document.getElementById('viewModeSelect');
       sel.value = 'scroll';
@@ -226,7 +226,7 @@ export const FIXTURES = {
       r();
       const score = document.getElementById('score');
       const root0 = score.querySelector('svg:not(#cursorOverlay)');
-      const mk = (p, o) => ({ q: 0, r: 0, pname: p, accid: '', oct: o, midi: 57, colorHex: '#888', lightColorHex: '#fff', velocity: 80 });
+      const mk = (p, o) => (__key({ q: 0, r: 0, pname: p, accid: '', oct: o, midi: 57, colorHex: '#888', lightColorHex: '#fff', velocity: 80 }));
       let stable = true;
       /* Measure the box against the content AFTER EVERY INSERT, not just at the
          end: "the box tracks the content the whole way" is the claim, and an
@@ -269,7 +269,7 @@ export const FIXTURES = {
       sel.value = 'scroll';
       sel.dispatchEvent(new Event('change', { bubbles: true }));
       r();
-      const mk = (p, o) => ({ q: 0, r: 0, pname: p, accid: '', oct: o, midi: 57, colorHex: '#888', lightColorHex: '#fff', velocity: 80 });
+      const mk = (p, o) => (__key({ q: 0, r: 0, pname: p, accid: '', oct: o, midi: 57, colorHex: '#888', lightColorHex: '#fff', velocity: 80 }));
       m.setVoice(1);
       m.setCursor(0, 1);
       for (let i = 0; i < 3; i++) m.insertChordAtCursor({ notes: [mk('a', 4)], duration: '4', dots: 0 });
@@ -299,7 +299,7 @@ export const FIXTURES = {
       sel.value = 'scroll';
       sel.dispatchEvent(new Event('change', { bubbles: true }));
       r();
-      const mk = (p, o) => ({ q: 0, r: 0, pname: p, accid: '', oct: o, midi: 57, colorHex: '#888', lightColorHex: '#fff', velocity: 80 });
+      const mk = (p, o) => (__key({ q: 0, r: 0, pname: p, accid: '', oct: o, midi: 57, colorHex: '#888', lightColorHex: '#fff', velocity: 80 }));
       m.setVoice(1);
       m.setCursor(0, 1);
       for (let i = 0; i < 3; i++) m.insertChordAtCursor({ notes: [mk('a', 4)], duration: '4', dots: 0 });
@@ -335,7 +335,7 @@ export const FIXTURES = {
       sel.value = 'scroll';
       sel.dispatchEvent(new Event('change', { bubbles: true }));
       r();
-      const mk = (p, o) => ({ q: 0, r: 0, pname: p, accid: '', oct: o, midi: 57, colorHex: '#888', lightColorHex: '#fff', velocity: 80 });
+      const mk = (p, o) => (__key({ q: 0, r: 0, pname: p, accid: '', oct: o, midi: 57, colorHex: '#888', lightColorHex: '#fff', velocity: 80 }));
       m.setVoice(1);
       for (let i = 0; i < 12; i++) {
         m.setCursor(m.getVoiceLength(1), 1);
@@ -371,7 +371,7 @@ export const FIXTURES = {
       sel.value = 'scroll';
       sel.dispatchEvent(new Event('change', { bubbles: true }));
       r();
-      const mk = (p, o) => ({ q: 0, r: 0, pname: p, accid: '', oct: o, midi: 57, colorHex: '#888', lightColorHex: '#fff', velocity: 80 });
+      const mk = (p, o) => (__key({ q: 0, r: 0, pname: p, accid: '', oct: o, midi: 57, colorHex: '#888', lightColorHex: '#fff', velocity: 80 }));
       m.setVoice(1); m.setCursor(0, 1);
       for (let i = 0; i < 3; i++) m.insertChordAtCursor({ notes: [mk('a', 4)], duration: '4', dots: 0 });
       m.setVoice(3); m.setCursor(0, 3);
@@ -412,7 +412,7 @@ export const FIXTURES = {
   scrollSpliceAfterEnding: {
     setup: `
       for (let i = 0; i < 7; i++) m.appendMeasure();   // 8 bars
-      const A = { q: 0, r: 0, pname: 'a', accid: '', oct: 3, midi: 57, colorHex: '#888', velocity: 80 };
+      const A = __key({ q: 0, r: 0, pname: 'a', accid: '', oct: 3, midi: 57, colorHex: '#888', velocity: 80 });
       const fill = (mi, n) => {
         m.setCursor(m.getMeasureStartCursor(1, mi), 1);
         for (let i = 0; i < n; i++) m.insertChordAtCursor({ notes: [A], duration: '4', dots: 0 });
@@ -440,7 +440,7 @@ export const FIXTURES = {
   scrollSpliceInsideEnding: {
     setup: `
       for (let i = 0; i < 5; i++) m.appendMeasure();   // 6 bars
-      const A = { q: 0, r: 0, pname: 'a', accid: '', oct: 3, midi: 57, colorHex: '#888', velocity: 80 };
+      const A = __key({ q: 0, r: 0, pname: 'a', accid: '', oct: 3, midi: 57, colorHex: '#888', velocity: 80 });
       const fill = (mi, n) => {
         m.setCursor(m.getMeasureStartCursor(1, mi), 1);
         for (let i = 0; i < n; i++) m.insertChordAtCursor({ notes: [A], duration: '4', dots: 0 });
@@ -464,7 +464,7 @@ export const FIXTURES = {
   scrollSpliceHairpinHostEdit: {
     setup: `
       for (let i = 0; i < 4; i++) m.appendMeasure();   // 5 bars
-      const A = { q: 0, r: 0, pname: 'a', accid: '', oct: 3, midi: 57, colorHex: '#888', velocity: 80 };
+      const A = __key({ q: 0, r: 0, pname: 'a', accid: '', oct: 3, midi: 57, colorHex: '#888', velocity: 80 });
       const fill = (mi, n) => {
         m.setCursor(m.getMeasureStartCursor(1, mi), 1);
         for (let i = 0; i < n; i++) m.insertChordAtCursor({ notes: [A], duration: '4', dots: 0 });
@@ -583,7 +583,7 @@ export const ASSERTIONS = {
            normal path → must SPLICE (persistent SVG root reused), not full
            re-engrave. */
         m.setCursor(m.getVoiceLength(1), 1);
-        const id = m.insertChordAtCursor({ notes: [{ q: 0, r: 0, pname: 'a', accid: '', oct: 3, midi: 57, colorHex: '#888', velocity: 80 }], duration: '4', dots: 0 });
+        const id = m.insertChordAtCursor({ notes: [__key({ q: 0, r: 0, pname: 'a', accid: '', oct: 3, midi: 57, colorHex: '#888', velocity: 80 })], duration: '4', dots: 0 });
         window.__hkl_composer.reRender();
         const svgAfter = score.querySelector('svg:not(#cursorOverlay)');
         const grew = id !== null && m.getVoiceLength(1) > lenBefore;
@@ -751,7 +751,7 @@ export const ASSERTIONS = {
           m.setCursor(m.getMeasureStartCursor(1, mi), 1);
           let ok = false;
           for (let i = 0; i < 4; i++) {
-            ok = m.insertChordAtCursor({ notes: [{ q: 0, r: 0, pname: 'a', accid: '', oct: 3, midi: 57, colorHex: '#888', velocity: 80 }], duration: '4', dots: 0 }) !== null || ok;
+            ok = m.insertChordAtCursor({ notes: [__key({ q: 0, r: 0, pname: 'a', accid: '', oct: 3, midi: 57, colorHex: '#888', velocity: 80 })], duration: '4', dots: 0 }) !== null || ok;
           }
           window.__hkl_composer.reRender();               // SPLICE path
           return ok;

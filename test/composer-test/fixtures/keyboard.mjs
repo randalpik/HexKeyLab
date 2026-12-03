@@ -178,7 +178,7 @@ export const FIXTURES = {
   kbd_enterExpr_snapsToNearestMark: {
     setup: `
       m.setCursor(0, 1);
-      for (let i = 0; i < 4; i++) m.insertChordAtCursor({ notes: [{ q: 0, r: 0, pname: 'a', accid: '', oct: 3, midi: 57, colorHex: '#888', velocity: 80 }], duration: '4', dots: 0 });
+      for (let i = 0; i < 4; i++) m.insertChordAtCursor({ notes: [__key({ q: 0, r: 0, pname: 'a', accid: '', oct: 3, midi: 57, colorHex: '#888', velocity: 80 })], duration: '4', dots: 0 });
       m.setCursor(4, 1);  /* anchor flat[3] = beat 4 */
     `,
     setupKeys: [
@@ -193,7 +193,7 @@ export const FIXTURES = {
   kbd_ctrlRight_jumpsToNextMark: {
     setup: `
       m.setCursor(0, 1);
-      for (let i = 0; i < 4; i++) m.insertChordAtCursor({ notes: [{ q: 0, r: 0, pname: 'a', accid: '', oct: 3, midi: 57, colorHex: '#888', velocity: 80 }], duration: '4', dots: 0 });
+      for (let i = 0; i < 4; i++) m.insertChordAtCursor({ notes: [__key({ q: 0, r: 0, pname: 'a', accid: '', oct: 3, midi: 57, colorHex: '#888', velocity: 80 })], duration: '4', dots: 0 });
       m.setCursor(4, 1);  /* anchor flat[3] = beat 4 */
     `,
     setupKeys: [
@@ -210,7 +210,7 @@ export const FIXTURES = {
   kbd_ctrlRight_stopsAtLastMark: {
     setup: `
       m.setCursor(0, 1);
-      for (let i = 0; i < 4; i++) m.insertChordAtCursor({ notes: [{ q: 0, r: 0, pname: 'a', accid: '', oct: 3, midi: 57, colorHex: '#888', velocity: 80 }], duration: '4', dots: 0 });
+      for (let i = 0; i < 4; i++) m.insertChordAtCursor({ notes: [__key({ q: 0, r: 0, pname: 'a', accid: '', oct: 3, midi: 57, colorHex: '#888', velocity: 80 })], duration: '4', dots: 0 });
       m.setCursor(4, 1);
     `,
     setupKeys: [
@@ -232,7 +232,7 @@ export const FIXTURES = {
   kbd_ctrlRight_visitsHairpinEnd: {
     setup: `
       m.setCursor(0, 1);
-      for (let i = 0; i < 4; i++) m.insertChordAtCursor({ notes: [{ q: 0, r: 0, pname: 'a', accid: '', oct: 3, midi: 57, colorHex: '#888', velocity: 80 }], duration: '4', dots: 0 });
+      for (let i = 0; i < 4; i++) m.insertChordAtCursor({ notes: [__key({ q: 0, r: 0, pname: 'a', accid: '', oct: 3, midi: 57, colorHex: '#888', velocity: 80 })], duration: '4', dots: 0 });
       const doc = m.getDoc(); const MEI = 'http://www.music-encoding.org/ns/mei'; const meas = doc.querySelectorAll('measure')[0];
       const hp = doc.createElementNS(MEI, 'hairpin'); hp.setAttribute('xml:id', 'h-skip'); hp.setAttribute('tstamp', '1'); hp.setAttribute('tstamp2', '0m+3'); hp.setAttribute('form', 'cres'); hp.setAttribute('place', 'between'); hp.setAttribute('staff', '1'); meas.appendChild(hp);
       const d = doc.createElementNS(MEI, 'dynam'); d.setAttribute('xml:id', 'd-skip'); d.setAttribute('tstamp', '4'); d.setAttribute('place', 'between'); d.setAttribute('staff', '1'); d.textContent = 'f'; meas.appendChild(d);
@@ -250,7 +250,7 @@ export const FIXTURES = {
   kbd_modalEnterOnCancelDoesNotCommit: {
     setup: `
       m.setCursor(0, 1);
-      m.insertChordAtCursor({ notes: [{ q: 0, r: 0, pname: 'a', accid: '', oct: 4, midi: 69, colorHex: '#888', velocity: 80 }], duration: '4', dots: 0 });
+      m.insertChordAtCursor({ notes: [__key({ q: 0, r: 0, pname: 'a', accid: '', oct: 4, midi: 69, colorHex: '#888', velocity: 80 })], duration: '4', dots: 0 });
       m.setCursor(1, 1);
       document.dispatchEvent(new KeyboardEvent('keydown', { key: 'C', ctrlKey: true, shiftKey: true, bubbles: true }));
       const dlg = document.getElementById('textEntryDialog');
@@ -268,7 +268,7 @@ export const FIXTURES = {
   kbd_modalEnterOnSelectSubmits: {
     setup: `
       m.setCursor(0, 1);
-      m.insertChordAtCursor({ notes: [{ q: 0, r: 0, pname: 'a', accid: '', oct: 4, midi: 69, colorHex: '#888', velocity: 80 }], duration: '4', dots: 0 });
+      m.insertChordAtCursor({ notes: [__key({ q: 0, r: 0, pname: 'a', accid: '', oct: 4, midi: 69, colorHex: '#888', velocity: 80 })], duration: '4', dots: 0 });
       m.setCursor(1, 1);
       document.dispatchEvent(new KeyboardEvent('keydown', { key: 'C', ctrlKey: true, shiftKey: true, bubbles: true }));
       const dlg = document.getElementById('textEntryDialog');

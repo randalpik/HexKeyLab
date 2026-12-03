@@ -3,13 +3,13 @@
 // fixture name → [{ name, expr }]. See ../README.md.
 
 import {
-  A_NOTE,
+  A_NOTE, NO_REF_SENT,
 } from './_helpers.mjs';
 
 /** A full 4/4 bar of quarters, then an empty 6/8 bar 2 (tick 64, 48 ticks)
  *  with the cursor at its start; `N` in scope for further inserts. */
 const METER_68_BAR2 = `
-  const N = { q: 0, r: 0, pname: 'a', accid: '', oct: 4, midi: 69, colorHex: '#888', velocity: 80 };
+  const N = __key({ q: 0, r: 0, pname: 'a', accid: '', oct: 4, midi: 69, colorHex: '#888', velocity: 80 });
   m.setCursor(0, 1);
   for (let i = 0; i < 4; i++) m.insertChordAtCursor({ notes: [N], duration: '4', dots: 0 });
   m.appendMeasure();
@@ -43,27 +43,11 @@ export const FIXTURES = {
   keySig3Sharps: { setup: `
     m.setKeySig('3s');
   ` },
-  /* Minor flag + 0 flats: tonic becomes A (r=0) instead of C (r=-3). The key
-   * tonic IS the score-ref now, so assert on the broadcast itself. */
-  keyModeMinor_0_BroadcastsA: { setup: `
+  /* Minor flag + 0 flats: the mode is recorded, and no reference is sent to
+   * HKL (until 2026-12-03 the key's tonic was, as HKL's home ref). */
+  keyModeMinor_0_sendsNoRef: { setup: `
     m.setKeySig('0');
     m.setKeyMode('minor');
-    window.__bridgeMock.reset();
-    window.__bridgeMock.sendHklHello();
-  ` },
-  /* Minor + 7 sharps: tonic is a♯ at r=7 (sharp-extreme, exercises the
-   * extended TONIC_R range that pre-keyMode only needed to reach r=4). */
-  keyModeMinor_7s_BroadcastsAsharp: { setup: `
-    m.setKeySig('7s');
-    m.setKeyMode('minor');
-    window.__bridgeMock.reset();
-    window.__bridgeMock.sendHklHello();
-  ` },
-  /* Major flag (default) + 3 sharps: tonic is A at r=0. Sanity-check that
-   * the major path still resolves correctly with the new mode parameter. */
-  keyModeMajor_3s_BroadcastsA: { setup: `
-    m.setKeySig('3s');
-    m.setKeyMode('major');
     window.__bridgeMock.reset();
     window.__bridgeMock.sendHklHello();
   ` },
@@ -126,11 +110,11 @@ export const FIXTURES = {
     setup: `
       /* M1: a note on beat 1 + 3 quarter rests → full 4/4 (64 ticks). */
       m.setCursor(0, 1);
-      m.insertChordAtCursor({ notes: [{ q: 0, r: 0, pname: 'a', accid: '', oct: 4, midi: 69, colorHex: '#888', velocity: 80 }], duration: '4', dots: 0 });
+      m.insertChordAtCursor({ notes: [__key({ q: 0, r: 0, pname: 'a', accid: '', oct: 4, midi: 69, colorHex: '#888', velocity: 80 })], duration: '4', dots: 0 });
       for (let i = 0; i < 3; i++) m.insertRestAtCursor({ duration: '4', dots: 0 });
       /* M2: a note on beat 1 (created by inserting past the end of full M1). */
       m.setCursor(m.getVoiceLength(1), 1);
-      m.insertChordAtCursor({ notes: [{ q: 0, r: 1, pname: 'e', accid: '', oct: 5, midi: 76, colorHex: '#888', velocity: 80 }], duration: '4', dots: 0 });
+      m.insertChordAtCursor({ notes: [__key({ q: 0, r: 1, pname: 'e', accid: '', oct: 5, midi: 76, colorHex: '#888', velocity: 80 })], duration: '4', dots: 0 });
       /* Inject an in-section <scoreDef meter.count=3 meter.unit=4> before M2,
          in the head scoreDef's namespace so the meter-table walk matches it. */
       const doc = m.getDoc();
@@ -166,10 +150,10 @@ export const FIXTURES = {
   keysig_midpiece: {
     setup: `
       m.setCursor(0, 1);
-      m.insertChordAtCursor({ notes: [{ q: 0, r: 0, pname: 'a', accid: '', oct: 4, midi: 69, colorHex: '#888', velocity: 80 }], duration: '4', dots: 0 });
+      m.insertChordAtCursor({ notes: [__key({ q: 0, r: 0, pname: 'a', accid: '', oct: 4, midi: 69, colorHex: '#888', velocity: 80 })], duration: '4', dots: 0 });
       for (let i = 0; i < 3; i++) m.insertRestAtCursor({ duration: '4', dots: 0 });
       m.setCursor(m.getVoiceLength(1), 1);
-      m.insertChordAtCursor({ notes: [{ q: 0, r: 1, pname: 'e', accid: '', oct: 5, midi: 76, colorHex: '#888', velocity: 80 }], duration: '4', dots: 0 });
+      m.insertChordAtCursor({ notes: [__key({ q: 0, r: 1, pname: 'e', accid: '', oct: 5, midi: 76, colorHex: '#888', velocity: 80 })], duration: '4', dots: 0 });
       /* Park the cursor at the start of measure 2 (index 1) so Ctrl+Shift+S anchors there. */
       m.setCursor(m.getMeasureStartCursor(1, 1), 1);
       document.dispatchEvent(new KeyboardEvent('keydown', { key: 'S', ctrlKey: true, shiftKey: true, bubbles: true }));
@@ -185,10 +169,10 @@ export const FIXTURES = {
   sig_unchanged_no_override: {
     setup: `
       m.setCursor(0, 1);
-      m.insertChordAtCursor({ notes: [{ q: 0, r: 0, pname: 'a', accid: '', oct: 4, midi: 69, colorHex: '#888', velocity: 80 }], duration: '4', dots: 0 });
+      m.insertChordAtCursor({ notes: [__key({ q: 0, r: 0, pname: 'a', accid: '', oct: 4, midi: 69, colorHex: '#888', velocity: 80 })], duration: '4', dots: 0 });
       for (let i = 0; i < 3; i++) m.insertRestAtCursor({ duration: '4', dots: 0 });
       m.setCursor(m.getVoiceLength(1), 1);
-      m.insertChordAtCursor({ notes: [{ q: 0, r: 1, pname: 'e', accid: '', oct: 5, midi: 76, colorHex: '#888', velocity: 80 }], duration: '4', dots: 0 });
+      m.insertChordAtCursor({ notes: [__key({ q: 0, r: 1, pname: 'e', accid: '', oct: 5, midi: 76, colorHex: '#888', velocity: 80 })], duration: '4', dots: 0 });
       m.setCursor(m.getMeasureStartCursor(1, 1), 1);
       document.dispatchEvent(new KeyboardEvent('keydown', { key: 'S', ctrlKey: true, shiftKey: true, bubbles: true }));
       /* Submit immediately — fields pre-populated with the inherited values. */
@@ -208,7 +192,7 @@ export const FIXTURES = {
      M2 three quarters (3/4); tempo 240 at M2 start. */
   tempo_after_meter: {
     setup: `
-      const A = { q: 0, r: 0, pname: 'a', accid: '', oct: 4, midi: 69, colorHex: '#888', velocity: 80 };
+      const A = __key({ q: 0, r: 0, pname: 'a', accid: '', oct: 4, midi: 69, colorHex: '#888', velocity: 80 });
       m.setCursor(0, 1);
       m.insertChordAtCursor({ notes: [A], duration: '1', dots: 0 }); /* M0 whole = 4/4 */
       m.appendMeasure();
@@ -231,7 +215,7 @@ export const FIXTURES = {
      4/4 grouping). M0 4/4 content, M1 = 6/8 with six eighths. */
   beaming_compound: {
     setup: `
-      const A = { q: 0, r: 0, pname: 'a', accid: '', oct: 4, midi: 69, colorHex: '#888', velocity: 80 };
+      const A = __key({ q: 0, r: 0, pname: 'a', accid: '', oct: 4, midi: 69, colorHex: '#888', velocity: 80 });
       m.setCursor(0, 1);
       for (let i = 0; i < 4; i++) m.insertChordAtCursor({ notes: [A], duration: '4', dots: 0 }); /* M0 4/4 */
       m.appendMeasure();
@@ -246,7 +230,7 @@ export const FIXTURES = {
      throwing. */
   export_midpiece: {
     setup: `
-      const A = { q: 0, r: 0, pname: 'a', accid: '', oct: 4, midi: 69, colorHex: '#888', velocity: 80 };
+      const A = __key({ q: 0, r: 0, pname: 'a', accid: '', oct: 4, midi: 69, colorHex: '#888', velocity: 80 });
       m.setCursor(0, 1);
       for (let i = 0; i < 4; i++) m.insertChordAtCursor({ notes: [A], duration: '4', dots: 0 });
       m.appendMeasure();
@@ -277,7 +261,7 @@ export const FIXTURES = {
      not a uniform per-eighth grouping; meter.count stays 7 (plain numeral). */
   additive_beaming: {
     setup: `
-      const A = { q: 0, r: 0, pname: 'a', accid: '', oct: 4, midi: 69, colorHex: '#888', velocity: 80 };
+      const A = __key({ q: 0, r: 0, pname: 'a', accid: '', oct: 4, midi: 69, colorHex: '#888', velocity: 80 });
       m.setTimeSig(7, 8, { beatGroups: [2, 2, 3] });
       m.setCursor(0, 1);
       for (let i = 0; i < 7; i++) m.insertChordAtCursor({ notes: [A], duration: '8', dots: 0 });
@@ -292,7 +276,7 @@ export const FIXTURES = {
   sig_sel_span: {
     setup: `
       window.confirm = () => true;
-      const A = { q: 0, r: 0, pname: 'a', accid: '', oct: 4, midi: 69, colorHex: '#888', velocity: 80 };
+      const A = __key({ q: 0, r: 0, pname: 'a', accid: '', oct: 4, midi: 69, colorHex: '#888', velocity: 80 });
       m.setCursor(0, 1);
       for (let i = 0; i < 16; i++) m.insertChordAtCursor({ notes: [A], duration: '4', dots: 0 }); /* 4 measures × 4 quarters */
       m.setCursor(m.getMeasureStartCursor(1, 1), 1); /* M2 start (idx 1) */
@@ -314,7 +298,7 @@ export const FIXTURES = {
      beats before, where the same half-bar pickup was "2"). */
   pickup_add: {
     setup: `
-      const A = { q: 0, r: 0, pname: 'a', accid: '', oct: 4, midi: 69, colorHex: '#888', velocity: 80 };
+      const A = __key({ q: 0, r: 0, pname: 'a', accid: '', oct: 4, midi: 69, colorHex: '#888', velocity: 80 });
       m.setCursor(0, 1);
       for (let i = 0; i < 4; i++) m.insertChordAtCursor({ notes: [A], duration: '4', dots: 0 });
       m.setCursor(0, 1);
@@ -333,7 +317,7 @@ export const FIXTURES = {
      the path. Asserted via FIXTURE_ASSERTIONS.pickup_eighthGranularity. */
   pickup_eighthGranularity: {
     setup: `
-      const A = { q: 0, r: 0, pname: 'a', accid: '', oct: 4, midi: 69, colorHex: '#888', velocity: 80 };
+      const A = __key({ q: 0, r: 0, pname: 'a', accid: '', oct: 4, midi: 69, colorHex: '#888', velocity: 80 });
       m.setCursor(0, 1);
       for (let i = 0; i < 4; i++) m.insertChordAtCursor({ notes: [A], duration: '4', dots: 0 });
       m.setCursor(0, 1);
@@ -347,7 +331,7 @@ export const FIXTURES = {
   /* Setting the pickup back to 0 removes the pickup measure entirely. */
   pickup_remove: {
     setup: `
-      const A = { q: 0, r: 0, pname: 'a', accid: '', oct: 4, midi: 69, colorHex: '#888', velocity: 80 };
+      const A = __key({ q: 0, r: 0, pname: 'a', accid: '', oct: 4, midi: 69, colorHex: '#888', velocity: 80 });
       m.setCursor(0, 1);
       for (let i = 0; i < 4; i++) m.insertChordAtCursor({ notes: [A], duration: '4', dots: 0 });
       m.setPickupAt(0, 4);   /* add a pickup (4 eighths = half a 4/4 bar) */
@@ -359,7 +343,7 @@ export const FIXTURES = {
      applies that tempo from the very start (no default-120 lead-in). */
   pickup_tempo: {
     setup: `
-      const A = { q: 0, r: 0, pname: 'a', accid: '', oct: 4, midi: 69, colorHex: '#888', velocity: 80 };
+      const A = __key({ q: 0, r: 0, pname: 'a', accid: '', oct: 4, midi: 69, colorHex: '#888', velocity: 80 });
       m.setTimeSig(4, 4);
       m.setTempo(240, '4', 0, '');
       m.setCursor(0, 1);
@@ -375,7 +359,7 @@ export const FIXTURES = {
      (budget-aware) and the tempo timeline (absoluteTickForMoment) must agree. */
   pickup_midpiece_tempo_align: {
     setup: `
-      const A = { q: 0, r: 0, pname: 'a', accid: '', oct: 4, midi: 69, colorHex: '#888', velocity: 80 };
+      const A = __key({ q: 0, r: 0, pname: 'a', accid: '', oct: 4, midi: 69, colorHex: '#888', velocity: 80 });
       m.setTimeSig(4, 4);
       m.setCursor(0, 1);
       for (let i = 0; i < 8; i++) m.insertChordAtCursor({ notes: [A], duration: '4', dots: 0 }); /* 2 measures */
@@ -724,43 +708,14 @@ export const ASSERTIONS = {
         return s === '3s' ? { ok: true } : { ok: false, detail: 'keySig=' + s };
       })()` },
   ],
-  keyModeMinor_0_BroadcastsA: [
+  keyModeMinor_0_sendsNoRef: [
     { name: 'getKeyMode returns minor',
       expr: `(() => {
         const k = window.__hkl_composer.model.getKeyMode();
         return k === 'minor' ? { ok: true } : { ok: false, detail: 'mode=' + k };
       })()` },
-    { name: 'score-ref is the A-minor tonic A3 = (0, 0)',
-      expr: `(() => {
-        const sr = window.__bridgeMock.captured().filter((m) => m.type === 'set-score-ref');
-        if (sr.length === 0) return { ok: false, detail: 'no set-score-ref captured' };
-        const last = sr[sr.length - 1];
-        return last.q === 0 && last.r === 0
-          ? { ok: true, detail: 'q=' + last.q + ' r=' + last.r }
-          : { ok: false, detail: 'q=' + last.q + ' r=' + last.r + ' (expected 0, 0)' };
-      })()` },
-  ],
-  keyModeMinor_7s_BroadcastsAsharp: [
-    { name: 'score-ref is the a♯-minor tonic A♯3 = (-12, 7)',
-      expr: `(() => {
-        const sr = window.__bridgeMock.captured().filter((m) => m.type === 'set-score-ref');
-        if (sr.length === 0) return { ok: false, detail: 'no set-score-ref captured' };
-        const last = sr[sr.length - 1];
-        return last.q === -12 && last.r === 7
-          ? { ok: true, detail: 'q=' + last.q + ' r=' + last.r }
-          : { ok: false, detail: 'q=' + last.q + ' r=' + last.r + ' (expected -12, 7)' };
-      })()` },
-  ],
-  keyModeMajor_3s_BroadcastsA: [
-    { name: 'score-ref is the A-major tonic A3 = (0, 0)',
-      expr: `(() => {
-        const sr = window.__bridgeMock.captured().filter((m) => m.type === 'set-score-ref');
-        if (sr.length === 0) return { ok: false, detail: 'no set-score-ref captured' };
-        const last = sr[sr.length - 1];
-        return last.q === 0 && last.r === 0
-          ? { ok: true, detail: 'q=' + last.q + ' r=' + last.r }
-          : { ok: false, detail: 'q=' + last.q + ' r=' + last.r + ' (expected 0, 0)' };
-      })()` },
+    { name: 'the key sends HKL no reference',
+      expr: NO_REF_SENT },
   ],
   keyModeRoundtrip: [
     { name: 'getKeyMode survives serialize→replaceDocument',

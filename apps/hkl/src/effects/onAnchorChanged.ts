@@ -3,7 +3,7 @@
 // unbanded, that changes the pitch, spelling, HEJI and color of every band but
 // the new home: exactly a tuning change, so the fan-out is onTuningChanged's
 // (ramp held voices in place, re-render, Lumatone color diff, Composer
-// rebroadcast incl. the anchor in hkl-layout-state). Banded, every other mode
+// rebroadcast of the held keys' new pitches). Banded, every other mode
 // ignores the anchor, so nothing happens there.
 
 import { tuning } from '../state/tuning.js';

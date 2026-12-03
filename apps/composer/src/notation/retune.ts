@@ -1,5 +1,14 @@
-// Retune existing score content when the user changes the score's required
-// layout (tuning mode and/or note-name mapping) in Setup. Frequency is the invariant: each note's old freq
+// NOT REACHABLE since 2026-12-03, and kept on purpose (Max: the code that
+// converts a score between layouts stays). A score's notes are records now
+// (@hkl/notation/note-record.js) and the score pins no layout, so Setup no
+// longer offers a tuning or a mapping and nothing calls this module. It works
+// on lattice cells (`data-q` / `data-r`), which a loaded score no longer has:
+// a later conversion (an Equal score to just intonation) would first place
+// each note on a cell from its spelling and its key (`coordForSpelling`,
+// @hkl/notation/coord-spelling.js), then relocate it as below.
+//
+// Retune score content from one layout (tuning mode and/or note-name mapping)
+// to another. Frequency is the invariant: each note's old freq
 // (computed under the previous tuning mode at its (q, r)) is preserved as
 // closely as possible by relocating the note to a different (q, r) under
 // the new mode.
@@ -162,8 +171,8 @@ function labelForLayout(l: RetuneLayout): string {
 
 /** Apply the plan to the model in-place. Rewrites lattice attrs for non-dropped
  *  notes, removes dropped notes (with tie-reference cleanup), and re-sorts any
- *  affected chord's notes by MIDI ascending. */
-export function applyRetune(model: ComposerModel, plan: RetunePlan): void {
+ *  affected chord's notes by MIDI ascending. `anchorOf` as for planRetune. */
+export function applyRetune(model: ComposerModel, plan: RetunePlan, anchorOf: (note: Element, mapping: Mapping) => number): void {
   const doc = model.getDoc();
   const affectedChords = new Set<Element>();
 
@@ -173,7 +182,7 @@ export function applyRetune(model: ComposerModel, plan: RetunePlan): void {
     if (e.drop) continue;
     const parent = e.noteEl.parentElement;
     if (parent && parent.localName === 'chord') affectedChords.add(parent);
-    rewriteNoteCoord(e.noteEl, e.newQ, e.newR, mapping, model.anchorOfNote(e.noteEl, mapping), plan.to.banded);
+    rewriteNoteCoord(e.noteEl, e.newQ, e.newR, mapping, anchorOf(e.noteEl, mapping), plan.to.banded);
   }
 
   /* Pass 2: remove dropped notes + clean up tie references that pointed at
@@ -218,8 +227,7 @@ function rewriteNoteCoord(note: Element, q: number, r: number, mapping: Mapping,
        (heji-render.ts). */
     note.setAttribute('accid', token);
   }
-  /* Color is rewritten by model.recolorNotes() once the new layout is set
-     (setupDialog) — it's a function of the pitch under that layout. */
+  /* The caller recolors: color is a function of the pitch under the new layout. */
 }
 
 function sortChordNotes(chord: Element, mapping: Mapping): void {

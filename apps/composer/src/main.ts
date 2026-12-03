@@ -11,18 +11,17 @@
 //   7. Re-render + update cursor on any model change.
 
 import { createComposerBridge, PROTOCOL_VERSION } from '@hkl/bridge/channel.js';
-import type { HklEvent, ResolvedNote, FootprintCell } from '@hkl/bridge/protocol.js';
+import type { HklEvent, ResolvedNote } from '@hkl/bridge/protocol.js';
 import { resetAnalytics } from '@hkl/bridge/analytics.js';
-import { convertCell, isMapping, isPresetMapping, type Mapping } from '@hkl/shared/mapping.js';
-import { TUNING_MODES, readsAnchor, type TuningMode } from '@hkl/shared/freq.js';
-import { anchorIn, convertNote, type NoteFrame } from '@hkl/shared/convert.js';
-import { ComposerModel, type Voice } from './model/index.js';
+import { isLayoutState, type LayoutState } from '@hkl/shared/layout-state.js';
+import { layoutStateOfNote } from '@hkl/notation/layout-table.js';
+import { ComposerModel, type Voice, type ScoreNote } from './model/index.js';
 import { renderer, styleVoltaNumbers, ZOOM_PRESETS, type ZoomLevel, type ViewMode, type ScoreTheme } from './render/render.js';
 import { SECTION_HEADER_RESERVE, SECTION_HEADER_BASELINE, translateOf } from './render/pagefit.js';
 import { RUNNING_HEADER_FONT_PX, pageFrameOf, UNSCALED_MARGIN, type PageFrame } from './render/pageheader.js';
 import { cursor, resolveVoiceCursorAnchor, layerMarkRect } from './cursor/cursor.js';
 import { initInput, getInputState, setViewInstr, installSCTransposeImpl, clearChordInternalSel, resetToVoiceMode, selectLayerElementById, momentAtCurrentCursor } from './input.js';
-import { scTransposeChordNote, type FootprintColorMap } from './notation/scTranspose.js';
+import { scTransposeChordNote } from './notation/scTranspose.js';
 import { HistoryManager } from './history.js';
 import type { CursorUpdateOpts } from './cursor/cursor.js';
 import { selectionOverlay } from './selection/selectionOverlay.js';
@@ -36,20 +35,17 @@ import { addDir } from './expressions.js';
 import { openSetupDialog } from './setupDialog.js';
 import { openHelpDialog } from './helpDialog.js';
 import { attachScoreClickHandler } from './click.js';
-import {
-  computePrevNoteRef, computeSongKeyRefAt,
-  refNoteChanged, invalidateRefNoteCache,
-  scoreRefChanged, invalidateScoreRefCache,
-} from './cursor/refNote.js';
+import { computePrevNotePitch, noteNearCursor, refNoteChanged, invalidateRefNoteCache } from './cursor/refNote.js';
 
 const $ = <T extends HTMLElement>(id: string): T | null =>
   document.getElementById(id) as T | null;
 
 let hklConnected = false;
-/* HKL's held keys as received — coordinates in HKL's mapping (`heldMapping`);
-   heldKeysInScoreFrame() re-expresses them in the score's frame on use. */
+/* HKL's held keys as received, and the layout state HKL was in when it sent
+   them (the same message): what each note entered from them is stamped with.
+   Null before the first held-keys message. */
 let lastHeldKeys: ReadonlyArray<ResolvedNote> = [];
-let heldMapping: Mapping = 'euler';
+let heldLayout: LayoutState | null = null;
 let isPlaying = false;
 /* Performance mode (input-driven playback): the player plays the Lumatone live
  * and Composer advances each voice's bar as its notes are struck (see
@@ -60,39 +56,6 @@ let perfMatcher: PerformanceMatcher | null = null;
 /* One-shot guard so the "end of score" status is said once, not on every
  * further strike (the mode stays active past the last note by design). */
 let perfFinishedAnnounced = false;
-/* HKL's current tuning mode, cached from the `tuning-changed` broadcast. Null
- * until first broadcast arrives. Used by the entry-mismatch gate (input.ts)
- * to compare against the score's pinned layoutReq.tuningMode. */
-let hklTuningMode: string | null = null;
-/* HKL's current note-name mapping, cached alongside hklTuningMode (the
- * entry-mismatch gate and the match indicator compare both). */
-let hklMapping: Mapping | null = null;
-/* HKL's Syntonic / Polysyntonic anchor (home band) from `hkl-layout-state`;
- * null before it arrives or from an HKL that doesn't send it. In S/Y the
- * entry-mismatch gate and the match indicator compare it with the score's
- * anchor (model.anchorAt — the key at the position). */
-let hklAnchor: number | null = null;
-/* Latched once we've consumed the first hkl-layout-state at this session's
- * startup. The first arrival of that message on a blank score silently adopts
- * HKL's tuning + ref into the score's layoutReq, so the user doesn't have to
- * open Setup and copy it manually. Subsequent state changes leave the score
- * alone (so a manual Setup edit is preserved). Reset when a file is loaded so
- * the loaded layoutReq isn't overwritten. */
-let autoAdoptedHklLayout = false;
-
-/* Cached HKL footprint: each cell carries q, r, and fresh ink + light colors.
- *   - `null` while we haven't received a footprint yet (no constraint).
- *   - empty Map means outline='none' on HKL — also "no constraint".
- * scTranspose uses this both for layout validation AND to write the new
- * `color` / `data-light-color` attributes on a transposed note, keeping
- * HKL/Composer in sync. */
-let footprintColors: FootprintColorMap = null;
-/* The footprint as received (coordinates in `footprintRawMapping`); the
-   score-frame map above is rebuilt from it whenever either mapping differs
-   from the one it was built for (footprintBuiltFor). */
-let footprintRaw: ReadonlyArray<FootprintCell> | null = null;
-let footprintRawMapping: Mapping = 'euler';
-let footprintBuiltFor = '';
 /* Editing cursor snapshot taken at playback start, restored on stop/finish. */
 let preplaybackVoice: Voice = 1;
 let preplaybackCursor = 0;
@@ -287,14 +250,14 @@ bridge.on((msg: HklEvent) => {
         bridge.send({ type: 'composer-hello', version: PROTOCOL_VERSION });
       }
       invalidateRefNoteCache();
-      invalidateScoreRefCache();
       lastBroadcastInstrName = null;
       lastBroadcastInstrSet = null;
       maybeBroadcastReference();
-      maybeBroadcastScoreRef();
       maybeBroadcastInstruments();
       maybeBroadcastActiveInstrument();
-      broadcastLayoutReq();
+      /* HKL connecting to a Composer that has a score open counts as a load
+         for "Sync automatically": once per connection. */
+      if (!wasConnected) sendScoreLayout('load');
       lastScoreInstrName = null;
       broadcastComposerView();
       break;
@@ -306,11 +269,10 @@ bridge.on((msg: HklEvent) => {
       stopPlayback();
       stopPerformance('HKL disconnected.');
       invalidateRefNoteCache();
-      invalidateScoreRefCache();
       break;
     case 'held-keys':
       lastHeldKeys = msg.keys;
-      heldMapping = mappingOf(msg.mapping);
+      heldLayout = isLayoutState(msg.layout) ? msg.layout : null;
       /* Echo held-keys as STATE while any are down; clear back to default
          when the user releases — but only if the bar is still showing the
          held-keys echo (don't clobber an unrelated state/action message). */
@@ -325,40 +287,11 @@ bridge.on((msg: HklEvent) => {
       }
       break;
     case 'player-note-struck':
-      onPlayerNoteStruck(toScoreFrame(msg.note, mappingOf(msg.mapping)));
+      onPlayerNoteStruck(msg.note);
       break;
-    case 'tuning-changed':
-      /* Cache HKL's current tuning mode for the entry-mismatch gate. The
-         layoutReq pins what the score requires; comparing the two tells us
-         whether entry/playback would change pitch from what the user expects. */
-      hklTuningMode = msg.mode;
-      hklMapping = mappingOf(msg.mapping);
-      refreshLayoutMatchIndicator();
+    case 'request-cursor-layout':
+      sendScoreLayout('sync');
       break;
-    case 'hkl-layout-state': {
-      /* Blank-score auto-adopt: first arrival of HKL's full layout state on
-         a score with no notes silently mirrors HKL's TUNING into the score's
-         layoutReq (the ref is derived from the key, so there is nothing to
-         adopt there). Reduces friction when starting a new piece against a
-         connected HKL instance. Latch so we only do this once per session; a
-         subsequent tuning change on HKL doesn't override a Setup edit the
-         user may have made in between. */
-      hklTuningMode = msg.tuningMode;
-      hklMapping = mappingOf(msg.mapping);
-      hklAnchor = typeof msg.anchor === 'number' ? msg.anchor : null;
-      if (!autoAdoptedHklLayout && !model.hasNotes()) {
-        autoAdoptedHklLayout = true;
-        const isMode = (s: string): s is TuningMode => (TUNING_MODES as ReadonlyArray<string>).includes(s);
-        const tuningMode = isMode(msg.tuningMode) ? msg.tuningMode : '5';
-        /* the mapping too when a score can hold it; on a custom layout the score
-           keeps its own, and the match indicator and entry gate report the difference */
-        const cur = model.getLayoutReq();
-        model.setLayoutReq({ tuningMode, mapping: isPresetMapping(hklMapping) ? hklMapping : cur.mapping, banded: cur.banded });
-        broadcastLayoutReq();
-      }
-      refreshLayoutMatchIndicator();
-      break;
-    }
     case 'playback-position':
       /* meiId null + voice set = clear that one voice's bar (its content ended
          before the score did). Handled before highlightElement so this doesn't
@@ -387,9 +320,6 @@ bridge.on((msg: HklEvent) => {
         }
         const mIdx = model.getMeasureIdxForId(msg.meiId);
         if (mIdx >= 0) maybeScrollMeasureIntoView(mIdx);
-        /* The sounding position may have crossed a key change — re-derive the
-           score-ref so HKL's lattice follows the key during playback. */
-        if (hklConnected) maybeBroadcastScoreRef();
       }
       break;
     case 'playback-finished':
@@ -403,14 +333,6 @@ bridge.on((msg: HklEvent) => {
       }
       finalizePlaybackEnd('Playback finished.');
       break;
-    case 'footprint-changed': {
-      /* Keep the raw cells; footprintInScoreFrame() rebuilds the score-frame
-         map. Empty cells = outline='none' = no constraint. */
-      footprintRaw = msg.cells;
-      footprintRawMapping = mappingOf(msg.mapping);
-      footprintBuiltFor = '';
-      break;
-    }
     case 'import-score': {
       /* A transcription is a whole score → replace, not merge. Confirm first
          if the current doc has content so we don't silently lose unsaved work. */
@@ -428,178 +350,67 @@ bridge.on((msg: HklEvent) => {
   }
 });
 
-/** Read the cached footprint. Returns null when HKL hasn't broadcast one
- *  yet (treat as "no constraint"), an empty map when HKL's outline is set
- *  to 'none' (also "no constraint" — caller decides whether to allow), or
- *  a populated map keyed by "q,r" with the fresh per-cell color. */
-export function getFootprintColors(): FootprintColorMap {
-  return footprintInScoreFrame();
+/** HKL's held keys as notes to enter: each with the layout state HKL was in
+ *  when it sent them. */
+function heldKeysForEntry(): ReadonlyArray<ScoreNote> {
+  return heldLayout === null ? lastHeldKeys : lastHeldKeys.map((k) => ({ ...k, state: heldLayout }));
 }
 
-/** A bridge message's `mapping` field ('euler' when absent: an older peer).
- *  Any layout HKL can be on, its builder's custom ones included: Composer
- *  converts from it into the score's frame (convertCell) and never stores it —
- *  a score's own mapping is one of the presets (LayoutReq). */
-function mappingOf(raw: string | undefined): Mapping {
-  return isMapping(raw) ? raw : 'euler';
-}
-
-/** The score's frame at the reference position, and HKL's frame in mapping
- *  `from`: HKL's own tuning and home band where it has announced them, the
- *  score's otherwise. */
-function framesFrom(from: Mapping): { hkl: NoteFrame; score: NoteFrame } {
-  const req = model.getLayoutReq(), anchor = model.anchorAt(refSourceMeasure());
-  const isMode = (s: string | null): s is TuningMode => s !== null && (TUNING_MODES as ReadonlyArray<string>).includes(s);
-  const score: NoteFrame = { mode: req.tuningMode, mapping: req.mapping, anchor, banded: req.banded };
-  const hkl: NoteFrame = { mode: isMode(hklTuningMode) ? hklTuningMode : req.tuningMode, mapping: from, anchor: hklAnchor !== null && hklMapping === from ? hklAnchor : anchorIn(anchor, req.mapping, from), banded: req.banded };
-  return { hkl, score };
-}
-
-/** A cell of HKL's (in mapping `from`) in the score's frame: the cell of its
- *  MIDI note with the closest pitch (`convertNote`, @hkl/shared/convert.js; the
- *  whole lattice, so nothing of HKL's is ever dropped here). */
-function cellToScoreFrame(q: number, r: number, from: Mapping): [number, number] {
-  const { hkl, score } = framesFrom(from);
-  if (hkl.mapping === score.mapping && hkl.mode === score.mode && hkl.anchor === score.anchor) return [q, r];
-  return convertNote(q, r, hkl, score)!;
-}
-
-/** Re-express a note HKL resolved (in mapping `from`) in the score's frame. */
-function toScoreFrame(note: ResolvedNote, from: Mapping): ResolvedNote {
-  const [q, r] = cellToScoreFrame(note.q, note.r, from);
-  return q === note.q && r === note.r ? note : { ...note, q, r };
-}
-
-/** HKL's held keys, in the score's frame. */
-function heldKeysInScoreFrame(): ReadonlyArray<ResolvedNote> {
-  return lastHeldKeys.map((k) => toScoreFrame(k, heldMapping));
-}
-
-/** HKL's footprint keyed by score-frame "q,r", rebuilt when HKL's or the
- *  score's mapping has changed since it was last built. */
-function footprintInScoreFrame(): FootprintColorMap {
-  if (footprintRaw === null) return null;
-  /* the conversion reads both layouts whole: the mappings, the tunings and the home bands */
-  const { hkl, score } = framesFrom(footprintRawMapping);
-  const key = [hkl.mapping, hkl.mode, hkl.anchor, score.mapping, score.mode, score.anchor, score.banded].join('>');
-  if (footprintColors === null || footprintBuiltFor !== key) {
-    const map: NonNullable<FootprintColorMap> = new Map();
-    for (const cell of footprintRaw) {
-      const [q, r] = cellToScoreFrame(cell[0], cell[1], footprintRawMapping);
-      map.set(q + ',' + r, { ink: cell[2], light: cell[3] });
+/** The layout state of the score's first note: the note in the lowest voice
+ *  number at the first moment that has any note (Max, 2026-12-03). Null when
+ *  the score has no note, or that note has no state (an import). */
+function firstNoteLayout(): LayoutState | null {
+  let best: { tick: number; note: Element } | null = null;
+  for (let v = 1; v <= model.totalVoices(); v++) {
+    const flat = model.flatChildren(v as Voice);
+    for (let c = 0; c < flat.length; c++) {
+      const e = flat[c];
+      const note = e.localName === 'note' ? e
+        : e.localName === 'chord' ? Array.from(e.children).find((n) => n.localName === 'note') ?? null
+        : null;
+      if (!note) continue;
+      /* flat[c] starts at the tick of cursor c - 1 (cursor c is past it) */
+      const tick = c === 0 ? 0 : model.getTickPositionAt(v as Voice, c - 1);
+      /* strictly earlier only: of two voices at one moment the lower number stays */
+      if (best === null || tick < best.tick - 1e-6) best = { tick, note };
+      break;
     }
-    footprintColors = map;
-    footprintBuiltFor = key;
   }
-  return footprintColors;
+  return best ? layoutStateOfNote(best.note) : null;
 }
 
-/** HKL's most-recently-broadcast note-name mapping, or null if none yet. */
-export function getHklMapping(): Mapping | null {
-  return hklMapping;
-}
-
-/** HKL's most-recently-broadcast tuning mode, or null if no broadcast yet.
- *  Used by the entry-mismatch gate to compare against the score's required
- *  tuning. */
-export function getHklTuningMode(): string | null {
-  return hklTuningMode;
-}
-
-/** Broadcast the score's pinned layout requirement to HKL. Called on
- *  composer-hello and on Setup save / file load. Idempotent on HKL side. */
-function broadcastLayoutReq(): void {
+/** Send HKL a layout state of the score to apply (the `score-layout` message):
+ *  'load', the first note's, which HKL applies when its Sync automatically
+ *  checkbox is on, and which is not sent when that note has no state; 'sync',
+ *  the answer to HKL's Sync layout button, the state of the note nearest the
+ *  cursor, sent even when null so HKL can say so. */
+function sendScoreLayout(reason: 'load' | 'sync'): void {
   if (!hklConnected) return;
-  const lr = model.getLayoutReq();
-  bridge.send({
-    type: 'layout-req-changed',
-    tuningMode: lr.tuningMode,
-    mapping: lr.mapping,
-  });
-}
-
-/** Tell HKL to apply this exact layout right now, regardless of its Sync
- *  setting. Used by the entry-mismatch prompt after the user confirms Apply.
- *  HKL will emit a `tuning-changed` we can re-check against. */
-export function requestApplyLayout(): void {
-  if (!hklConnected) return;
-  const lr = model.getLayoutReq();
-  bridge.send({
-    type: 'apply-layout',
-    tuningMode: lr.tuningMode,
-    mapping: lr.mapping,
-  });
-}
-
-/** Update the toolbar match indicator. Visible only when HKL is connected. */
-function refreshLayoutMatchIndicator(): void {
-  const el = $('layoutMatch');
-  if (!el) return;
-  if (!hklConnected || hklTuningMode === null) {
-    el.textContent = '';
+  if (reason === 'load') {
+    const layout = firstNoteLayout();
+    if (layout) bridge.send({ type: 'score-layout', layout, reason });
     return;
   }
-  const lr = model.getLayoutReq();
-  const anchored = readsAnchor(lr.tuningMode, lr.banded);
-  const match = hklTuningMode === lr.tuningMode && (hklMapping ?? 'euler') === lr.mapping
-    && (!anchored || hklAnchor === null || hklAnchor === model.anchorAt(refSourceMeasure()));
-  el.textContent = match ? '✓' : '⚠ mismatch';
-  el.classList.toggle('mismatch', !match);
+  const note = noteNearCursor(model);
+  bridge.send({ type: 'score-layout', layout: note ? layoutStateOfNote(note) : null, reason });
 }
 
 bridge.send({ type: 'composer-hello', version: PROTOCOL_VERSION });
 bridge.send({ type: 'request-state' });
 
-/** Send the current "most-recent-prior-to-cursor" note to HKL's selection
- *  tier — but ONLY if such a note exists. If the cursor has no prior note,
- *  stay silent (HKL retains whatever selection it already holds, possibly a
- *  user Ctrl+click). The diff filter drops redundant broadcasts cheaply. */
+/** Send the current "most-recent-prior-to-cursor" note to HKL's cursor-note
+ *  slot — but ONLY if such a note exists. If the cursor has no prior note,
+ *  stay silent (HKL retains whatever it already holds, possibly a user
+ *  Ctrl+click). The diff filter drops redundant broadcasts cheaply. */
 function maybeBroadcastReference(): void {
-  const coord = computePrevNoteRef(model);
-  if (coord !== null && refNoteChanged(coord)) {
-    bridge.send({ type: 'set-reference-note', q: coord.q, r: coord.r, mapping: model.getLayoutReq().mapping });
-  } else if (coord === null) {
-    /* Mark cache so the next non-null coord re-broadcasts even if equal to
-       the prior broadcast (HKL's tier may have been cleared meanwhile). */
+  const pitch = computePrevNotePitch(model);
+  if (pitch !== null && refNoteChanged(pitch)) {
+    bridge.send({ type: 'set-reference-note', pitch });
+  } else if (pitch === null) {
+    /* Mark cache so the next non-null pitch re-broadcasts even if equal to
+       the prior broadcast (HKL's slot may have been cleared meanwhile). */
     refNoteChanged(null);
   }
-}
-
-/** The measure whose key signature the score-ref is derived from. While either
- *  transport runs it follows the SOUNDING position, so a key change mid-piece
- *  moves HKL's lattice as it is reached; otherwise it follows the editing
- *  cursor. `lastPlaybackHeadId` is maintained by both the `playback-position`
- *  handler (clock playback) and `onPlayerNoteStruck` (Performance mode), so one
- *  helper covers both; the position scan is the fallback for when the
- *  pre-playback voice has nothing sounding at this point. */
-function refSourceMeasure(): number {
-  if (isPlaying || performanceActive) {
-    if (lastPlaybackHeadId) {
-      const mi = model.getMeasureIdxForId(lastPlaybackHeadId);
-      if (mi >= 0) return mi;
-    }
-    for (const [, meiId] of cursor.getPlaybackPositions()) {
-      const mi = model.getMeasureIdxForId(meiId);
-      if (mi >= 0) return mi;
-    }
-  }
-  return visualCursorMeasure();
-}
-
-/** Send the tonic of the key signature at the current position to HKL's
- *  score-ref tier. The ref is DERIVED, never stored — see cursor/refNote.ts —
- *  so this is called on every cursor move, edit, key change and transport step
- *  as well as on connect / file load. The diff filter makes the common case
- *  (moving within one key) free. HKL decides (per its Sync-to-Composer toggle)
- *  whether this also clears its selection tier. */
-function maybeBroadcastScoreRef(): void {
-  const coord = computeSongKeyRefAt(model, refSourceMeasure());
-  if (scoreRefChanged(coord)) {
-    bridge.send({ type: 'set-score-ref', q: coord.q, r: coord.r, mapping: model.getLayoutReq().mapping });
-  }
-  /* S/Y: the score's anchor follows the position, so the match can change on
-     a cursor move even when HKL's anchor (pinned by a Ctrl+click) doesn't */
-  refreshLayoutMatchIndicator();
 }
 
 /** Last instrument SET broadcast to HKL (diff filter). */
@@ -1190,7 +1001,7 @@ function stepZoom(dir: 'in' | 'out'): void {
    can be tested independently). */
 installSCTransposeImpl((m, hooks, sel, dir) => {
   const before = m.snapshotState();
-  const result = scTransposeChordNote(m, hooks, sel, dir, footprintInScoreFrame());
+  const result = scTransposeChordNote(m, hooks, sel, dir);
   if (!result.ok) return;
   history.push(before, m.snapshotState(), 'sc-transpose');
   hooks.onStateChange();
@@ -1209,7 +1020,6 @@ installSCTransposeImpl((m, hooks, sel, dir) => {
         durationMs,
         notes: result.previewNotes,
       }],
-      mapping: m.getLayoutReq().mapping,
     });
   }
 });
@@ -1230,7 +1040,7 @@ function composerOnContentChange(): void {
      (insert/delete) → recompute the reference note and broadcast. The score
      changed, so push the updated part to HKL's Composer-view frame too. */
   if (hklConnected) {
-    maybeBroadcastReference(); maybeBroadcastScoreRef();
+    maybeBroadcastReference();
     maybeBroadcastComposerScore(); maybeBroadcastComposerCursor();
   }
 }
@@ -1254,13 +1064,12 @@ function composerOnStateChange(): void {
   renderer.scheduleMountWindow(visualCursorMeasure());
   cursor.update(model, cursorOpts());
   selectionOverlay.update(model, getInputState().selection);
-  /* Cursor or voice may have moved — recompute both ref tiers: the prior-note
-     selection tier AND the key-tonic score-ref (the cursor may have crossed a
-     key change). Both diff filters short-circuit when (q, r) hasn't actually
-     changed, so moving within one key is free. maybeBroadcastInstruments
-     catches add/remove/reorder (diff-filtered, so it's a no-op otherwise). */
+  /* Cursor or voice may have moved — recompute the cursor-note reference. Its
+     diff filter short-circuits when the note hasn't changed.
+     maybeBroadcastInstruments catches add/remove/reorder (diff-filtered, so
+     it's a no-op otherwise). */
   if (hklConnected) {
-    maybeBroadcastReference(); maybeBroadcastScoreRef();
+    maybeBroadcastReference();
     maybeBroadcastInstruments(); maybeBroadcastActiveInstrument();
     maybeBroadcastComposerScoreOnInstrChange(); maybeBroadcastComposerCursor();
   }
@@ -1272,7 +1081,7 @@ function composerOnStateChange(): void {
 cursor.onPlaybackChange = () => maybeBroadcastComposerPlayback();
 
 initInput(model, {
-  getHeldKeys: () => heldKeysInScoreFrame(),
+  getHeldKeys: () => heldKeysForEntry(),
   fileCommand: (cmd) => { if (cmd === 'save') saveCommand(false); else openCommand('score'); },
   onChange: composerOnContentChange,
   onStateChange: composerOnStateChange,
@@ -1292,10 +1101,6 @@ initInput(model, {
   stopPlaybackAtHead: () => stopPlaybackAtHead(),
   seekPlaybackByMeasure: (dir) => seekPlaybackByMeasure(dir),
   onZoomChange: (dir) => stepZoom(dir),
-  getHklTuningMode: () => hklTuningMode,
-  getHklMapping: () => hklMapping,
-  getHklAnchor: () => hklAnchor,
-  requestApplyLayout: () => requestApplyLayout(),
   isCellRendered: (mi, staffN) => renderer.isCellRendered(mi, staffN),
   layerMarkRect: (mark) => layerMarkRect(mark),
   afterRender: (cb) => afterRender(cb),
@@ -1350,7 +1155,7 @@ function startPlayback(): void {
   cursor.setPlaybackMode(true);
   cursor.update(model, cursorOpts());
   refreshPlayButton();
-  bridge.send({ type: 'play-score', events, pedalEvents, mapping: model.getLayoutReq().mapping });
+  bridge.send({ type: 'play-score', events, pedalEvents });
   setStatus('Playing ' + events.length + ' event(s)…', 'state');
 }
 
@@ -1481,9 +1286,6 @@ function restoreEditingTransport(statusMsg: string): void {
      pre-playback one HKL last saw. */
   if (hklConnected) {
     lastComposerCursorSig = null; maybeBroadcastComposerCursor();
-    /* Same reason: the score-ref followed the SOUNDING position while the
-       transport ran, so re-derive it from the restored editing cursor. */
-    maybeBroadcastScoreRef();
   }
   refreshIndicators();
   refreshPlayButton();
@@ -1561,8 +1363,6 @@ function onPlayerNoteStruck(note: ResolvedNote): void {
       if (mIdx >= 0) maybeScrollMeasureIntoView(mIdx);
     }
   }
-  /* Same as clock playback: the advanced bars may have crossed a key change. */
-  if (hklConnected) maybeBroadcastScoreRef();
   if (!perfFinishedAnnounced && perfMatcher.isFinished()) {
     perfFinishedAnnounced = true;
     setStatus('End of score — Performance mode still on (press ■ to exit).', 'state');
@@ -1596,7 +1396,7 @@ $('btnRewind')?.addEventListener('click', () => {
 });
 
 $('btnSetup')?.addEventListener('click', () => {
-  openSetupDialog(model, (layoutChanged) => {
+  openSetupDialog(model, () => {
     /* Instruments may have been added/removed/reordered via the modal — a
        stale single-part view must be dropped and the selector rebuilt before
        rendering (else viewStavesFilter() points at the wrong staves). */
@@ -1612,22 +1412,10 @@ $('btnSetup')?.addEventListener('click', () => {
     reRender();
     refreshIndicators();
     setStatus('Setup applied.', 'action');
-    /* Setup's Time / key… button applies a measure-1 signature independently,
-     * which can move the key tonic — re-derive the score-ref tier. Do NOT
-     * re-broadcast the selection (reference-note) tier here: it's cursor-driven,
-     * and triggering it from a Setup apply is what would let an unrelated event
-     * clobber a user's manual Ctrl+click selection on HKL. */
-    if (hklConnected) maybeBroadcastScoreRef();
     /* Instruments may have changed (add / remove / reorder via the Instruments
        modal routes through here) — re-broadcast the set + the cursor's
        instrument so HKL can (pre)load and follow. Diff-filtered. */
     if (hklConnected) { maybeBroadcastInstruments(); maybeBroadcastActiveInstrument(); }
-    /* Layout requirement may have changed — informational broadcast to HKL.
-       HKL caches it; whether HKL applies depends on its Sync toggle. */
-    if (layoutChanged) {
-      broadcastLayoutReq();
-      refreshLayoutMatchIndicator();
-    }
   }, history);
 });
 
@@ -1701,10 +1489,10 @@ onFileChange((f) => {
 
 /** Swap in a whole new document (file load or HKL transcription import) and run
  *  the identical post-load wiring: reset history, re-render, refresh indicators,
- *  scroll the cursor into view, and treat the loaded layoutReq as authoritative
- *  (disabling blank-score auto-adopt so a stray hkl-layout-state can't overwrite
- *  it) before telling HKL about it. Forgets the previous document's file — the
- *  caller that loaded from a file binds the new one after this returns. */
+ *  scroll the cursor into view, and send HKL the layout state of the score's
+ *  first note (`score-layout`, reason 'load': HKL applies it under Sync
+ *  automatically). Forgets the previous document's file — the caller that
+ *  loaded from a file binds the new one after this returns. */
 function applyLoadedDocument(meiXml: string, statusMsg: string): void {
   model.replaceDocument(meiXml);
   resetFile();
@@ -1718,10 +1506,8 @@ function applyLoadedDocument(meiXml: string, statusMsg: string): void {
   reRender();
   refreshIndicators();
   afterRender(() => maybeScrollMeasureIntoView(visualCursorMeasure()));
-  autoAdoptedHklLayout = true;
-  broadcastLayoutReq();
-  if (hklConnected) maybeBroadcastScoreRef();
-  refreshLayoutMatchIndicator();
+  /* "Sync automatically": a loaded score offers HKL its first note's layout, once. */
+  sendScoreLayout('load');
   /* Loading replaces the doc and clears history — not an undoable edit. */
   setStatus(statusMsg, 'info');
 }
@@ -1939,7 +1725,7 @@ void bootRenderer();
 /* DevTools handle. */
 (window as unknown as { __hkl_composer: unknown }).__hkl_composer = {
   bridge, model, renderer, cursor, reRender,
-  getHeldKeys: () => heldKeysInScoreFrame(),
+  getHeldKeys: () => heldKeysForEntry(),
   /* Test-only: true while a render is queued behind the heavy-render defer
      (reRender's double-rAF + timeout) or running. A fixture that reads splice
      state straight after reRender() must await this — reRender returns BEFORE
@@ -1978,21 +1764,12 @@ void bootRenderer();
     /* Usage events are once per page load; the suite reuses one page. */
     resetAnalytics();
     hklConnected = false;
-    hklTuningMode = null;
-    hklMapping = null;
-    hklAnchor = null;
-    autoAdoptedHklLayout = false;
-    footprintColors = null;
-    footprintRaw = null;
-    footprintBuiltFor = '';
-    heldMapping = 'euler';
-    /* Both ref tiers are diff-gated by module-global snapshots. The score-ref
-       is now derived and broadcast on every cursor move / edit / transport
-       step, so a snapshot left behind by the previous fixture would silently
-       suppress the next one's first broadcast. Clear last (stopPerformance
-       above can itself broadcast). */
+    heldLayout = null;
+    /* The reference note is diff-gated by a module-global snapshot: one left
+       behind by the previous fixture would silently suppress the next one's
+       first broadcast. Clear last (stopPerformance above can itself
+       broadcast). */
     invalidateRefNoteCache();
-    invalidateScoreRefCache();
     setConn('no-hkl');
     setLocalFs(null);
     resetFile();

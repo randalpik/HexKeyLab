@@ -1,72 +1,38 @@
 // Document Setup modal. Opens a <dialog> with form fields for title,
-// composer, key signature, time signature, and tempo. On save, applies
-// the values to the model in the right order (title/composer/keysig/
-// tempo first, then time signature last — since time-sig change triggers
-// the measure rebuild).
+// composer, instruments, dynamics and display options, and buttons for the
+// initial tempo and signatures. On save, applies the values to the model as
+// one history entry.
+//
+// It sets no tuning and no mapping: a score holds notes from any layout, each
+// note being its own record, so there is no layout for the document to pin
+// (Max, 2026-12-03). The code that converts a score between layouts stays in
+// notation/retune.ts, unreachable from here.
 
 import type { ComposerModel } from './model/index.js';
 import {
   getDynamicMap, setDynamicMap, getGradualPercents, setGradualPercents,
-  type LayoutReq, type GradualPercents,
+  type GradualPercents,
 } from './expressions.js';
 import { openTempoModal } from './tempoDialog.js';
 import { openSignatureModal } from './sigDialog.js';
 import { openInstrumentsModal, instrEditsFromModel, summarizeInstrEdits, reconcileInstruments, type InstrEdit } from './instrumentsDialog.js';
 import { DYNAMIC_NAMES, DEFAULT_DYNAMIC_MAP } from '@hkl/shared/dynamics.js';
-import { TUNING_MODES, type TuningMode } from '@hkl/shared/freq.js';
-import { MAPPINGS, MAPPING_LABELS, isPresetMapping, type Mapping } from '@hkl/shared/mapping.js';
-import { planRetune, summarizePlan, applyRetune } from './notation/retune.js';
 import type { HistoryManager } from './history.js';
 
 const $ = <T extends HTMLElement>(id: string): T | null =>
   document.getElementById(id) as T | null;
 
-const TUNING_LABELS: Record<TuningMode, string> = {
-  E: 'Equal (12-TET)',
-  '5': 'Ptolemaic',
-  P: 'Pythagorean',
-  D: 'Semiditonal',
-  '7': 'Septimal',
-  V: 'Schismatic',
-  S: 'Syntonic',
-  Y: 'Polysyntonic',
-};
-
-function populateSelect(sel: HTMLSelectElement, options: ReadonlyArray<{ value: string; label: string }>, current: string): void {
-  sel.innerHTML = '';
-  for (const o of options) {
-    const opt = document.createElement('option');
-    opt.value = o.value;
-    opt.textContent = o.label;
-    if (o.value === current) opt.selected = true;
-    sel.appendChild(opt);
-  }
-}
-
-function setupSelects(model: ComposerModel): void {
-  const layoutReq = model.getLayoutReq();
-  const tuningSel = $<HTMLSelectElement>('setupTuningMode');
-  if (tuningSel) {
-    populateSelect(tuningSel,
-      TUNING_MODES.map((m) => ({ value: m, label: TUNING_LABELS[m] })),
-      layoutReq.tuningMode);
-  }
-  const mappingSel = $<HTMLSelectElement>('setupMapping');
-  if (mappingSel) {
-    populateSelect(mappingSel,
-      MAPPINGS.map((m) => ({ value: m, label: MAPPING_LABELS[m] })),
-      layoutReq.mapping);
-  }
+function setupChecks(model: ComposerModel): void {
   const hejiChk = $<HTMLInputElement>('setupHeji');
   if (hejiChk) hejiChk.checked = model.getHejiEnabled();
   const ignoreColorChk = $<HTMLInputElement>('setupIgnoreColor');
   if (ignoreColorChk) ignoreColorChk.checked = model.getIgnoreColor();
 }
 
-function readForm(model: ComposerModel): {
+function readForm(): {
   title: string; subtitle: string; composer: string; footer: string;
   gradual: GradualPercents;
-  layoutReq: LayoutReq; hejiEnabled: boolean; ignoreColor: boolean;
+  hejiEnabled: boolean; ignoreColor: boolean;
   pageScale: number;
 } | null {
   const title = $<HTMLInputElement>('setupTitle')?.value ?? 'Untitled';
@@ -85,32 +51,22 @@ function readForm(model: ComposerModel): {
     plain: gradPct('setupGrad_plain', 40),
     molto: gradPct('setupGrad_molto', 60),
   };
-  const tuningRaw = $<HTMLSelectElement>('setupTuningMode')?.value ?? '5';
-  const tuningMode: TuningMode = isTuningMode(tuningRaw) ? tuningRaw : '5';
-  const mappingRaw = $<HTMLSelectElement>('setupMapping')?.value ?? 'euler';
-  const mapping: Mapping = isPresetMapping(mappingRaw) ? mappingRaw : 'euler';
-  /* Setup has no banding control: a score keeps its own. */
-  const layoutReq: LayoutReq = { tuningMode, mapping, banded: model.getLayoutReq().banded };
   const hejiEnabled = $<HTMLInputElement>('setupHeji')?.checked ?? true;
   const ignoreColor = $<HTMLInputElement>('setupIgnoreColor')?.checked ?? false;
   const pageScaleRaw = parseInt($<HTMLInputElement>('setupPageScale')?.value ?? '', 10);
   const pageScale = Number.isFinite(pageScaleRaw) ? Math.max(60, Math.min(160, pageScaleRaw)) : 100;
-  return { title, subtitle, composer, footer, gradual, layoutReq, hejiEnabled, ignoreColor, pageScale };
-}
-
-function isTuningMode(s: string): s is TuningMode {
-  return (TUNING_MODES as ReadonlyArray<string>).indexOf(s) >= 0;
+  return { title, subtitle, composer, footer, gradual, hejiEnabled, ignoreColor, pageScale };
 }
 
 export function openSetupDialog(
   model: ComposerModel,
-  onApply: (layoutChanged: boolean) => void,
+  onApply: () => void,
   history?: HistoryManager,
 ): void {
   const dlg = $<HTMLDialogElement>('setupDialog');
   if (!dlg) return;
 
-  setupSelects(model);
+  setupChecks(model);
   const tEl = $<HTMLInputElement>('setupTitle');     if (tEl) tEl.value = model.getTitle();
   const subEl = $<HTMLInputElement>('setupSubtitle'); if (subEl) subEl.value = model.getSubtitle();
   const cEl = $<HTMLInputElement>('setupComposer'); if (cEl) cEl.value = model.getComposer();
@@ -127,7 +83,7 @@ export function openSetupDialog(
     if (!history) return;
     openTempoModal(model, { measureIdx: 0, tstamp: 1 }, {
       history,
-      onApply: () => onApply(false),
+      onApply: () => onApply(),
       instantOnly: true,
     });
   };
@@ -139,7 +95,7 @@ export function openSetupDialog(
   const sigBtn = $<HTMLButtonElement>('setupSigBtn');
   const onSigClick = (): void => {
     if (!history) return;
-    openSignatureModal(model, 0, { history, onApply: () => onApply(false) });
+    openSignatureModal(model, 0, { history, onApply: () => onApply() });
   };
   sigBtn?.addEventListener('click', onSigClick);
 
@@ -153,8 +109,8 @@ export function openSetupDialog(
     if (history && before) {
       history.push(before, model.snapshotState(), 'fill-incomplete-measures');
     }
-    /* Signal a re-render via onApply with layoutChanged=false. */
-    onApply(false);
+    /* Signal a re-render. */
+    onApply();
     if (fillBtn) {
       fillBtn.textContent = result.measuresAffected > 0
         ? 'Filled ' + result.measuresAffected + ' measure(s).'
@@ -191,7 +147,7 @@ export function openSetupDialog(
     const action = submitter?.value ?? '';
     if (action !== 'ok') return;
 
-    const values = readForm(model);
+    const values = readForm();
     if (!values) return;
 
     /* Time / key signature are no longer Setup fields — they live in the
@@ -202,24 +158,6 @@ export function openSetupDialog(
        no-op push will be skipped by HistoryManager when before === after). */
     const beforeSnapshot = history ? model.snapshotState() : null;
 
-    /* Layout requirement change. The score pins its tuning mode and note-name
-       mapping — the ref note is derived from the key signature at the current
-       position (cursor/refNote.ts), not stored. Either change retunes existing
-       notes (frequency invariant: each note's old freq is preserved as closely
-       as possible by moving to a different (q, r) under the new layout; a
-       mapping change relocates by the exact frame conversion). */
-    const prevLayout = model.getLayoutReq();
-    const layoutChanged = prevLayout.tuningMode !== values.layoutReq.tuningMode
-      || prevLayout.mapping !== values.layoutReq.mapping
-      || prevLayout.banded !== values.layoutReq.banded;
-    let proceedWithLayout = true;
-    if (layoutChanged && model.hasNotes()) {
-      const plan = planRetune(model.getDoc(), prevLayout, values.layoutReq, (n, m) => model.anchorOfNote(n, m));
-      const summary = summarizePlan(plan);
-      proceedWithLayout = window.confirm(summary);
-      if (proceedWithLayout) applyRetune(model, plan);
-    }
-
     /* Apply in order. Instruments first (structural: add/remove/reorder via the
        staged working list); folded into the single setup history entry. */
     reconcileInstruments(model, instrEdits);
@@ -229,12 +167,6 @@ export function openSetupDialog(
     model.setFooter(values.footer);
     applyDynamicInputs(model);
     setGradualPercents(model.getDoc(), values.gradual);
-    if (proceedWithLayout) {
-      model.setLayoutReq(values.layoutReq);
-      /* Retuned notes' baked colors follow their (possibly relocated) pitch
-         under the new layout. */
-      if (layoutChanged) model.recolorNotes();
-    }
     model.setHejiEnabled(values.hejiEnabled);
     model.setIgnoreColor(values.ignoreColor);
     model.setPageScale(values.pageScale);
@@ -243,7 +175,7 @@ export function openSetupDialog(
     if (history && beforeSnapshot) {
       history.push(beforeSnapshot, model.snapshotState(), 'setup');
     }
-    onApply(layoutChanged && proceedWithLayout);
+    onApply();
   };
 
   /* Clean up listeners on dialog close (covers both submit and Escape). */

@@ -8,7 +8,7 @@ export const FIXTURES = {
      renumbered part-local (1, not the global 3). */
   musicxml_split: {
     setup: `
-      const N = (q, r, oct, midi) => ({ q, r, pname: 'a', accid: '', oct, midi, colorHex: '#888', velocity: 80 });
+      const N = (q, r, oct, midi) => (__key({ q, r, pname: 'a', accid: '', oct, midi, colorHex: '#888', velocity: 80 }));
       m.addInstrument({ name: 'Violin', staffCount: 1 });
       m.setVoice(1); m.setCursor(0, 1); m.insertChordAtCursor({ notes: [N(0, 0, 4, 69)], duration: '4', dots: 0 });
       m.setVoice(5); m.setCursor(0, 5); m.insertChordAtCursor({ notes: [N(0, 1, 5, 81)], duration: '4', dots: 0 });
@@ -25,7 +25,7 @@ export const FIXTURES = {
      score shows one, while the bpm always travels as <sound tempo>. */
   musicxml_tempo_every_part: {
     setup: `
-      const N = (q, r, oct, midi) => ({ q, r, pname: 'a', accid: '', oct, midi, colorHex: '#888', velocity: 80 });
+      const N = (q, r, oct, midi) => (__key({ q, r, pname: 'a', accid: '', oct, midi, colorHex: '#888', velocity: 80 }));
       m.addInstrument({ name: 'Violin', staffCount: 1 });
       const fill = (v, oct, midi, n) => { m.setVoice(v); m.setCursor(0, v); for (let i = 0; i < n; i++) m.insertChordAtCursor({ notes: [N(0, 0, oct, midi)], duration: '4', dots: 0 }); };
       fill(1, 4, 69, 8); fill(5, 5, 81, 8);
@@ -57,7 +57,7 @@ export const FIXTURES = {
      per-part <staff> mapping is exercised too. */
   musicxml_export_coverage: {
     setup: `
-      const N = (oct, pname, midi) => ({ q: 0, r: 0, pname, accid: '', oct, midi, colorHex: '#888', velocity: 80 });
+      const N = (oct, pname, midi) => (__key({ q: 0, r: 0, pname, accid: '', oct, midi, colorHex: '#888', velocity: 80 }));
       m.addInstrument({ name: 'Violin', staffCount: 1 });
       const fill = (v, oct, pname, midi, n) => { m.setVoice(v); m.setCursor(0, v); for (let i = 0; i < n; i++) m.insertChordAtCursor({ notes: [N(oct, pname, midi)], duration: '4', dots: 0 }); };
       fill(1, 5, 'a', 81, 4); fill(3, 3, 'c', 48, 4); fill(5, 5, 'e', 76, 4);
@@ -643,7 +643,7 @@ export const FIXTURES = {
      violin multirest over bars 2–4. */
   musicxml_flags_roundtrip: {
     setup: `
-      const N = (q, rr, oct, midi) => ({ q, r: rr, pname: 'a', accid: '', oct, midi, colorHex: '#888', velocity: 80 });
+      const N = (q, rr, oct, midi) => (__key({ q, r: rr, pname: 'a', accid: '', oct, midi, colorHex: '#888', velocity: 80 }));
       m.addInstrument({ name: 'Violin', staffCount: 1 });
       m.setVoice(1); m.setCursor(0, 1); m.insertChordAtCursor({ notes: [N(0, 0, 4, 69)], duration: '4', dots: 0 });
       m.setVoice(5); m.setCursor(0, 5); m.insertChordAtCursor({ notes: [N(0, 1, 5, 81)], duration: '4', dots: 0 });
@@ -838,13 +838,19 @@ export const ASSERTIONS = {
       })()` },
   ],
   musicxml_import: [
-    { name: 'forces Equal / HEJI off / ignore-color on',
+    { name: 'every note an Equal note from no layout / HEJI off / ignore-color on',
       expr: `(() => {
         const doc = window.__hkl_composer.model.getDoc();
         const all = [...doc.getElementsByTagName('*')];
         const cfg = all.find(e => e.localName === 'config');
-        const lr = all.find(e => e.localName === 'layoutReq');
-        if (lr?.getAttribute('tuningMode') !== 'E') return { ok: false, detail: 'tuningMode=' + lr?.getAttribute('tuningMode') };
+        /* an imported note is the MIDI note of its spelling ("m" + number),
+           names no layout state, and the score pins no layout */
+        const notes = [...doc.querySelectorAll('note')];
+        const notEqual = notes.filter(n => !/^m\\d+$/.test(n.getAttribute('data-pitch') ?? ''));
+        if (notes.length === 0 || notEqual.length) return { ok: false, detail: notEqual.length + ' of ' + notes.length + ' notes are not Equal records' };
+        const stated = notes.filter(n => n.hasAttribute('data-layout')).length;
+        const rows = all.filter(e => e.localName === 'layout' || e.localName === 'layoutReq').length;
+        if (stated || rows) return { ok: false, detail: stated + ' notes name a layout state, ' + rows + ' layout rows' };
         if (cfg?.getAttribute('heji') !== 'false') return { ok: false, detail: 'heji=' + cfg?.getAttribute('heji') };
         if (cfg?.getAttribute('ignore-color') !== 'true') return { ok: false, detail: 'ignore-color=' + cfg?.getAttribute('ignore-color') };
         return { ok: true };
@@ -1021,9 +1027,11 @@ export const ASSERTIONS = {
         const want = ['c5', 'd5', 'e5', 'f5', 'g5', 'a5', 'b4', 'c5'];
         if (got.join(',') !== want.join(','))
           return { ok: false, detail: 'written=' + got.join(',') + ' expected=' + want.join(',') };
-        /* q must move with the octave: −3 per octave down (lattice band width). */
-        const qs = notes.map(n => parseInt(n.getAttribute('data-q'), 10));
-        if (qs.some(q => !Number.isFinite(q))) return { ok: false, detail: 'data-q=' + qs.join(',') };
+        /* The stored pitch is the written one, an Equal note from the spelling:
+           the ottava is applied at playback. */
+        const pitches = notes.map(n => n.getAttribute('data-pitch'));
+        const wantP = ['m72', 'm74', 'm76', 'm77', 'm79', 'm81', 'm71', 'm72'];
+        if (pitches.join(',') !== wantP.join(',')) return { ok: false, detail: 'pitches=' + pitches.join(',') + ' expected=' + wantP.join(',') };
         return { ok: true };
       })()` },
     { name: 'ottava bracket rendered',

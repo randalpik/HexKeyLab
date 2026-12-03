@@ -9,7 +9,7 @@
 import { rampActiveFreqs } from '../audio/engine.js';
 import { applyTuningRender } from '../render/controls-core.js';
 import { syncLumatoneColors } from '../lumatone/sync.js';
-import { broadcastAllToComposer, refreshComposerToolbar } from '../bridge/hkl-side.js';
+import { broadcastHeldKeys, relightPlayback } from '../bridge/hkl-side.js';
 
 export interface TuningChangedOpts {
   rampSec?: number;
@@ -20,14 +20,15 @@ export function onTuningChanged(opts?: TuningChangedOpts): void {
   const rampSec = opts && opts.rampSec !== undefined ? opts.rampSec : 0.15;
   const colorSync = !opts || opts.colorSync !== false;
   rampActiveFreqs(rampSec);
+  /* a Composer playback's voices keep their pitch; their lights move to the
+     keys that sound it in the new layout (before the redraw below) */
+  relightPlayback();
   /* Render fan-out (re-color/respell, regenerate 88-cell footprint, recompute
      bounds, re-snap, redraw) lives in render/controls-core so the engine-free
      overlay subscriber can reuse it. */
   applyTuningRender();
   if (colorSync) syncLumatoneColors();
-  /* Tuning shifts spelling/color for the same coords and can change which
-     cells the active outline considers valid; Composer needs all three
-     payloads refreshed. */
-  broadcastAllToComposer();
-  refreshComposerToolbar();
+  /* A tuning change is a new layout state, and it changes what the held keys
+     sound and how they are spelled: Composer gets both in one held-keys. */
+  broadcastHeldKeys();
 }

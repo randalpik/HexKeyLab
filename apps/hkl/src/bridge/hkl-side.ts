@@ -1,13 +1,15 @@
 // HKL-side bridge. Lives in the main HKL app (index.html). Three jobs:
 //
-//   1. Broadcast held-keys / tuning / footprint to Composer whenever the
-//      corresponding HKL state mutates. Driven event-style from the existing
-//      effects/* fan-outs (broadcastHeldKeys, broadcastTuning,
-//      broadcastFootprint, broadcastAllToComposer are exported and called
-//      from onSelectionChanged / onTuningChanged / onRefChanged / setOutline).
-//      Payloads are fully resolved (pname/accid/oct/midi/colorHex/velocity)
-//      so Composer doesn't need to import HKL's tuning logic. Each broadcast
-//      bails on an unchanged signature, so callers can fire them liberally.
+//   1. Broadcast held-keys to Composer whenever the held notes or the layout
+//      change. Driven event-style from the existing effects/* fan-outs
+//      (broadcastHeldKeys is exported and called from onSelectionChanged /
+//      onTuningChanged / onRefChanged / the alignment setter). A note crosses
+//      as its pitch record, fully resolved (spelling, MIDI note, colors,
+//      velocity), never as a cell, and the message carries the layout state
+//      the keys are held in, which Composer stamps on a note it enters. So
+//      Composer imports none of HKL's tuning logic and is told nothing else
+//      about the layout. The broadcast bails on an unchanged signature, so
+//      callers can fire it liberally.
 //
 //      Why event-driven, not requestAnimationFrame: browsers throttle rAF to
 //      ~1 Hz or suspend it entirely in background tabs (HTML spec, Firefox +
@@ -17,14 +19,18 @@
 //      the input handler that fired noteOn, so it survives tab-throttling.
 //
 //   2. Respond to Composer handshake / state requests with hkl-hello plus
-//      a fresh held-keys + tuning-changed broadcast.
+//      a fresh held-keys broadcast.
 //
 //   3. Receive play-chord / play-score / stop-playback. Dispatch to the
 //      audio engine; emit playback-position acks as each chord onset fires.
+//
+//   4. The two layout syncs (`score-layout`): a layout state stored on a note
+//      of the score, applied through ui/layout-state.ts. HKL's layout follows
+//      a score in no other way.
 
 import { createHklBridge, createAnalyzerHklBridge, createOrchestratorHklBridge, PROTOCOL_VERSION, ANALYZER_PROTOCOL_VERSION, ORCHESTRATOR_PROTOCOL_VERSION } from '@hkl/bridge/channel.js';
 import type {
-  ComposerEvent, PlaybackEvent, PedalEvent, ResolvedNote, CoordRef,
+  ComposerEvent, PlaybackEvent, PitchRef, PedalEvent, ResolvedNote,
 } from '@hkl/bridge/protocol.js';
 import type { AnalyzerEvent } from '@hkl/bridge/analyzer-protocol.js';
 import type { OrchestratorEvent } from '@hkl/bridge/orchestrator-protocol.js';
@@ -34,25 +40,23 @@ import { selection } from '../state/selection.js';
 import { audio } from '../state/audio.js';
 import { tuning } from '../state/tuning.js';
 import { view } from '../state/view.js';
-import { darkColorHex } from '../transcription/pitch.js';
-import { lightSourceHex } from '../render/colors.js';
 import { resolveNoteSpec } from '../tuning/spell.js';
-import { noteOn, noteOff, stopAllNotes, instrReplaysOnTranspose, glideVoices, setActiveWaveform } from '../audio/engine.js';
+import { noteOnPitch, noteOff, stopAllNotes, instrReplaysOnTranspose, glideVoices, setActiveWaveform } from '../audio/engine.js';
 import { SampleEngine } from '../audio/samples.js';
 import { syncPianoOut, restrikePianoOut, sendSustainPedal } from '../midi/piano-out.js';
 import { pedal } from '../state/pedal.js';
-import { draw, requestDraw, activeFootprintSet, validateRefNoteCandidate } from '../render/draw.js';
+import { draw, requestDraw, validateRefNoteCandidate } from '../render/draw.js';
 import { setComposerScore, setComposerCursor, setComposerPlaybackBars, clearComposerFrame } from '../render/composer-frame.js';
 import { publishComposerScore, publishComposerPlayback, publishComposerZoom } from './overlay-publish.js';
 import { DEFAULT_DYNAMIC_MAP } from '@hkl/shared/dynamics.js';
-import { setSelectionFromComposer, setScoreRef, clearSelection, selectionDiffersFromScoreRef, onComposerBye, referenceNote, isSelectionManual, lumatoneOutlineTest } from '../state/reference.js';
-import { setTuning, applyMapping } from '../ui/controls.js';
-import { convertCell, isMapping, mappingLabel, type Mapping } from '@hkl/shared/mapping.js';
-import { loadPrefs, savePrefs, type TuningMode } from '../state/persistence.js';
-import { TUNING_MODES, TUNING_LABELS, anchorOf } from '@hkl/shared/freq.js';
-import { convertNote, type NoteFrame } from '@hkl/shared/convert.js';
-import type { FootprintCell } from '@hkl/bridge/protocol.js';
-import { voiceId, coordOf } from '../types.js';
+import { setSelectionFromComposer, onComposerBye, referenceNote } from '../state/reference.js';
+import { loadPrefs } from '../state/persistence.js';
+import type { NoteFrame } from '@hkl/shared/convert.js';
+import { recordFromKey, recordFreq, pitchKey, cellOfRecord, type NoteRecord } from '@hkl/shared/record.js';
+import { isLayoutState, layoutStateKey } from '@hkl/shared/layout-state.js';
+import { currentLayoutState, applyLayoutState } from '../ui/layout-state.js';
+import { flashInfoLine } from '../render/info.js';
+import { voiceId, coordOf, PITCH_PREFIX } from '../types.js';
 import type { KeyId, VoiceId } from '../types.js';
 import { flashKey } from '../render/key-flash.js';
 
@@ -62,84 +66,105 @@ const orchestratorBridge = createOrchestratorHklBridge();
 
 /* ── resolution helpers ──────────────────────────────────────────────────── */
 
-/** Resolve (q, r) to a bridge ResolvedNote: the shared spelling/color core
- *  plus this voice's most-recent velocity. The pname narrowing is safe —
- *  resolveNoteSpec returns a lowercase letter 'a'..'g'. */
+/** The live layout as a note frame. */
+function liveFrame(): NoteFrame {
+  return { mode: tuning.mode, mapping: tuning.mapping, anchor: tuning.anchor, banded: tuning.banded };
+}
+
+/** Key (q, r) of the live layout as a bridge ResolvedNote: the spelled note
+ *  (record, spelling, colors) plus this key's most recent velocity. The cell
+ *  itself is not sent. */
 function resolveKey(q: number, r: number): ResolvedNote {
-  const key: KeyId = q + ',' + r;
-  const spec = resolveNoteSpec(q, r);
-  return {
-    ...spec,
-    pname: spec.pname as ResolvedNote['pname'],
-    velocity: audio.keyVelocity[key] ?? DEFAULT_DYNAMIC_MAP.mf,
-  };
-}
-
-function tuningDescription(): string {
-  return modeDescription() + (tuning.banded ? '' : ', unbanded');
-}
-
-function modeDescription(): string {
-  switch (tuning.mode) {
-    case 'E': return 'Equal (12-TET)';
-    case '5': return 'Ptolemaic JI';
-    case 'P': return 'Pythagorean JI';
-    case 'D': return 'Semiditonal JI';
-    case '7': return 'Septimal JI';
-    case 'V': return 'Schismatic JI';
-    case 'S': return 'Syntonic JI';
-    case 'Y': return 'Polysyntonic JI';
-  }
-}
-
-function tuningMode(): string {
-  return tuning.mode;
+  const { q: _q, r: _r, ...note } = resolveNoteSpec(q, r);
+  return { ...note, invert: !!note.invert, velocity: audio.keyVelocity[q + ',' + r] ?? DEFAULT_DYNAMIC_MAP.mf };
 }
 
 /* ── held-keys polling ───────────────────────────────────────────────────── */
 
 let lastHeldSerialized = '';
-let lastTuningMode = '';
 
-/* Playback adds keys to selection.selectedKeys for visual highlight via the
-   existing draw() path. To avoid Composer seeing its own playback echoed
-   back as "held keys" (input-feedback loop), broadcasts are suppressed
-   while playbackActive is true. */
+/* Held keys are not broadcast while a playback runs. A playback lights its
+   keys through its own set (selection.playbackKeys, below), so it no longer
+   echoes into the held keys; the gate stays because Composer's note entry has
+   not been checked against input arriving mid-playback. The end of a playback
+   re-broadcasts. */
 let playbackActive = false;
-/* Keys (lattice coords) that the playback added to selectedKeys (vs. keys the
-   user was already holding). On noteOff or abort, only these get removed —
-   user's real held keys survive. */
-const playbackOwnedKeys: Set<KeyId> = new Set();
 
-/* How many playback VOICES currently light each lattice coord. Multiple
-   instruments can sound the same (q, r) at once (multi-instrument playback);
-   the highlight must persist until ALL their voices release. Keyed by coord
-   (visual identity), not VoiceId — the highlight is per lattice cell. */
-const playbackVoiceCount = new Map<KeyId, number>();
+/* ── playback notes and lights ───────────────────────────────────────────────
+ *
+ * A note of a playback is a pitch (its record), not a key. Its voice is filed
+ * under the pitch, and while it sounds it holds a LIGHT: the key of the live
+ * layout that sounds that pitch (the one nearest the home ref when several do),
+ * or none when the layout has no key for it. The search is the whole lattice,
+ * solved from the tuning (`cellOfRecord`).
+ *
+ * Lights live in selection.playbackKeys, never in the player's
+ * selection.selectedKeys, and playback voices never enter audio.sustainedKeys:
+ * the two sets every live-input path acts on stay the player's, so a playback
+ * cannot change what a key press, a release, a pedal or Clear does. */
 
-/** Light a coord for one playback voice (increment its refcount). Adds the
- *  highlight on the 0→1 transition, and only when the user isn't already
- *  holding it (so the user's own selection isn't "owned" by playback). */
-function lightPlaybackKey(coord: KeyId): void {
-  const c = (playbackVoiceCount.get(coord) ?? 0) + 1;
-  playbackVoiceCount.set(coord, c);
-  if (c === 1 && !selection.selectedKeys.has(coord)) {
-    selection.selectedKeys.add(coord);
-    playbackOwnedKeys.add(coord);
-  }
+/** A note of a playback as HKL sounds it. `key` is what its voice and its
+ *  light are filed under: `~` + the pitch. */
+interface PlayNote {
+  rec: NoteRecord;
+  key: KeyId;
+  freq: number;
 }
 
-/** Release one playback voice's hold on a coord (decrement its refcount). Drops
- *  the highlight only on the final 1→0 transition, and only if playback owned
- *  it (a coord the user was independently holding stays lit). */
-function unlightPlaybackKey(coord: KeyId): void {
-  const c = (playbackVoiceCount.get(coord) ?? 0) - 1;
-  if (c > 0) { playbackVoiceCount.set(coord, c); return; }
-  playbackVoiceCount.delete(coord);
-  if (playbackOwnedKeys.has(coord)) {
-    selection.selectedKeys.delete(coord);
-    playbackOwnedKeys.delete(coord);
-  }
+function playNote(rec: NoteRecord): PlayNote {
+  return { rec, key: PITCH_PREFIX + pitchKey(rec), freq: recordFreq(rec) };
+}
+
+/** One pitch's light. Several events, and several instruments, can sound one
+ *  pitch at once, so it is counted: lit from the first hold to the last. */
+interface PlaybackLight {
+  rec: NoteRecord;
+  count: number;
+  cell: KeyId | null;
+}
+const playbackLights = new Map<KeyId, PlaybackLight>();
+
+function cellOfPitch(rec: NoteRecord): KeyId | null {
+  const c = cellOfRecord(rec, liveFrame(), referenceNote.q, referenceNote.r);
+  return c ? c[0] + ',' + c[1] : null;
+}
+
+/* selection.playbackKeys is exactly the cells of the lights. */
+function syncPlaybackKeys(): void {
+  selection.playbackKeys.clear();
+  for (const l of playbackLights.values()) if (l.cell) selection.playbackKeys.add(l.cell);
+}
+
+/** Take one hold on a note's light. */
+function lightPlayback(n: PlayNote): void {
+  const l = playbackLights.get(n.key);
+  if (l) { l.count++; return; }
+  playbackLights.set(n.key, { rec: n.rec, count: 1, cell: cellOfPitch(n.rec) });
+  syncPlaybackKeys();
+}
+
+/** Release one hold on the light filed under `key` (a PlayNote's key). */
+function unlightPlayback(key: KeyId): void {
+  const l = playbackLights.get(key);
+  if (!l || --l.count > 0) return;
+  playbackLights.delete(key);
+  syncPlaybackKeys();
+}
+
+/** The key a sounding playback pitch lights now, if the live layout has one. */
+function litCellOf(key: KeyId): KeyId | null {
+  return playbackLights.get(key)?.cell ?? null;
+}
+
+/** Find every light's key again in the live layout. Called when the tuning,
+ *  mapping, banding or anchor changes (onTuningChanged) and when the ref does
+ *  (onRefChanged): the voices keep their pitch, and the lights move to the
+ *  keys that sound it now. The caller redraws. */
+export function relightPlayback(): void {
+  if (playbackLights.size === 0) return;
+  for (const l of playbackLights.values()) l.cell = cellOfPitch(l.rec);
+  syncPlaybackKeys();
+  syncPianoOut();
 }
 
 /* Performance mode (Composer-driven): when active, every live note-on is
@@ -164,99 +189,25 @@ export function broadcastHeldKeys(): void {
     }
   }
   keys.sort((a, b) => a.midi - b.midi);
-  /* Signature must include (q, r), not just midi: held-voice migration on a
-     user-driven ref change preserves pitch (same midi) but shifts (q, r) by
-     the kbAnchor delta. A midi-only signature suppresses the post-migration
-     broadcast, leaving Composer with stale coords and inserting notes off by
-     the ref difference at the next input. Re-resolving when only color/tuning
-     changed is handled separately via lastHeldSerialized = '' force-resend. */
-  const sig = tuning.mapping + '|' + keys.map((k) => k.q + ',' + k.r + ':' + k.velocity).join(',');
+  /* The signature is what Composer keeps: of each note its pitch, inversion,
+     spelling and velocity, and the layout state it stamps on an entered note.
+     So a layout change is sent even with no key held, and a retune that
+     changes what a held key sounds is sent with the new pitch. */
+  const layout = currentLayoutState();
+  const sig = layoutStateKey(layout) + ' ' + keys.map((k) => k.pitch + (k.invert ? 'i' : '') + '|' + k.fifth + ':' + k.velocity).join(' ');
   if (sig !== lastHeldSerialized) {
     lastHeldSerialized = sig;
-    bridge.send({ type: 'held-keys', keys, mapping: tuning.mapping });
+    bridge.send({ type: 'held-keys', keys, layout });
   }
 }
 
 /** Forward a single live note strike to Composer for Performance mode. Called
  *  from the MIDI note-on path. No-op unless Performance mode is active and no
  *  play-score is in flight. Reuses `resolveKey` so the strike's identity
- *  (pname/accid/oct/colorHex) is byte-identical to what held-keys resolves. */
+ *  (pitch, spelling, color) is exactly what held-keys resolves. */
 export function broadcastPlayerNote(q: number, r: number): void {
   if (!performanceMode || playbackActive) return;
-  bridge.send({ type: 'player-note-struck', note: resolveKey(q, r), mapping: tuning.mapping });
-}
-
-/** Broadcast tuning mode if it changed since the last send. A tuning change
- *  also implies spelling/color shifts for the same coords, so we force a
- *  follow-up held-keys re-broadcast by invalidating its signature. */
-export function broadcastTuning(): void {
-  const mode = tuningMode();
-  const sig = mode + '|' + tuning.mapping + '|' + tuning.banded;
-  if (sig !== lastTuningMode) {
-    lastTuningMode = sig;
-    bridge.send({ type: 'tuning-changed', mode, mapping: tuning.mapping, banded: tuning.banded, description: tuningDescription() });
-    lastHeldSerialized = '';
-    broadcastHeldKeys();
-  }
-}
-
-let lastLayoutStateSig = '';
-
-/** Broadcast HKL's full layout state (tuning + ref) when either field changes.
- *  Distinct from `broadcastTuning` (mode-only, for status text). Composer uses
- *  this to mirror HKL's layout when opening a blank score and to update the
- *  match indicator on ref-only changes. */
-export function broadcastLayoutState(): void {
-  const mode = tuning.mode;
-  const q = referenceNote.q;
-  const r = referenceNote.r;
-  const sig = mode + ':' + tuning.mapping + ':' + tuning.banded + ':' + q + ':' + r + ':' + tuning.anchor;
-  if (sig !== lastLayoutStateSig) {
-    lastLayoutStateSig = sig;
-    bridge.send({ type: 'hkl-layout-state', tuningMode: mode, mapping: tuning.mapping, banded: tuning.banded, refQ: q, refR: r, anchor: tuning.anchor });
-  }
-}
-
-let lastFootprintSig = '';
-
-/** Compute the current footprint cell list (q, r, colorHex per cell) and
- *  broadcast if its signature changed. When outline='none' the set is null;
- *  we broadcast an empty array, meaning "no constraint" on the Composer
- *  side. */
-export function broadcastFootprint(): void {
-  const set = activeFootprintSet();
-  const cells: FootprintCell[] = [];
-  if (set) {
-    /* Sort by (q, r) so the signature is stable across iteration order. */
-    const ids = Array.from(set);
-    ids.sort();
-    for (const id of ids) {
-      const ci = id.indexOf(',');
-      if (ci < 0) continue;
-      const q = +id.slice(0, ci);
-      const r = +id.slice(ci + 1);
-      cells.push([q, r, darkColorHex(q, r), lightSourceHex(q, r)]);
-    }
-  }
-  /* Cheap signature: counts + first/last cells. Color changes propagate via
-     tuning-changed which forces a full re-broadcast; for layout-only swaps
-     the cell list shape changes (different (q, r) members), which we catch
-     by mixing the joined string. */
-  const sig = tuning.mapping + ':' + cells.length + ':' + cells.map((c) => c[0] + ',' + c[1] + ',' + c[2]).join('|');
-  if (sig !== lastFootprintSig) {
-    lastFootprintSig = sig;
-    bridge.send({ type: 'footprint-changed', cells, mapping: tuning.mapping });
-  }
-}
-
-/** Convenience: fire all relevant broadcasts. Used by fan-outs where multiple
- *  bridge-relevant pieces of state can shift in one step (tuning change,
- *  ref-note change). Each is signature-gated, so unchanged ones no-op. */
-export function broadcastAllToComposer(): void {
-  broadcastHeldKeys();
-  broadcastTuning();
-  broadcastLayoutState();
-  broadcastFootprint();
+  bridge.send({ type: 'player-note-struck', note: resolveKey(q, r) });
 }
 
 /* ── instrument resolution (Composer sends a NAME; HKL owns the timbre) ──────
@@ -296,7 +247,7 @@ function pizzVariantFor(baseKey: string): string | null {
  *  (dropdown match, Piano fallback), then the pizzicato variant when the event
  *  carries a pizz cue. Absent name ⇒ undefined (play through HKL's active
  *  instrument — the historic single-instrument behavior). */
-function resolveEventInstrument(ev: PlaybackEvent): string | undefined {
+function resolveEventInstrument(ev: { instrumentName?: string; pizz?: boolean }): string | undefined {
   if (ev.instrumentName == null) return undefined;
   let key = resolveInstrumentLabel(ev.instrumentName);
   if (ev.pizz) { const pz = pizzVariantFor(key); if (pz) key = pz; }
@@ -309,7 +260,9 @@ function resolveEventInstrument(ev: PlaybackEvent): string | undefined {
    the scheduler works with the resolved sample-set `instrumentKey` (computed
    once at playScore ingestion), so every downstream helper keeps reading
    `.instrumentKey` exactly as before. */
-type SchedEvent = PlaybackEvent & { instrumentKey?: string };
+/** A playback event with its notes as HKL sounds them. */
+type PlayEvent = Omit<PlaybackEvent, 'notes'> & { notes: ReadonlyArray<PlayNote> };
+type SchedEvent = PlayEvent & { instrumentKey?: string };
 type SchedPedal = PedalEvent & { instrumentKey?: string };
 
 interface ActivePlayback {
@@ -327,11 +280,12 @@ interface ActivePlayback {
   /* Recursive setTimeout for the lookahead driver. Separate from `pending`
      so the driver lifecycle is clear in cancellation. */
   driverHandle?: number;
-  /* Keys whose scheduled note-off was DEFERRED because the sustain pedal was
-     down at the time (mirrors the live release path in handler.ts). They keep
-     ringing and stay in audio.sustainedKeys until a pedal-up event releases
-     them (or playback ends / aborts). Their voiceSeq/heldKeys entries are left
-     intact so abort still tears them down. */
+  /* Voices whose scheduled note-off was DEFERRED because the score's pedal was
+     down at the time, each with the instrument whose pedal holds it. They keep
+     ringing, and keep their light, until a pedal-up event releases them (or
+     playback ends / aborts). This map is the one record of them: they are not
+     in audio.sustainedKeys, which is the player's. Their voiceSeq/heldKeys
+     entries are left intact so abort still tears them down. */
   pedalSustained: Map<VoiceId, string | undefined>;
   /* True once any pedal-down event has fired in this run — gates the teardown
      reset (release global damper flags + external CC 64) on stop/finish. */
@@ -359,11 +313,10 @@ function newPlayback(): ActivePlayback {
  *  and avoids re-entering onSelectionChanged mid-playback. */
 /** Note-off one pedal-deferred voice (by VoiceId) + drop its bookkeeping. */
 function releaseDeferredKey(pb: ActivePlayback, vid: VoiceId): void {
-  audio.sustainedKeys.delete(vid);
   pb.voiceSeq.delete(vid);
-  noteOff(vid); /* vid-as-key, no instrument arg → engine resolves to this vid */
+  noteOff(vid);
   pb.heldKeys.delete(vid);
-  unlightPlaybackKey(coordOf(vid));
+  unlightPlayback(coordOf(vid));
 }
 
 /** Reset the GLOBAL damper flags + external CC 64 (only meaningful once no
@@ -409,8 +362,8 @@ function sweepOrphanedVoices(pb: ActivePlayback): void {
   for (const vid of orphans) {
     try {
       pb.voiceSeq.delete(vid);
-      noteOff(vid); /* vid-as-key → engine resolves to this exact voice */
-      unlightPlaybackKey(coordOf(vid));
+      noteOff(vid);
+      unlightPlayback(coordOf(vid));
     } catch (err) {
       logPlaybackError('finish-sweep', { vid }, err);
     }
@@ -436,8 +389,9 @@ function releaseInstrumentPedal(pb: ActivePlayback, instrumentKey: string | unde
 }
 
 /** Apply one pedal transition at its scheduled (wall-clock) moment. Down →
- *  engage the damper (subsequent note-offs defer into audio.sustainedKeys) +
- *  CC 64 = 127. Up → release the deferred voices + CC 64 = 0. Binary sustain,
+ *  engage the damper (the score's later note-offs defer into pb.pedalSustained;
+ *  the damper is HKL's one damper, so a key the player releases meanwhile is
+ *  sustained too, as under any other damper source) + CC 64 = 127. Up → release the deferred voices + CC 64 = 0. Binary sustain,
  *  so ~driver-tick jitter on the transition is inaudible (matches the note-off
  *  jitter tolerance documented above). */
 function applyPedalTransition(pb: ActivePlayback, dir: PedalEvent['dir'], instrumentKey: string | undefined): void {
@@ -474,23 +428,19 @@ function abortActive(): void {
      the Web Audio spec specifies as producing no output. Either way the
      voice is silenced. */
   for (const vid of active.heldKeys) {
-    noteOff(vid); /* vid-as-key → engine resolves to this exact voice */
-    unlightPlaybackKey(coordOf(vid));
+    noteOff(vid);
+    unlightPlayback(coordOf(vid));
   }
-  /* Drop any pedal-deferred voices from the global sustained set and reset the
-     damper flags + external CC 64 this run engaged. */
+  /* Release any pedal-deferred voices and reset the damper flags + external
+     CC 64 this run engaged. */
   releasePlaybackPedal(active);
   active = null;
   playbackActive = false;
   syncPianoOut(); /* stop any external-synth voices the aborted playback left sounding */
   draw();
-  /* Surface any drift in the user's real held-keys that accumulated while
-     broadcasts were suppressed during playback. */
+  /* Send Composer the keys the player holds now (input that arrived during
+     playback was not broadcast). */
   broadcastHeldKeys();
-}
-
-function coordToKeyId(c: CoordRef): KeyId {
-  return c.q + ',' + c.r;
 }
 
 /** Slur legato overlap: a slurred note's release is delayed this fraction of
@@ -567,25 +517,25 @@ function scheduleAudioForEvent(
   canGlide: boolean,
 ): void {
   if (canGlide) {
-    /* step.glideFromKey is a COORD; the voice it names belongs to THIS event's
-       instrument, so its VoiceId carries ev.instrumentKey. */
+    /* step.glideFromKey is the predecessor's pitch key; the voice it names
+       belongs to THIS event's instrument, so its VoiceId carries
+       ev.instrumentKey. */
     const oldVid = voiceId(step.glideFromKey!, ev.instrumentKey);
-    const newCoord = coordToKeyId(ev.notes[0]);
-    const newVid = voiceId(newCoord, ev.instrumentKey);
-    /* Reconcile the pedal sets for the glide TARGET, mirroring the normal
+    const to = ev.notes[0];
+    const newVid = voiceId(to.key, ev.instrumentKey);
+    /* Reconcile the pedal map for the glide TARGET, mirroring the normal
        attack path below. If this pitch was pedal-deferred earlier in the span
        (recurring note), it's now being re-voiced by the glide: stop that stale
        deferred voice (so glideVoices doesn't orphan it) and drop its deferral
        tracking, else a later pedal-up's releasePlaybackPedal would note-off the
        live glided voice — cutting the note after a pedal-off in a slur. */
     if (audio.activeOscs[newVid] && newVid !== oldVid) noteOff(newVid, audioOnSec);
-    audio.sustainedKeys.delete(newVid);
     pb.pedalSustained.delete(newVid);
-    /* Audio handoff on the audio clock. glideVoices rekeys audio.activeOscs
+    /* Audio handoff on the audio clock. glideVoices re-files audio.activeOscs
        (the voice carries its velocity) synchronously here, so a same-tick successor's
        canGlide check sees the post-glide state. */
-    glideVoices([{ oldKey: oldVid, newKey: newVid }], step.rampMs ?? SLUR_GLIDE_MS, audioOnSec);
-    /* Mirror the audio rekey in pb-state. voiceSeq is the claim ledger
+    glideVoices([{ oldKey: oldVid, newKey: newVid, newFreq: to.freq }], step.rampMs ?? SLUR_GLIDE_MS, audioOnSec);
+    /* Mirror the audio re-file in pb-state. voiceSeq is the claim ledger
        checked at off-fire; heldKeys is the abort-target set. Both shift
        oldVid→newVid to match audio.activeOscs. Later canGlide events in
        the same tick that overwrite voiceSeq[newVid] are expected — see
@@ -596,24 +546,22 @@ function scheduleAudioForEvent(
     pb.heldKeys.add(newVid);
     return;
   }
-  for (const k of ev.notes.map(coordToKeyId)) {
-    const vid = voiceId(k, ev.instrumentKey);
+  for (const n of ev.notes) {
+    const vid = voiceId(n.key, ev.instrumentKey);
     if (audio.activeOscs[vid]) {
       /* Back-to-back same-pitch (same instrument): release the existing voice
          at the new attack time. The engine schedules its release ramp on the
          audio clock at audioOnSec, cross-fading the old voice out as the new
-         one comes in. Different-instrument voices on this coord have distinct
+         one comes in. Different-instrument voices on this pitch have distinct
          VoiceIds and are untouched. */
-      noteOff(k, audioOnSec, ev.instrumentKey);
+      noteOff(vid, audioOnSec);
     }
-    audio.sustainedKeys.delete(vid);
     /* Re-attacked while pedal-sustained → no longer a deferred voice. */
     pb.pedalSustained.delete(vid);
     /* The event's own velocity, else the house default. Never audio.keyVelocity:
-       that is live input's (cleared on release), and playback writing it left a
-       later click on this cell striking at the score's dynamic. The voice keeps
-       its velocity (`vel`), which is what loopdiag traces. */
-    noteOn(k, ev.velocity ?? DEFAULT_DYNAMIC_MAP.mf, audioOnSec, ev.instrumentKey);
+       that is live input's (cleared on release). The voice keeps its velocity
+       (`vel`), which is what loopdiag traces. */
+    noteOnPitch(n.key, n.freq, ev.velocity ?? DEFAULT_DYNAMIC_MAP.mf, audioOnSec, ev.instrumentKey);
     const seq = ++pb.nextSeq;
     pb.voiceSeq.set(vid, seq);
     pb.heldKeys.add(vid);
@@ -635,30 +583,25 @@ function scheduleOnVisualAt(
     pb.pending.delete(h);
     if (pb.canceled) return;
     try {
-    const keys = ev.notes.map(coordToKeyId);
     if (canGlide) {
       /* Slur glide-in — purely visual. The audio handoff (rate ramp +
          voiceGain crossfade) already ran sample-accurately at tick time in
-         scheduleAudioForEvent with atTime=audioOnSec. Here we just sync the
-         user-visible selection highlight to the new pitch at score-on time
-         so it tracks what the listener hears. */
-      const oldCoord = step.glideFromKey!;
-      const newCoord = keys[0];
-      /* Glide moves the voice old→new: hand the highlight over via the refcount
-         (unlight old, light new). Same-instrument, so the sustained-set cleanup
-         uses the new VoiceId. */
-      unlightPlaybackKey(oldCoord);
-      audio.sustainedKeys.delete(voiceId(newCoord, ev.instrumentKey));
-      lightPlaybackKey(newCoord);
+         scheduleAudioForEvent with atTime=audioOnSec. Here the light moves
+         from the old pitch to the new at score-on time, so it tracks what the
+         listener hears. */
+      unlightPlayback(step.glideFromKey!);
+      lightPlayback(ev.notes[0]);
     } else {
-      for (const k of keys) lightPlaybackKey(k);
-      /* External-synth restrike + visual flash for keys that were already
-         sounding at scheduling time (back-to-back same-pitch). These fire
-         at score-on time so the external MIDI message lands roughly with
-         the audio onset. */
+      for (const n of ev.notes) lightPlayback(n);
+      /* External-synth restrike + visual flash for pitches that were already
+         sounding at scheduling time (back-to-back same-pitch), on the key each
+         lights, if it has one. These fire at score-on time so the external
+         MIDI message lands roughly with the audio onset. */
       for (const k of rearticulatedKeys) {
-        restrikePianoOut(k);
-        flashKey(k);
+        const cell = litCellOf(k);
+        if (!cell) continue;
+        restrikePianoOut(cell);
+        flashKey(cell);
       }
     }
     syncPianoOut(); /* mirror this chord's attacks to the external synth */
@@ -688,9 +631,7 @@ function scheduleOffVisualAt(
 ): void {
   /* VoiceIds to release. canGlide: only the new voice has an off pending; the
      old one was handed off to the new one and its bookkeeping already moved. */
-  const offVids: VoiceId[] = (canGlide
-    ? [coordToKeyId(ev.notes[0])]
-    : ev.notes.map(coordToKeyId)).map((k) => voiceId(k, ev.instrumentKey));
+  const offVids: VoiceId[] = (canGlide ? [ev.notes[0]] : ev.notes).map((n) => voiceId(n.key, ev.instrumentKey));
   /* Snapshot seq AT SCHEDULING TIME (right after scheduleAudioForEvent /
      scheduleOnVisualAt populated it for this event). A later event
      re-articulating the same voice will increment pb.voiceSeq[vid] past our
@@ -708,30 +649,28 @@ function scheduleOffVisualAt(
     for (const vid of offVids) {
       if (pb.voiceSeq.get(vid) !== ownedSeq.get(vid)) {
         /* A later event re-articulated this voice; IT owns the audio teardown
-           (its own off handler releases the voice). But the highlight refcount
-           is per-EVENT: that event's visual-on took its own lightPlaybackKey,
-           so this event must still drop the one IT took, or the coord's count
-           never returns to 0 and the key stays lit forever. Visual only — no
-           noteOff here, which would kill the live successor voice. */
-        unlightPlaybackKey(coordOf(vid));
+           (its own off handler releases the voice). But a light is held per
+           EVENT: that event's visual-on took its own hold, so this event must
+           still drop the one IT took, or the light's count never returns to 0
+           and the key stays lit forever. Visual only — no noteOff here, which
+           would kill the successor voice. */
+        unlightPlayback(coordOf(vid));
         mutated = true;
         continue;
       }
-      /* Pedal captures this note's release (decided deterministically from the
-         pedal timeline at schedule time — see pedalCapturesNoteEndingAt):
-         defer the off, keep the voice ringing and mark it sustained, like the
-         live release path (handler.ts). voiceSeq/heldKeys stay populated so
-         abort tears it down; selection stays lit. A pedal-up event, re-attack,
-         or playback end releases it. */
-      if (deferUnderPedal && !audio.sostenutoLockedKeys.has(coordOf(vid))) {
-        audio.sustainedKeys.add(vid);
+      /* The score's pedal captures this note's release (decided
+         deterministically from the pedal timeline at schedule time — see
+         pedalCapturesNoteEndingAt): defer the off and keep the voice ringing.
+         voiceSeq/heldKeys stay populated so abort tears it down; its light
+         stays. A pedal-up event, re-attack, or playback end releases it. */
+      if (deferUnderPedal) {
         pb.pedalSustained.set(vid, ev.instrumentKey);
         continue;
       }
       pb.voiceSeq.delete(vid);
-      noteOff(vid); /* vid-as-key → engine resolves to this exact voice */
+      noteOff(vid);
       pb.heldKeys.delete(vid);
-      unlightPlaybackKey(coordOf(vid));
+      unlightPlayback(coordOf(vid));
       mutated = true;
     }
     if (mutated) { syncPianoOut(); requestDraw(); }
@@ -763,6 +702,7 @@ function scheduleVoiceClearAt(voice: number, timeMs: number, delayMs: number, pb
 interface LegatoStep {
   offMs?: number;
   noOff?: boolean;
+  /** The pitch key (PlayNote.key) of the note this one glides from. */
   glideFromKey?: KeyId;
   rampMs?: number;
 }
@@ -862,7 +802,7 @@ function computeLegatoPlan(
       if (cur.idxs.length !== 1 || nxt.idxs.length !== 1) continue;
       if (events[ci].notes.length !== 1 || events[ni].notes.length !== 1) continue;
       plan[ci].noOff = true;
-      plan[ni].glideFromKey = coordToKeyId(events[ci].notes[0]);
+      plan[ni].glideFromKey = events[ci].notes[0].key;
       plan[ni].rampMs = Math.min(SLUR_GLIDE_MS, events[ci].durationMs * 0.5);
     }
   }
@@ -895,7 +835,7 @@ function logPlaybackError(label: string, detail: Record<string, unknown>, err: u
   }
 }
 
-async function playScore(wireEvents: ReadonlyArray<PlaybackEvent>, wirePedals: ReadonlyArray<PedalEvent> = []): Promise<void> {
+async function playScore(wireEvents: ReadonlyArray<PlayEvent>, wirePedals: ReadonlyArray<PedalEvent> = []): Promise<void> {
   abortActive();
   if (wireEvents.length === 0) {
     bridge.send({ type: 'playback-finished' });
@@ -1040,19 +980,18 @@ async function playScore(wireEvents: ReadonlyArray<PlaybackEvent>, wirePedals: R
         && ev.notes.length === 1
         /* The predecessor voice at glideFromKey must exist FOR THIS EVENT'S
            INSTRUMENT. The VoiceId lookup enforces same-instrument inherently:
-           a different instrument's voice at that coord has a different VoiceId,
+           a different instrument's voice at that pitch has a different VoiceId,
            so it can't be stolen by this slur. */
         && !!audio.activeOscs[voiceId(step.glideFromKey, ev.instrumentKey)];
-      /* Capture which coords are about to be re-articulated (this instrument
+      /* Capture which pitches are about to be re-articulated (this instrument
          already has a voice there and it isn't being glided). The visual-on
          track uses this to fire restrikePianoOut + the rearticulate flash at
          score-on time. Must be computed before scheduleAudioForEvent, since
          that call mutates activeOscs. */
       const rearticulatedKeys: KeyId[] = [];
-      if (!canGlide && ev.notes.length > 0) {
-        for (const c of ev.notes) {
-          const k = coordToKeyId(c);
-          if (audio.activeOscs[voiceId(k, ev.instrumentKey)]) rearticulatedKeys.push(k);
+      if (!canGlide) {
+        for (const n of ev.notes) {
+          if (audio.activeOscs[voiceId(n.key, ev.instrumentKey)]) rearticulatedKeys.push(n.key);
         }
       }
       if (ev.notes.length > 0) {
@@ -1139,8 +1078,8 @@ async function playScore(wireEvents: ReadonlyArray<PlaybackEvent>, wirePedals: R
           bridge.send({ type: 'playback-finished' });
           playbackActive = false;
           if (active === pb) active = null;
-          /* Resync held-keys with the user's real selection (any input that
-             arrived during playback was broadcast-suppressed). */
+          /* Send Composer the keys the player holds now (input that arrived
+             during playback was not broadcast). */
           broadcastHeldKeys();
         }
       }, Math.max(0, finDelay));
@@ -1150,47 +1089,8 @@ async function playScore(wireEvents: ReadonlyArray<PlaybackEvent>, wirePedals: R
   tick();
 }
 
-/* ── composer required layout cache + apply ─────────────────────────────── */
+/* ── the Composer connection: toolbar group, instruments, layout syncs ──── */
 
-interface ComposerLayoutReq {
-  tuningMode: TuningMode;
-  mapping: Mapping;
-}
-
-/** Coordinates from Composer arrive in the score's mapping (the message says
- *  which); re-express them in HKL's live frame. This is the frame formula, for
- *  a reference: a spine key, which sounds the same in every tuning. */
-function fromComposer(q: number, r: number, mapping: string): [number, number] {
-  return convertCell(q, r, isMapping(mapping) ? mapping : 'euler', tuning.mapping);
-}
-
-/** A note of the score in HKL's live frame: the key of its MIDI note with the
- *  closest pitch (`convertNote`, @hkl/shared/convert.js; Max, 2026-11-19). A
- *  live Lumatone outline is searched first, and the whole lattice where the
- *  outline does not hold the note: a note of Composer's is never dropped. The
- *  score's frame is read in its pinned tuning, with the home band the live
- *  reference has there. */
-function noteFromComposer(q: number, r: number, mapping: string): [number, number] {
-  const scoreMapping: Mapping = isMapping(mapping) ? mapping : 'euler';
-  if (scoreMapping === tuning.mapping && (composerRequiredLayout?.tuningMode ?? tuning.mode) === tuning.mode) return [q, r];
-  const home = convertCell(view.kbAnchorQ, view.kbAnchorR, tuning.mapping, scoreMapping);
-  const from: NoteFrame = { mode: composerRequiredLayout?.tuningMode ?? tuning.mode, mapping: scoreMapping, anchor: anchorOf(home[0], home[1], scoreMapping), banded: tuning.banded };
-  const to: NoteFrame = { mode: tuning.mode, mapping: tuning.mapping, anchor: tuning.anchor, banded: tuning.banded };
-  return convertNote(q, r, from, to, lumatoneOutlineTest()) ?? convertNote(q, r, from, to)!;
-}
-
-function layoutMatches(req: ComposerLayoutReq): boolean {
-  return req.tuningMode === tuning.mode && req.mapping === tuning.mapping;
-}
-
-function layoutLabelFor(req: ComposerLayoutReq): string {
-  return tuningLabelFor(req.tuningMode) + (req.mapping === 'euler' ? '' : ' · ' + mappingLabel(req.mapping));
-}
-
-/** Most-recently-broadcast layout requirement from Composer's `<hkl:layoutReq>`.
- *  Null until composer-hello + layout-req-changed handshake completes. Used by
- *  the playback gate (mismatch prompt) and by the Sync-to-Composer auto-apply. */
-let composerRequiredLayout: ComposerLayoutReq | null = null;
 let composerConnected = false;
 /* The distinct sample-set keys of every instrument in the connected Composer
    score (multi-instrument), + the instrument the cursor currently sits in.
@@ -1200,10 +1100,6 @@ let composerConnected = false;
    instantly. */
 let composerInstrumentKeys: string[] = [];
 let composerCursorInstr: string | null = null;
-
-export function getComposerRequiredLayout(): ComposerLayoutReq | null {
-  return composerRequiredLayout;
-}
 
 /** Proactively load every Composer-score instrument (fire-and-forget) and apply
  *  the cursor's current instrument. Called when a `composer-instruments` set
@@ -1229,10 +1125,9 @@ export function importScoreToComposer(mei: string): void {
   bridge.send({ type: 'import-score', mei });
 }
 
-/** Refresh the HKL toolbar's Composer group — visibility, connection label,
- *  score-layout label, and match indicator. Called from every state change
- *  that can affect them: composer-hello / composer-bye / layout-req-changed /
- *  setTuning() (via onTuningChanged). */
+/** Refresh the HKL toolbar's Composer group: shown, with the connection
+ *  label, while a Composer is connected. Called on composer-hello and
+ *  composer-bye. */
 function updateComposerToolbar(): void {
   const group = document.getElementById('tb-group-composer') as HTMLElement | null;
   if (!group) return;
@@ -1244,104 +1139,22 @@ function updateComposerToolbar(): void {
     connEl.classList.remove('luma-disconnected');
     connEl.classList.add('luma-connected');
   }
-  const layoutEl = document.getElementById('composerScoreLayout');
-  if (layoutEl) {
-    if (composerRequiredLayout) {
-      layoutEl.textContent = 'Score: ' + layoutLabelFor(composerRequiredLayout);
-    } else {
-      layoutEl.textContent = '';
-    }
-  }
-  const matchEl = document.getElementById('composerLayoutMatch');
-  if (matchEl) {
-    if (!composerRequiredLayout) {
-      matchEl.textContent = '';
-    } else if (layoutMatches(composerRequiredLayout)) {
-      matchEl.textContent = '✓ match';
-      matchEl.style.color = '#4ec466';
-    } else {
-      matchEl.textContent = '⚠ mismatch';
-      matchEl.style.color = '#e0a020';
-    }
-  }
 }
 
-/** Public update hook so other modules (onTuningChanged) can refresh the
- *  match indicator when HKL's tuning changes. */
-export function refreshComposerToolbar(): void {
-  updateComposerToolbar();
-}
-
-/** Apply the currently-cached Composer required layout to HKL (no-op when
- *  Composer hasn't broadcast one). Used by the Sync-to-Composer toggle to
- *  push the catch-up apply when the user flips the switch on while there's
- *  already a mismatch. */
-export function applyComposerLayout(): void {
-  if (composerRequiredLayout) applyLayoutFromComposer(composerRequiredLayout);
-}
-
-/** Called when the user enables "Sync to Composer" with Composer connected:
- *  the lattice must match the score exactly, so drop any selection tier that
- *  differs from the score-ref tier (letting the score-ref become the effective
- *  ref). No-op if there's no selection or it already matches the score-ref. */
-export function reconcileSelectionOnSyncEnable(): void {
-  if (!composerConnected || !selectionDiffersFromScoreRef()) return;
-  clearSelection(); /* reference.ts re-anchors; onRefChanged fans out */
-}
-
-function isTuningMode(s: string): s is TuningMode {
-  return (TUNING_MODES as ReadonlyArray<string>).includes(s);
-}
-
-function tuningLabelFor(m: string): string {
-  return TUNING_LABELS[m as TuningMode] ?? m;
-}
-
-/** Push the score's tuning into HKL state as if the user had selected it via
- *  the toolbar. Fires the same onTuningChanged effects so audio, view, MIDI,
- *  and Composer broadcasts all update normally. */
-function applyLayoutFromComposer(req: ComposerLayoutReq): void {
-  /* Tuning mode — drive through the toolbar select so persistence + listeners
-     stay coherent. setTuning() reads #selTuning, runs validation, mutates
-     state, persists, and fires onTuningChanged. */
-  const selTuning = document.getElementById('selTuning') as HTMLSelectElement | null;
-  if (selTuning && selTuning.value !== req.tuningMode) {
-    selTuning.value = req.tuningMode;
-    setTuning();
-  }
-  /* Mapping through the one switch path (applyMapping converts the ref, anchor
-     and held notes into the score's frame). */
-  applyMapping(req.mapping);
-  /* Syntonic / Polysyntonic: the anchor must be the score's, which reaches HKL
-     through the score-ref tier below. A manual Ctrl+click selection is the one
-     tier that overrides it, so applying the score's layout drops it (the same
-     re-anchor as a Sync-on score-ref arrival — reference.ts, onRefChanged). */
-  if ((req.tuningMode === 'S' || req.tuningMode === 'Y') && isSelectionManual()) {
-    clearSelection();
-    savePrefs({ manualRef: undefined });
-  }
-  /* No ref here — the score carries none. The ref reaches HKL via its own
-     `set-score-ref` message → the score-ref tier (reference.ts), derived from
-     the key signature at Composer's current position, independent of this
-     layout (tuning) sync and of the Sync-to-Composer gate's piano-outline
-     constraint. Keeping tuning and ref on separate paths is what lets the
-     score-ref drive the lattice even when Sync is off. */
+/** The Sync layout button: ask Composer for the layout state of the note
+ *  nearest its cursor. The answer is a `score-layout` with reason 'sync'. */
+export function requestCursorLayout(): void {
+  bridge.send({ type: 'request-cursor-layout' });
 }
 
 /* ── inbound message dispatch ────────────────────────────────────────────── */
 
 function announce(): void {
   bridge.send({ type: 'hkl-hello', version: PROTOCOL_VERSION });
-  bridge.send({ type: 'tuning-changed', mode: tuningMode(), mapping: tuning.mapping, banded: tuning.banded, description: tuningDescription() });
-  /* Force a held-keys + footprint + layout-state broadcast even if empty.
-     Composer's blank-score auto-adopt path keys off hkl-layout-state, so
-     forcing a resend here ensures fresh-open Composer tabs receive it. */
+  /* Force a held-keys broadcast even if nothing is held: it carries the
+     layout state a fresh Composer tab stamps on its first note. */
   lastHeldSerialized = 'force-resend';
-  lastFootprintSig = 'force-resend';
-  lastLayoutStateSig = 'force-resend';
   broadcastHeldKeys();
-  broadcastFootprint();
-  broadcastLayoutState();
 }
 
 bridge.on((msg: ComposerEvent) => {
@@ -1356,10 +1169,9 @@ bridge.on((msg: ComposerEvent) => {
       break;
     case 'composer-bye':
       /* Composer disconnected. Stop any playback in progress so we're not
-         left with stuck notes, and drop composer-set ref-note tiers. A
-         user's manual Ctrl+click selection survives the bye. */
+         left with stuck notes, and drop the cursor-note slot. The manual ref
+         (a Ctrl+click, or a sync's) survives the bye. */
       composerConnected = false;
-      composerRequiredLayout = null;
       updateComposerToolbar();
       clearComposerFrame();
       abortActive();
@@ -1368,34 +1180,17 @@ bridge.on((msg: ComposerEvent) => {
       onComposerBye();
       break;
     case 'play-score': {
-      /* Layout gate: playback frequency must match what the score was entered
-         in. If HKL's current tuning doesn't match the score's pinned mode,
-         Sync-to-Composer applies silently; otherwise we prompt. On cancel,
-         emit playback-finished so Composer's UI doesn't stall. */
-      const required = composerRequiredLayout;
-      if (required && !layoutMatches(required)) {
-        const prefs = loadPrefs();
-        if (prefs.syncToComposer) {
-          applyLayoutFromComposer(required);
-        } else {
-          const live: ComposerLayoutReq = { tuningMode: tuning.mode, mapping: tuning.mapping };
-          const apply = window.confirm(
-            'This score requires "' + layoutLabelFor(required) + '" but HKL is in "'
-            + layoutLabelFor(live) + '".\n\n'
-            + 'Apply the score\'s layout to HKL?'
-          );
-          if (apply) {
-            applyLayoutFromComposer(required);
-          } else {
-            bridge.send({ type: 'playback-finished' });
-            break;
-          }
-        }
-      }
-      /* Notes are in the score's mapping; play them in HKL's frame. */
+      /* Every note is a pitch, so the playback is independent of HKL's
+         layout: nothing is checked and nothing is applied before it starts. A
+         note whose text is not a pitch is dropped, with a warning. */
+      const toPlayNote = (n: PitchRef): PlayNote | null => {
+        const rec = recordFromKey(n.pitch, !!n.invert);
+        if (!rec) console.warn('[playback] note dropped: "' + n.pitch + '" is not a pitch');
+        return rec ? playNote(rec) : null;
+      };
       playScore(msg.events.map((e) => ({
         ...e,
-        notes: e.notes.map((c) => { const [q, r] = noteFromComposer(c.q, c.r, msg.mapping); return { q, r }; }),
+        notes: e.notes.map(toPlayNote).filter((n): n is PlayNote => n !== null),
       })), msg.pedalEvents);
       break;
     }
@@ -1412,20 +1207,21 @@ bridge.on((msg: ComposerEvent) => {
     case 'stop-performance':
       performanceMode = false;
       break;
-    case 'layout-req-changed': {
-      const mode = isTuningMode(msg.tuningMode) ? msg.tuningMode : '5';
-      composerRequiredLayout = { tuningMode: mode, mapping: isMapping(msg.mapping) ? msg.mapping : 'euler' };
-      updateComposerToolbar();
-      if (loadPrefs().syncToComposer) {
-        applyLayoutFromComposer(composerRequiredLayout);
+    case 'score-layout':
+      /* The layout state stored on a note of the score. 'load' (a score was
+         loaded, or this HKL connected to a Composer that has one open) carries
+         the first note's and is applied only under Sync automatically; 'sync'
+         answers the Sync layout button with the state of the note nearest the
+         cursor and is always applied. A note with no state changes nothing. */
+      if (msg.layout !== null && !isLayoutState(msg.layout)) break;
+      if (msg.reason === 'load') {
+        if (msg.layout && loadPrefs().syncToComposer) applyLayoutState(msg.layout);
+      } else if (msg.layout) {
+        applyLayoutState(msg.layout);
+      } else {
+        flashInfoLine('The note at the Composer cursor has no layout to sync to.');
       }
       break;
-    }
-    case 'apply-layout': {
-      const mode = isTuningMode(msg.tuningMode) ? msg.tuningMode : '5';
-      applyLayoutFromComposer({ tuningMode: mode, mapping: isMapping(msg.mapping) ? msg.mapping : 'euler' });
-      break;
-    }
     case 'composer-active-instrument':
       /* Follow the Composer cursor's instrument during note entry, but only
          when Sync-to-Composer is on (the user opted in to HKL tracking the
@@ -1477,28 +1273,17 @@ bridge.on((msg: ComposerEvent) => {
       break;
     case 'set-reference-note': {
       /* Sets the cursor slot of the selection tier from Composer — the
-         selection in the piano outline when newer than the user's Ctrl+click,
-         ignored elsewhere (reference.ts). Validated against the piano range,
-         as Ctrl+click is. The re-center snaps (onRefChanged): cursor-follow used to
-         animate, but the multi-message reset race made even single updates
-         land mid-tween when the handshake was still in flight. */
-      const [rnQ, rnR] = fromComposer(msg.q, msg.r, msg.mapping);
-      if (validateRefNoteCandidate(rnQ, rnR) === null) setSelectionFromComposer(rnQ, rnR);
-      break;
-    }
-    case 'set-score-ref': {
-      /* Sets the score-ref tier (the score's cursor-independent fallback ref,
-         from the key at Composer's position). Validated against the piano
-         range, as Ctrl+click / set-reference-note are. reference.ts re-anchors kbAnchor
-         when it becomes the home ref and onRefChanged snaps the view and
-         migrates held physical voices. */
-      const [srQ, srR] = fromComposer(msg.q, msg.r, msg.mapping);
-      if (validateRefNoteCandidate(srQ, srR) !== null) break;
-      /* Sync on → the lattice must match the score exactly, so a score-ref
-         update clears any selection (manual or cursor) that would otherwise
-         mask it. Sync off → leave the user's explicit selection alone (they're
-         deliberately using their own ref/layout against a mismatched score). */
-      setScoreRef(srQ, srR, { clearSelection: loadPrefs().syncToComposer });
+         selection in the piano outline when newer than the manual slot,
+         ignored elsewhere (reference.ts). The note arrives as a pitch: its key
+         is the one of the live layout that sounds it, nearest the home ref
+         when several do, and a pitch the layout has no key for sets nothing.
+         Validated against the piano range, as Ctrl+click is. The re-center
+         snaps (onRefChanged): cursor-follow used to animate, but the
+         multi-message reset race made even single updates land mid-tween when
+         the handshake was still in flight. */
+      const rec = recordFromKey(msg.pitch, false);
+      const cell = rec && cellOfRecord(rec, liveFrame(), view.kbAnchorQ, view.kbAnchorR);
+      if (cell && validateRefNoteCandidate(cell[0], cell[1]) === null) setSelectionFromComposer(cell[0], cell[1]);
       break;
     }
   }
@@ -1653,6 +1438,4 @@ document.addEventListener('visibilitychange', () => {
   abortActive,
   stopAllNotes,
   broadcastHeldKeys,
-  broadcastTuning,
-  broadcastFootprint,
 };

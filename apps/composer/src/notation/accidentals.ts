@@ -29,10 +29,7 @@
 //      struck note at that position redraws whatever it is.
 
 import { realTicks } from '../model/ticks.js';
-import { hejiCommasFor } from '@hkl/shared/heji.js';
-import { noteAnchor } from '@hkl/notation/heji-render.js';
-import type { TuningMode } from '@hkl/shared/freq.js';
-import type { Mapping } from '@hkl/shared/mapping.js';
+import { noteCommas } from '@hkl/notation/heji-render.js';
 import { tokenFromAlter, gesturalTokenFromAlter, noteAlter, getNoteAlter } from '@hkl/notation/accidentals.js';
 
 const SHARP_ORDER: ReadonlyArray<string> = ['f', 'c', 'g', 'd', 'a', 'e', 'b'];
@@ -198,7 +195,6 @@ function notesInLayer(layer: Element): Array<{ note: Element; startTick: number;
  *  and a comma-bearing natural (no conventional accidental) is forced visible.
  *  When absent, classic conventional-accidental visibility is used. */
 export interface HejiDisplayCtx {
-  mode: TuningMode;
   enabled: boolean;
 }
 
@@ -212,7 +208,7 @@ function identityEq(a: AccidIdentity, b: AccidIdentity): boolean {
  *  3); `ambiguous`: set by a same-tick clash of different pitches (rule 5). */
 interface CarryEntry { id: AccidIdentity; tick: number; shown: boolean; tiedIn?: boolean; ambiguous?: boolean; }
 
-export function computeAccidentalDisplay(doc: Document, headKeySig: string, mapping: Mapping, banded: boolean, heji?: HejiDisplayCtx): void {
+export function computeAccidentalDisplay(doc: Document, headKeySig: string, heji?: HejiDisplayCtx): void {
   /* Per-measure key signature: walk the section's in-order <scoreDef>/<measure>
      nodes, seeded by the head key, so an in-section <scoreDef key.sig="…">
      resets the accidental carry-state to the NEW key from that measure forward
@@ -259,22 +255,17 @@ export function computeAccidentalDisplay(doc: Document, headKeySig: string, mapp
          integer-alteration carry. */
       const local: Record<string, CarryEntry> = {};
 
-      const commasOf = (note: Element): { syn5: number; sept7: number } => {
-        if (!heji?.enabled) return { syn5: 0, sept7: 0 };
-        const qs = note.getAttribute('data-q');
-        const rs = note.getAttribute('data-r');
-        if (qs === null || rs === null) return { syn5: 0, sept7: 0 };
-        const q = parseInt(qs, 10), r = parseInt(rs, 10);
-        if (!Number.isFinite(q) || !Number.isFinite(r)) return { syn5: 0, sept7: 0 };
-        return hejiCommasFor(heji.mode, q, r, mapping, noteAnchor(note), banded);
-      };
+      /* a note's commas are its record's against its spelling, whatever
+         layout it was entered in */
+      const commasOf = (note: Element): { syn5: number; sept7: number } =>
+        heji?.enabled ? noteCommas(note) : { syn5: 0, sept7: 0 };
 
       const events: Array<{ note: Element; startTick: number; pname: string; key: string; alter: number; id: AccidIdentity }> = [];
       for (const { note, startTick } of allNotes) {
         const pname = note.getAttribute('pname');
         const oct = note.getAttribute('oct');
         if (!pname || !oct) continue;
-        const alter = heji ? noteAlter(note, mapping, noteAnchor(note), banded) : getNoteAlter(note);
+        const alter = heji ? noteAlter(note) : getNoteAlter(note);
         events.push({ note, startTick, pname, key: pname + ':' + oct, alter, id: { alter, ...commasOf(note) } });
       }
 
@@ -304,14 +295,14 @@ export function computeAccidentalDisplay(doc: Document, headKeySig: string, mapp
            a post-render pass wraps the resulting glyphs in parens. Carry
            state still updates so subsequent same-pitch notes elide. */
         if (note.getAttribute('hkl-paren-caut') === 'true') {
-          /* For paren-caut: ALWAYS use the (q, r)-derived alter. When the
+          /* For paren-caut: ALWAYS use the stored spelling's alter. When the
              note's accid lives ONLY on a child <accid enclose="paren"> (the
              form we wrote on a previous pass), `getNoteAlter` returns 0
              because it reads @accid from the note attribute only — without
              this override the second round of computeAccidentalDisplay
              would write `accid="n"` (natural) instead of the original
              sharp/flat, breaking serialize→load→serialize equality. */
-          const parenAlter = noteAlter(note, mapping, noteAnchor(note), banded);
+          const parenAlter = noteAlter(note);
           showAlterAsParenChild(note, parenAlter);
           local[key] = { id, tick: startTick, shown: true, ambiguous: clash };
           continue;

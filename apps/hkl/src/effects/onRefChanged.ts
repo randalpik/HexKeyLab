@@ -1,8 +1,7 @@
 // Ref-change fan-out — the ONE listener state/reference.ts runs, synchronously,
 // whenever the effective reference note or the keyboard anchor moves. Every
-// path that changes a ref tier (Ctrl+click, Composer's score-ref / cursor note
-// / bye, Sync enable, a tuning change that invalidates the ref, an outline
-// switch) lands here, so none can leave the lattice centered on an old ref or a
+// path that changes a ref tier (Ctrl+click, a layout sync, Composer's cursor
+// note / bye, an outline switch) lands here, so none can leave the lattice centered on an old ref or a
 // held voice on the wrong cell.
 //
 // (dq, dr) = the keyboard-anchor delta: the lattice slid under the static
@@ -20,7 +19,7 @@ import { migrateHeldQwertyVoices } from '../input/keyboard-notes.js';
 import { migrateHeldLumatoneVoices } from '../midi/handler.js';
 import { syncLumatoneColors, beginLumatoneSlide, cancelLumatoneSlide } from '../lumatone/sync.js';
 import { animation } from '../render/animation.js';
-import { broadcastAllToComposer } from '../bridge/hkl-side.js';
+import { broadcastHeldKeys, relightPlayback } from '../bridge/hkl-side.js';
 import { draw, invalidatePianoOutline } from '../render/draw.js';
 import { syncViewToOutline, outlineFromDom } from '../render/controls-core.js';
 import { onSelectionChanged } from './onSelectionChanged.js';
@@ -60,10 +59,12 @@ export function onRefChanged(dq: number, dr: number): void {
     else cancelLumatoneSlide();
     remapPhysicalInputs();
   }
+  /* a Composer playback's lights: the key nearest the new ref that sounds each
+     pitch (the voices keep their pitch) */
+  relightPlayback();
   draw();
-  /* Resolved spelling/oct/midi of every held key changes when the lattice
-     slides, and the footprint + layout-state track the ref even when the
-     keyboard anchor didn't move (different refs share a spine). Sig-diff
-     cached, so redundant calls are free. */
-  broadcastAllToComposer();
+  /* The held keys' pitches and spellings change when the lattice slides, and
+     the home ref is part of the layout state Composer stamps on a note.
+     Signature-gated, so a redundant call is free. */
+  broadcastHeldKeys();
 }

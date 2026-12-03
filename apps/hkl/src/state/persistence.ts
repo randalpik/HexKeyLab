@@ -36,7 +36,7 @@ export type RotationMode = 'verticalFreq' | 'lumatone' | 'piano';
    layout/physical.ts. */
 export type Alignment = 'vertical' | 'left' | 'right';
 /* Hex-size preset. Scales hex geometry, text, and stroke widths uniformly;
-   display-only (does not affect recordings, audio, or Composer footprint).
+   display-only (does not affect recordings, audio, or Composer).
    Maps to inradius px in layout/geometry.ts (small 12 · medium 16 · large 24). */
 export type HexSize = 'small' | 'medium' | 'large';
 

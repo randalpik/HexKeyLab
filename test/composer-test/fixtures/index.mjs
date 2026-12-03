@@ -27,13 +27,13 @@ import * as grace from './grace.mjs';
 import * as instruments from './instruments.mjs';
 import * as keyboard from './keyboard.mjs';
 import * as layerCursor from './layer-cursor.mjs';
-import * as mapping from './mapping.mjs';
 import * as musicxml from './musicxml.mjs';
 import * as notationCommands from './notation-commands.mjs';
 import * as pageLayout from './page-layout.mjs';
 import * as pageSplice from './page-splice.mjs';
 import * as performance from './performance.mjs';
 import * as playback from './playback.mjs';
+import * as records from './records.mjs';
 import * as scroll from './scroll.mjs';
 import * as selection from './selection.mjs';
 import * as signatures from './signatures.mjs';
@@ -58,13 +58,13 @@ export const CATEGORIES = {
   instruments: instruments,
   keyboard: keyboard,
   'layer-cursor': layerCursor,
-  mapping: mapping,
   musicxml: musicxml,
   'notation-commands': notationCommands,
   'page-layout': pageLayout,
   'page-splice': pageSplice,
   performance: performance,
   playback: playback,
+  records: records,
   scroll: scroll,
   selection: selection,
   signatures: signatures,

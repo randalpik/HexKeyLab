@@ -30,6 +30,11 @@
 import { launchChromium, newTabWsUrl } from '../composer-test/lib/chromium.mjs';
 import { CDP } from '../composer-test/lib/cdp.mjs';
 import { isolatedHklUrl } from '../composer-test/lib/private-relay.mjs';
+import { fileURLToPath } from 'node:url';
+import { dirname, resolve } from 'node:path';
+
+/* (this file names its page address URL, so no `new URL` here) */
+const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 
 const URL = await isolatedHklUrl(process.env.HKL_URL ?? 'http://localhost:5170/');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -108,20 +113,25 @@ const SCRIPT = `(async () => {
     return vol;
   };
 
+  /* pure functions: a separate module instance is fine */
+  const rec = await import('/@fs' + ${JSON.stringify(REPO_ROOT)} + '/packages/shared/src/record.ts');
   /* Composer playback of one short note on the live bridge channel. Resolves
      with the playback voice's vol once HKL reports playback-finished. */
   const bridgeCh = new BroadcastChannel('hkl-composer-bridge');
   const playOnce = (k, velocity) => new Promise((resolve) => {
     const [q, r] = k.split(',').map(Number);
     let vol;
-    const poll = setInterval(() => { if (audio.activeOscs[k]) vol = audio.activeOscs[k].vol; }, 5);
+    /* a playback voice is filed under its pitch ('~' + the pitch), never under the cell */
+    const poll = setInterval(() => { const id = Object.keys(audio.activeOscs).find((v) => v.startsWith('~')); if (id) vol = audio.activeOscs[id].vol; }, 5);
     const done = () => { clearInterval(poll); bridgeCh.removeEventListener('message', onMsg); clearTimeout(t); setTimeout(() => resolve(vol), 50); };
     const onMsg = (e) => { if (e.data?.type === 'playback-finished') done(); };
     const t = setTimeout(done, 3000);
     bridgeCh.addEventListener('message', onMsg);
-    const ev = { atMs: 0, durationMs: 120, notes: [{ q, r }] };
+    /* every note of a play-score is a pitch: the one this key sounds in the live layout */
+    const pitch = rec.pitchKey(rec.recordAt(q, r, { mode: tuning.mode, mapping: tuning.mapping, anchor: tuning.anchor, banded: tuning.banded }));
+    const ev = { atMs: 0, durationMs: 120, notes: [{ pitch }] };
     if (velocity !== undefined) ev.velocity = velocity;
-    bridgeCh.postMessage({ type: 'play-score', mapping: tuning.mapping, events: [ev], pedalEvents: [] });
+    bridgeCh.postMessage({ type: 'play-score', events: [ev], pedalEvents: [] });
   });
 
   /* ── P: Composer playback vs live input ── */
