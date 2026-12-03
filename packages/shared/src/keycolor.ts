@@ -40,6 +40,7 @@
 import { coordExps, coordToMidi, type TuningMode } from './freq.js';
 import { layoutOf, type Mapping } from './mapping.js';
 import { type Hue, type CycleStep, hueCycleOf, whiteSet } from './colors.js';
+import { recordMidi, isEqualRecord, type NoteRecord } from './record.js';
 
 export interface KeyColor {
   hue: Hue;
@@ -56,19 +57,17 @@ export interface KeyColor {
 
 const mod = (a: number, n: number): number => ((a % n) + n) % n;
 
-/** Hue, white/black and septimal flags for (q, r) under `mode` / `mapping` /
- *  `anchor` / `banded` (see coordExps). */
-export function keyColor(q: number, r: number, mode: TuningMode, mapping: Mapping, anchor: number, banded: boolean): KeyColor {
-  const midi = coordToMidi(q, r, mapping);
+/** The rule itself: the color of a pitch whose nominal MIDI note is `midi`, on
+ *  a layout of orientation `invert`. `e` is the pitch's prime-exponent vector,
+ *  or null for an Equal note, which takes the cycle by its own MIDI octave. */
+function colorOf(midi: number, invert: boolean, e: ReadonlyArray<number> | null): KeyColor {
   const isW = whiteSet.has(mod(midi, 12));
-  const invert = layoutOf(mapping).invert;
   const cycle = hueCycleOf(invert);
   let idx: number, e7 = 0;
-  if (mode === 'E') {
+  if (e === null) {
     const oct = Math.floor(midi / 12) - 4;
     idx = invert ? -oct : oct;
   } else {
-    const e = coordExps(q, r, mode, mapping, anchor, banded);
     e7 = e[3];
     /* each septimal factor → the 5-limit note it stands for: ×36/35 = 2²·3²/(5·7) */
     const n = e[1] + 2 * e7, thirds = e[2] - e7;
@@ -80,6 +79,37 @@ export function keyColor(q: number, r: number, mode: TuningMode, mapping: Mappin
   }
   const step = cycle[mod(idx, cycle.length)];
   return { hue: step.hue, step, isW, half: mod(e7, 2) === 1, isSept: e7 !== 0 };
+}
+
+/** Hue, white/black and septimal flags for (q, r) under `mode` / `mapping` /
+ *  `anchor` / `banded` (see coordExps). */
+export function keyColor(q: number, r: number, mode: TuningMode, mapping: Mapping, anchor: number, banded: boolean): KeyColor {
+  return colorOf(coordToMidi(q, r, mapping), layoutOf(mapping).invert,
+    mode === 'E' ? null : coordExps(q, r, mode, mapping, anchor, banded));
+}
+
+/** The same for a note record (record.ts): a note's color follows from its
+ *  pitch and the orientation of the layout it came from, with no layout. */
+export function recordKeyColor(rec: NoteRecord): KeyColor {
+  return colorOf(recordMidi(rec), rec.invert, isEqualRecord(rec) ? null : rec.exps);
+}
+
+/** A record's lattice key color (`keyColorHex`). */
+export function recordKeyHex(rec: NoteRecord): string {
+  const v = recordKeyColor(rec);
+  if (v.half) return v.isW ? v.step.sl : v.step.sd;
+  return v.isW ? v.step.l : v.step.d;
+}
+
+/** A record's bright notehead color, for a dark surface (`lightSourceHex`). */
+export function recordLightHex(rec: NoteRecord): string {
+  const v = recordKeyColor(rec);
+  return v.half ? v.step.sl : v.step.l;
+}
+
+/** A record's ink-on-paper notehead color (`inkColorHex`). */
+export function recordInkHex(rec: NoteRecord): string {
+  return recordKeyColor(rec).step.ink;
 }
 
 /** Lattice key color: .l / .d by white/black, .sl / .sd on a half step. */

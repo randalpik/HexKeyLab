@@ -21,6 +21,7 @@
 
 import { coordExps, solveCommas, type TuningMode } from './freq.js';
 import type { Mapping } from './mapping.js';
+import { isEqualRecord, recordMidi, type NoteRecord } from './record.js';
 
 /* ── glyph tables ──────────────────────────────────────────────────────────
  * Each row indexed by [bare, 1-down, 1-up, 2-down, 2-up]. Column 0 is the
@@ -96,6 +97,20 @@ export function hejiCommasFor(mode: TuningMode, q: number, r: number, mapping: M
   /* every mode's cells differ from 'P' by whole commas, so this always solves */
   const [s, z] = solveCommas(e.map((x, i) => x - p[i]))!;
   return { syn5: 0 - s, sept7: 0 - z };
+}
+
+/** HEJI comma counts for a note record (record.ts) spelled `fifth` fifths
+ *  from A (`fifthIndex`, notes.ts): the commas between its pitch and the
+ *  spelled note's Pythagorean pitch, which is 3^fifth with the octaves that
+ *  give it the record's nominal MIDI note. The same counts `hejiCommasFor`
+ *  gives the cell the note came from (test/note-record/oracle.mjs). An Equal
+ *  note has none; null when the pitch is not whole commas from the spelling. */
+export function hejiCommasOfRecord(rec: NoteRecord, fifth: number): HejiCommas | null {
+  if (isEqualRecord(rec)) return { syn5: 0, sept7: 0 };
+  const e = rec.exps, e2 = (recordMidi(rec) - 57 - 19 * fifth) / 12;
+  if (!Number.isInteger(e2)) return null;
+  const c = solveCommas([e[0] - e2, e[1] - fifth, e[2], e[3]]);
+  return c ? { syn5: 0 - c[0], sept7: 0 - c[1] } : null;
 }
 
 /* ── glyph chain ────────────────────────────────────────────────────────── */

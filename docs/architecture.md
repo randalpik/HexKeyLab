@@ -326,6 +326,55 @@ arrows, `sept7 > 0` → down hooks). A schisma (Schismatic's band stacking) is n
 re-spells, and color carries it. No per-mode table: S/Y get `syn5 = −k` for free. Unbanded, the
 reference is unbanded `'P'` with the same anchor (*Unbanded layout*).
 
+### The note record
+
+A cell means nothing without its layout; a **note record** (`@hkl/shared/record.js`) is what the
+cell sounds, and stays true whatever the layout does afterwards:
+
+- a just note is its `coordExps` vector `[e2, e3, e5, e7]`;
+- an Equal note is its MIDI note and nothing else (12-TET has no vector);
+- both carry `invert`, the orientation of the layout the note came from, which is the one layout
+  property that changes how a pitch maps to a color (*Color scheme*).
+
+Everything shown or sounded for a note follows from its record and its spelling, with no layout:
+
+| | Function |
+|---|---|
+| Frequency | `recordFreq` |
+| Nominal MIDI note | `recordMidi`: `57 + 12·e2 + 19·e3 + 28·e5 + 34·e7`, since every comma the tunings use vanishes in 12-TET |
+| Color | `recordKeyColor`, `recordKeyHex`, `recordLightHex`, `recordInkHex` (`keycolor.js`; the cell functions and these share one core) |
+| Comma arrows | `hejiCommasOfRecord(rec, fifth)` (`heji.js`): the commas between the pitch and the Pythagorean pitch of its spelling, `fifth` fifths from A |
+
+Rules on records:
+
+- **Same pitch** (`samePitch`): equal vectors, or equal MIDI notes. A just record and an Equal
+  record are never the same pitch.
+- **A played note is the expected one** (`recordsMatch`; Max, 2026-12-03): a just note on its
+  vector and its orientation, so the colors match by construction; an Equal note on its MIDI note
+  alone.
+- **Shifts**: `shiftComma` multiplies by 81/80 per step (null on an Equal note), `shiftOctave` by
+  2/1 (twelve semitones on an Equal note).
+- **As text**: `pitchKey` writes the pitch without the orientation (`"e2,e3,e5,e7"`, or `"m"` +
+  MIDI note) and `recordFromKey` reads it back.
+
+**From a record back to a key** (`cellOfRecord(rec, frame, nearQ, nearR)`): the key of a layout
+that sounds the record, or null when the layout has none (a vector the tuning never reaches, an
+Equal note in a just layout, a just note in Equal). The lattice is infinite, so the key is solved
+for, not scanned for: the record's MIDI note fixes a line of cells (`sameNoteStep`), the pitch
+drifts along it by commas at a steady average rate, the step is solved from that drift, and the
+cells around it are compared exactly. Several keys can sound one pitch (copy columns, the
+Pythagorean spellings of one note; in Equal, every key of the MIDI note): the nearest
+`(nearQ, nearR)` is returned, the first along the line of two equally near, and `cellsOfRecord`
+returns them all.
+
+Gate: `test/note-record/oracle.mjs`, on all 48 layouts × eight tunings × banded and unbanded ×
+three anchors: MIDI, color, arrows and frequency from the record against the cell's own; one color
+per pitch and orientation anywhere; the inverse against a brute-force search of the line, near and
+150 steps away. It also pins what the lattice's `(±7, ∓4)` hop does in Ptolemaic Euler: a syntonic
+comma on the 475 of 703 cells where it keeps the note's name, another interval where it respells.
+
+No app reads a record yet: it is the first phase of Composer's layout-free scores.
+
 ### Ref-driven layout shift
 
 The reference note (Ctrl+click any hex, or set from Composer) slides the lattice under the static
@@ -733,7 +782,8 @@ same color wherever it appears among the layouts of one orientation (color is a 
 pitch identity across layouts). Light/dark encodes the 12-TET black/white key.
 Implemented once, purely, in `@hkl/shared/keycolor.js` (`keyColor`, `keyColorHex`,
 `lightSourceHex`, `inkColorHex`); HKL's `render/colors.ts` only supplies its live layout, and
-Composer recolors notes with the same functions.
+Composer recolors notes with the same functions. Each has a form that takes a note record in place
+of a cell (`recordKeyColor` and the rest: *The note record*), on the same core.
 
 - **The spine rule — one hue cycle per spine, × {light,dark}.** The
   Pythagorean spine is the chain of pure fifths from A3, and of pure fourths in an inverted layout
