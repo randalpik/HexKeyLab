@@ -164,7 +164,10 @@ interface VoiceState {
  *  parks on the RIGHT edge of the note just completed, exactly where the voice
  *  cursor sits after entering that note — so the bar tracks what was played
  *  instead of pointing at what's next, and (the score being played in order)
- *  never moves backward, which keeps the follow-scroll monotonic.
+ *  one voice's bar never moves backward except at a repeat. Across voices the
+ *  advances arrive in the order the player strikes them, so the follow-scroll
+ *  is not monotonic by itself: HKL's frame holds the view for a step whose
+ *  note is in view (apps/hkl/src/render/composer-frame.ts, scrollToId).
  *  `meiId` is the element the bar sits on, `edge` which side: 'right' for a
  *  completed note, 'left' only for the pre-performance start position (nothing
  *  played yet → the bar sits before the first note). `meiId: null` CLEARS the

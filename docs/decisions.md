@@ -12127,3 +12127,19 @@ The loud end's remaining unevenness is the whole-tick press time, which HKL cann
 **Open** (Max; neither is urgent): refining other takes' pan by small moves, now that a 3.5 dB move is known to improve a take's balance without disturbing its sound; and reducing the bundle to 22 takes by giving a sample an explicit frequency range, which the format and the engine's `findNearest` do not have (an engine change: it needs a stated scope and his approval). Putting two-pass capture into the Orchestrator is a design question first: this build needed three passes (left, right, and the mix to time them).
 
 **Where**: `apps/analyzer/out/korg-sp-250-curve.hki` (key `korg-sp-250-curve`, name "Piano (Korg SP-250)"; gitignored), with the mono instrument it replaces kept beside it as `korg-sp-250-curve-20261126-mono.hki`; docs/architecture/engine.md → `.hki` sample bundles (channels); docs/lessons.md.
+
+## A Performance step never scrolls the frame backward while its note is in view (2026-12-02, Max)
+
+**Context**: in Performance mode HKL's Composer-view frame (and the OBS overlay, which runs the same code) jumped back and forth. Each voice's trailing bar only advances, but the frame aims at whichever voice's bar moved last and parks that element at 2/3 of the viewport, and the voices advance in the order the player strikes them. Two voices' notes at one moment sit at different x (a displaced notehead, a wider chord), so the second voice's step re-aimed the view to the left.
+
+**Picked**: a step in Performance mode (a bar on its element's right edge) does not retarget the scroll when the new target is left of the follow's current destination and the element's left edge is at or right of it, that is, still in view. The floor is the follow's own destination (`scrollFollowTarget`), so the rule holds no state: a re-render or a new performance drops the follow and the floor with it.
+
+**Rejected**: Max's rule as first stated, never backward on a note step. The matcher steps in play order with repeats expanded, so the step after a repeat sign takes the bar to the start of its section, and the view would stay at the section's end.
+
+**What it gives up**: after a repeat short enough that its start is still in view, the bar is not parked at 2/3 again; it stays visible to the left and the view moves once the bar passes the 2/3 point. A voice whose note is off-screen to the left for any other reason still pulls the view back.
+
+**Unchanged**: clock playback (bars on the left edge), where a seek back and a repeat must scroll back; the start positions of a performance; Composer's own view, which scrolls a measure into view only when it is off-screen. No engine, bridge or Composer behavior changed.
+
+**Not verified**: by any gate. Nothing under `test/` drives the frame's scroll, so the check is Max's, playing a two-voice passage in Performance mode.
+
+**Where**: `apps/hkl/src/render/composer-frame.ts` (`scrollToId`, `forwardInView`); docs/architecture/hkl.md → Composer view; docs/architecture/composer.md → Performance mode.

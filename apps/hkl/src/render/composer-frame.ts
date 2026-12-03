@@ -20,7 +20,7 @@
 
 import { renderMeiToContainer } from '@hkl/notation/verovio.js';
 import { resolveZoomLevel, type ZoomLevel } from '@hkl/notation/render-presets.js';
-import { scrollFollow, cancelScrollFollow } from '@hkl/notation/scroll-follow.js';
+import { scrollFollow, scrollFollowTarget, cancelScrollFollow } from '@hkl/notation/scroll-follow.js';
 import type { VoiceCursorAnchor } from '@hkl/bridge/protocol.js';
 import {
   computeVoiceCursorRect, computePlaybackBarRect,
@@ -95,24 +95,27 @@ export function setComposerCursor(voice: number, anchor: VoiceCursorAnchor): voi
  *  mode/bar change, so the frame stays identical across clock playback,
  *  Performance mode, and any future cursor source. Wholesale replace (a voice
  *  absent from `bars` drops its bar); scroll-follows whichever bar moved,
- *  anchored at PLAYBACK_ANCHOR of the viewport. */
+ *  anchored at PLAYBACK_ANCHOR of the viewport. A Performance step (a bar on
+ *  an element's RIGHT edge) follows forward only while it is in view — see
+ *  scrollToId's `forwardInView`. */
 export function setComposerPlaybackBars(
   on: boolean,
   bars: ReadonlyArray<{ voice: number; meiId: string; edge?: PlaybackBarEdge }>,
 ): void {
   playbackMode = on;
   let scrollTarget: string | null = null;
+  let scrollEdge: PlaybackBarEdge = 'left';
   const next = new Map<number, { meiId: string; edge: PlaybackBarEdge }>();
   for (const b of bars) {
     const edge = b.edge ?? 'left';
     next.set(b.voice, { meiId: b.meiId, edge });
     const prev = playbackBars.get(b.voice);
-    if (!prev || prev.meiId !== b.meiId || prev.edge !== edge) scrollTarget = b.meiId;
+    if (!prev || prev.meiId !== b.meiId || prev.edge !== edge) { scrollTarget = b.meiId; scrollEdge = edge; }
   }
   playbackBars.clear();
   for (const [v, pos] of next) playbackBars.set(v, pos);
   drawCursors();
-  if (on && scrollTarget) scrollToId(scrollTarget, true);
+  if (on && scrollTarget) scrollToId(scrollTarget, true, scrollEdge === 'right');
   else if (!on) scrollToActive();
 }
 
@@ -287,8 +290,18 @@ const PLAYBACK_ANCHOR = 2 / 3;
  *  behavior: over the first screenful the moment sits left of the anchor and
  *  over the last it drifts right of it, because there is nothing left to
  *  scroll. The clamp also keeps scrollFollow's own already-there check
- *  meaningful at the extremes, so a settled view stops re-aiming per onset. */
-function scrollToId(id: string, anchor = false): void {
+ *  meaningful at the extremes, so a settled view stops re-aiming per onset.
+ *
+ *  `forwardInView` = a Performance note step: it never moves the view BACKWARD
+ *  while its element is in view. Each voice's trailing bar only advances, but
+ *  the voices advance in the order the player strikes them, and two voices'
+ *  notes at one moment sit at different x (a displaced notehead, a wider
+ *  chord), so aiming at whichever voice stepped last walked the view back and
+ *  forth. An element that is off-screen to the LEFT still scrolls back: that
+ *  is a repeat taking the bar to the start of its section. Clock playback
+ *  does not pass this — a seek back and a repeat must both scroll back, and
+ *  its bars arrive in time order. */
+function scrollToId(id: string, anchor = false, forwardInView = false): void {
   const el = frameEl();
   const svg = verovioSvg();
   if (!el || !svg || !id) return;
@@ -313,6 +326,13 @@ function scrollToId(id: string, anchor = false): void {
     next = Math.max(0, right - el.clientWidth + PAD);
   }
   next = Math.max(0, Math.min(next, el.scrollWidth - el.clientWidth));
+  if (forwardInView) {
+    /* Against the follow's destination, not scrollLeft: mid-flight, scrollLeft
+       is a point on the way there. No state of its own — a re-render or a new
+       performance drops the follow, and the floor with it. */
+    const cur = scrollFollowTarget(el) ?? el.scrollLeft;
+    if (next < cur && left >= cur) return;
+  }
   /* NOT el.scrollTo({ behavior: 'smooth' }): Chromium restarts a programmatic
      smooth scroll from rest on every retarget, so one scrollTo per note onset
      becomes a hop-stall-hop stutter there while Firefox glides. scrollFollow

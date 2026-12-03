@@ -1130,8 +1130,11 @@ sent).
 - A trill or tremolo is one step satisfied by any of its notes; when the next
   step's notes all belong to the ornament, its advance waits for the first
   strike outside them (the bar lags rather than runs ahead).
-- The bar trails the player (right edge of the step just played). Reaching
-  the end does not exit.
+- The bar trails the player (right edge of the step just played). Each
+  voice's bar only advances, except at a repeat; the voices advance in the
+  order they are struck, so HKL's frame and the overlay, which follow the
+  bar that moved last, hold the view rather than scroll back for a step whose
+  note is in view (hkl.md → Composer view). Reaching the end does not exit.
 - **Invariant**: the take is performed correctly and in order, and a deviation
   halts the follow by design. No recovery, resync or tolerance
   (decisions.md "Performance mode halts on deviation, by design").
