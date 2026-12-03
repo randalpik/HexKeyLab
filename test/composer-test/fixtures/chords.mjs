@@ -49,7 +49,8 @@ export const FIXTURES = {
       { key: 'ArrowDown', alt: true },
     ],
   },
-  /* Alt+Up to select bottom (C at q=-4, r=-2), Alt+Right hops +(7,-4). */
+  /* Alt+Up to select bottom (C at q=-4, r=-2, the pitch 3,-2,-1,0), Alt+Right
+     raises it a comma: -1,2,-2,0, a pitch the default layout has no key for. */
   chord_internal_sc_transpose: {
     setup: CHORD_CEG_THEN_A,
     setupKeys: [
@@ -310,22 +311,19 @@ export const ASSERTIONS = {
       })()` },
   ],
   chord_internal_sc_transpose: [
-    { name: 'bass note (was C4 at (-4,-2)) hopped to (+7,-4) → (3,-6)',
+    { name: 'bass note (was C4 at (-4,-2), 3,-2,-1,0) raised a comma → -1,2,-2,0',
       expr: `(() => {
         const m = window.__hkl_composer.model;
         const chord = m.getDoc().querySelector('chord');
         if (!chord) return { ok: false, detail: 'no chord' };
         const notes = Array.from(chord.children).filter(c => c.localName === 'note');
-        /* After SC transpose, the chord re-sorts by MIDI ascending. The
-           transposed bass (C4 → ?) keeps the same MIDI (= 60), so it stays
-           at noteIndex 0 in the resorted chord (since C is now the lowest
-           letter regardless of spelling). */
-        const target = notes.find(n =>
-          String(__cell(n).q) === '3' && String(__cell(n).r) === '-6');
-        return target
+        /* The comma moves the pitch and not the MIDI note (60), so the note
+           stays the chord's lowest. The raised pitch has no key in the default
+           layout, so it is named by its record, not by a cell. */
+        const pitches = notes.map(n => n.getAttribute('data-pitch'));
+        return pitches[0] === '-1,2,-2,0'
           ? { ok: true }
-          : { ok: false, detail: 'transposed note not found; notes=' +
-              notes.map(n => '(' + String(__cell(n).q) + ',' + String(__cell(n).r) + ')').join(',') };
+          : { ok: false, detail: 'bass not raised a comma; pitches=' + pitches.join(' ') };
       })()` },
     { name: 'all three notes still in chord post-transpose',
       expr: `(() => {
@@ -338,7 +336,7 @@ export const ASSERTIONS = {
       })()` },
   ],
   alt_select_bare_note_left: [
-    { name: 'bare A3 at (0,0) SC-hopped to (-7, 4)',
+    { name: 'bare A3 at (0,0) lowered a comma by Alt+Left → the pitch at (7, -4)',
       expr: `(() => {
         const m = window.__hkl_composer.model;
         const notes = Array.from(m.getDoc().querySelectorAll('note'));
@@ -347,7 +345,7 @@ export const ASSERTIONS = {
         if (n.parentElement?.localName !== 'layer')
           return { ok: false, detail: 'note not bare; parent=' + n.parentElement?.localName };
         const q = String(__cell(n).q), r = String(__cell(n).r);
-        return (q === '-7' && r === '4')
+        return (q === '7' && r === '-4')
           ? { ok: true }
           : { ok: false, detail: '(q,r)=(' + q + ',' + r + ')' };
       })()` },

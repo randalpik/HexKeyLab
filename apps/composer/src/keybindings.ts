@@ -224,8 +224,8 @@ export const KEYBINDINGS: KeySection[] = [
       },
       {
         keys: "Alt+←  /  Alt+→",
-        desc: "Raise / lower the selected note by a syntonic comma (81/80).",
-        note: "Alt+← raises, Alt+→ lowers. The spelling stays; the comma arrow and the color follow. An Equal note has no comma to move by. Auto-selects when the target is a bare note.",
+        desc: "Lower / raise the selected note by a syntonic comma (81/80).",
+        note: "Alt+→ raises, Alt+← lowers. The spelling stays; the comma arrow and the color follow. An Equal note has no comma to move by. Auto-selects when the target is a bare note.",
       },
     ],
   },

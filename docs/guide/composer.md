@@ -36,7 +36,7 @@ Each note is written as the exact pitch you played, with its spelling and color,
 ### Chord notes and comma adjustments
 
 - `Alt+↑` / `Alt+↓` select one note of the chord at the cursor (`Alt+↑` starts from the bottom, `Alt+↓` from the top; repeat to step through). `Backspace` then deletes just that note and `=` ties just that note.
-- `Alt+←` / `Alt+→` raise or lower the selected note by a syntonic comma: the same letter name with a different comma arrow and color, retuned to match. On a single note it is selected automatically. Any just note can be moved, as far as you like, even to a pitch HKL has no key for; an Equal note (from a MusicXML import, or played in Equal tuning) has no comma to move by.
+- `Alt+→` / `Alt+←` raise or lower the selected note by a syntonic comma: the same letter name with a different comma arrow and color, retuned to match. On a single note it is selected automatically. Any just note can be moved, as far as you like, even to a pitch HKL has no key for; an Equal note (from a MusicXML import, or played in Equal tuning) has no comma to move by.
 
 ### Tuplets
 

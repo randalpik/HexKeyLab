@@ -120,7 +120,9 @@ export const FIXTURES = {
     `,
   },
   /* The comma adjustment is a literal syntonic comma on the note's factors:
-     Alt+← raises A3 by 81/80 (the pitch the default layout holds at (−7, 4)).
+     Alt+→ raises A3 by 81/80 (the pitch the default layout holds at (−7, 4)).
+     The keys name the pitch direction (Max, 2026-12-03); until then each kept
+     the way its lattice hop had moved a note in an Euler · Ptolemaic score.
      The spelling and the layout state stay, and the ink follows the pitch
      (purple → orange). */
   rec_comma_shift_up: {
@@ -129,16 +131,16 @@ export const FIXTURES = {
       m.setCursor(0, 1);
       m.insertChordAtCursor({ notes: [K(0, 0, { mapping: 'janko' })], duration: '4', dots: 0 });
     `,
-    setupKeys: [{ key: 'ArrowLeft', alt: true }],
+    setupKeys: [{ key: 'ArrowRight', alt: true }],
   },
-  /* Alt+→ lowers it by 81/80 ((7, −4) in the default layout; purple → teal). */
+  /* Alt+← lowers it by 81/80 ((7, −4) in the default layout; purple → teal). */
   rec_comma_shift_down: {
     setup: `
       ${HELPERS}
       m.setCursor(0, 1);
       m.insertChordAtCursor({ notes: [K(0, 0, { mapping: 'janko' })], duration: '4', dots: 0 });
     `,
-    setupKeys: [{ key: 'ArrowRight', alt: true }],
+    setupKeys: [{ key: 'ArrowLeft', alt: true }],
   },
   /* An Equal note has no comma to move by: the adjustment leaves it alone. */
   rec_comma_shift_equal_refused: {

@@ -89,9 +89,11 @@ function gatherSoundingAt(model: ComposerModel, atTick: number): PitchRef[] {
 const FAILED_SC: SCResult = { ok: false, previewNotes: [], previewTicks: 0 };
 
 /** Move the note identified by sel.noteId by one syntonic comma. `dir` is the
- *  key's: +1 (Alt+→) lowers the note by a comma (×80/81), −1 (Alt+←) raises it
- *  (×81/80), which is the way each key moved a note in a Ptolemaic score when
- *  the command was a hop on the lattice. Handles both chord-child notes and
+ *  pitch direction: +1 (Alt+→) raises the note by a comma (×81/80), −1 (Alt+←)
+ *  lowers it (×80/81) (Max, 2026-12-03). While the command was a hop on the
+ *  lattice the keys ran the other way, after the axis commas stack along in
+ *  Euler · Ptolemaic; a comma on the record has no axis, and in Randal they
+ *  stack left to right. Handles both chord-child notes and
  *  bare notes. On success, also collects the post-shift vertical slice (every
  *  note from every voice that's sounding at the element's start tick) for the
  *  caller to feed into a one-shot playback preview. */
@@ -111,7 +113,7 @@ export function scTransposeChordNote(
     hooks.setStatus?.('Note has no pitch record.', 'error');
     return FAILED_SC;
   }
-  const shifted = shiftComma(rec, 0 - dir);
+  const shifted = shiftComma(rec, dir);
   if (isEqualRecord(rec) || !shifted) {
     hooks.setStatus?.('An Equal note has no comma to move by.', 'error');
     return FAILED_SC;

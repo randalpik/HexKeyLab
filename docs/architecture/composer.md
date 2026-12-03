@@ -1106,7 +1106,7 @@ measure's own meter. Slurs, fermatas, trills and octaves are note-attached
   (`replaceDocument`), so a file written under an earlier color rule opens in
   the current one. A note whose `@color` isn't a lattice ink (an import's
   black) keeps it.
-- **Comma adjustment** (`Alt+←` raises, `Alt+→` lowers; `notation/scTranspose.ts`):
+- **Comma adjustment** (`Alt+→` raises, `Alt+←` lowers; `notation/scTranspose.ts`):
   the selected note's record is multiplied by 81/80 or 80/81 (`shiftComma`).
   The spelling stays; the arrow and the color follow from the new record.
   Nothing bounds it: no layout takes part, so it can make a pitch no layout
