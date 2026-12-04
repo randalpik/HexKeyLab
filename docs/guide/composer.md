@@ -213,6 +213,7 @@ HKL sounds each note at its own pitch and lights the key that plays it, if HKL's
 - A voice shows a bar only where something is written for it (notes or visible rests), so a voice that enters later appears when you play its first note.
 - You don't restrike tied notes. A trill counts as one note, however many times you alternate. A note two voices share is played once.
 - At the end of the score the mode stays on; press **Perform** or `Space` to leave it.
+- To start again without leaving the keyboard, set one of the Lumatone's pedals to **Perform** in HKL (Lumatone tab, **Expr** or **Sus**): each press starts Performance mode from the top of the score, whether or not it was already on.
 
 ---
 

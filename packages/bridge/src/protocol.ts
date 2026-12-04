@@ -164,6 +164,10 @@ export type HklEvent =
    *  state of the note nearest its cursor. Composer answers with `score-layout`
    *  (reason 'sync'). */
   | { type: 'request-cursor-layout' }
+  /** A Lumatone pedal in its Perform role was pressed in HKL: Composer stops a
+   *  performance that is running and starts one from the top of the score, as
+   *  its Perform button would (the button's refusals included). */
+  | { type: 'restart-performance' }
   /** Import a whole score into Composer — the result of transcribing an HKL
    *  recording. `mei` is a complete `.hkc` (MEI 5) document string. Composer
    *  confirms-if-dirty, then replaceDocument(mei) + re-render. One-directional

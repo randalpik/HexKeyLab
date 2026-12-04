@@ -16,12 +16,12 @@
 // 8. Window resize handler + Reset-prefs button.
 
 import { onRefChanged } from '../effects/onRefChanged.js';
-import { requestCursorLayout, preloadComposerInstruments } from '../bridge/hkl-side.js';
+import { requestCursorLayout, restartPerformance, preloadComposerInstruments } from '../bridge/hkl-side.js';
 import { tuning } from '../state/tuning.js';
 import { selection } from '../state/selection.js';
 import { view } from '../state/view.js';
 import { pedal, type PedalJack, type PedalRole } from '../state/pedal.js';
-import { setJackRole } from '../midi/pedals.js';
+import { setJackRole, setJackMoveListener } from '../midi/pedals.js';
 import { audio } from '../state/audio.js';
 import { lumatone } from '../state/lumatone.js';
 import { loadPrefs, savePrefs, clearPrefs, DEFAULT_PREFS } from '../state/persistence.js';
@@ -416,6 +416,12 @@ function wirePedalRole(jack: PedalJack, id: string): void {
 }
 wirePedalRole('expr', 'pedalExpr');
 wirePedalRole('sus', 'pedalSus');
+/* What a pedal does by moving (the roles that hold something are derived from
+   its position in midi/pedals.ts). Perform: a press restarts Composer's
+   Performance mode; a release does nothing. */
+setJackMoveListener((jack, down) => {
+  if (down && pedal.roles[jack] === 'perform') restartPerformance();
+});
 
 // Calibration & auto-sync
 $<HTMLButtonElement>('btnCalibPedal').addEventListener('click', togglePedalCalibration);

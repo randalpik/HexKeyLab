@@ -8,6 +8,7 @@
 // Exposed in-page as window.__bridgeMock with methods:
 //   setLayout(state), layout(), sendHeldKeys(notes, layout?),
 //   sendPlayerNoteStruck(note), sendRequestCursorLayout(),
+//   sendRestartPerformance(),
 //   sendPlaybackPosition(meiId, timeMs), sendPlaybackFinished(),
 //   sendHklHello(), captured(), all(), drain(), reset().
 //
@@ -123,6 +124,10 @@ export const MOCK_BRIDGE_LIB = `
     /* The Sync layout button: HKL asks for the state of the note at the cursor. */
     sendRequestCursorLayout() {
       ch.postMessage({ type: 'request-cursor-layout' });
+    },
+    /* A pedal in its Perform role was pressed in HKL. */
+    sendRestartPerformance() {
+      ch.postMessage({ type: 'restart-performance' });
     },
     sendPlaybackPosition(meiId, timeMs, voice) {
       const msg = { type: 'playback-position', meiId, timeMs };

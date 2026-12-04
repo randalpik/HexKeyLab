@@ -292,6 +292,13 @@ bridge.on((msg: HklEvent) => {
     case 'request-cursor-layout':
       sendScoreLayout('sync');
       break;
+    case 'restart-performance':
+      /* HKL's Perform pedal: the Perform button's two paths in a row, so a
+         press always leaves a performance at the top of the score, or the
+         button's own refusal in the status bar. */
+      if (performanceActive) stopPerformance('Performance mode off.');
+      startPerformance();
+      break;
     case 'playback-position':
       /* meiId null + voice set = clear that one voice's bar (its content ended
          before the score did). Handled before highlightElement so this doesn't

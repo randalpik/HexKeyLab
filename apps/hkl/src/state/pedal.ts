@@ -7,7 +7,8 @@
 // in firmware, not user-configurable); CC 64 is the sustain jack (binary).
 //
 // Each jack has its own role (`roles`), chosen in its own dropdown: nothing, a
-// sostenuto, a damper (Sustain), or the ref-edit modifier (Ctrl). `position` is
+// sostenuto, a damper (Sustain), the ref-edit modifier (Ctrl), or Perform (a
+// press restarts Composer's Performance mode). `position` is
 // where each pedal is; midi/pedals.ts derives from the two what each jack is
 // doing and is the only writer of `roles`, `position` and the jacks' two
 // `damper` entries.
@@ -25,9 +26,9 @@
 // (they need access to the audio engine which would otherwise cycle imports).
 
 /** What a pedal jack does. */
-export type PedalRole = 'none' | 'sostenuto' | 'sustain' | 'ctrl';
+export type PedalRole = 'none' | 'sostenuto' | 'sustain' | 'ctrl' | 'perform';
 /** Every role, in the order the dropdowns list them. */
-export const PEDAL_ROLES: readonly PedalRole[] = ['none', 'sostenuto', 'sustain', 'ctrl'];
+export const PEDAL_ROLES: readonly PedalRole[] = ['none', 'sostenuto', 'sustain', 'ctrl', 'perform'];
 /** The Lumatone's two pedal jacks: expression (CC 4, continuous) and sustain
  *  (CC 64, binary). */
 export type PedalJack = 'expr' | 'sus';

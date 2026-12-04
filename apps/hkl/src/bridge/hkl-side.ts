@@ -1147,6 +1147,15 @@ export function requestCursorLayout(): void {
   bridge.send({ type: 'request-cursor-layout' });
 }
 
+/** A pedal in its Perform role was pressed: have Composer stop a performance
+ *  that is running and start one from the top of the score. Composer answers
+ *  as its Perform button does, a refusal included (its status bar says why;
+ *  HKL shows nothing). With no Composer connected a press does nothing. */
+export function restartPerformance(): void {
+  if (!composerConnected) return;
+  bridge.send({ type: 'restart-performance' });
+}
+
 /* ── inbound message dispatch ────────────────────────────────────────────── */
 
 function announce(): void {

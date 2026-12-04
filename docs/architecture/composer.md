@@ -73,6 +73,7 @@ unions (with doc comments). The channel is `'hkl-composer-bridge'`
   `player-note-struck` (performance mode); `playback-position`
   (`{meiId, timeMs, voice?}` — a null `meiId` with a voice clears that voice's
   bar); `playback-finished`; `request-cursor-layout` (the Sync layout button);
+  `restart-performance` (a pedal in its Perform role was pressed);
   `import-score` (a transcription handed to Composer).
 - **Composer → HKL**: `composer-hello`/`composer-bye`/`request-state`;
   `play-score` (`{events, pedalEvents?}`; a note of an event is a pitch,
@@ -1178,6 +1179,14 @@ sent).
   order they are struck, so HKL's frame and the overlay, which follow the
   bar that moved last, hold the view rather than scroll back for a step whose
   note is in view (hkl.md → Composer view). Reaching the end does not exit.
+- **Restart from HKL** (`restart-performance`, sent by a Lumatone pedal in its
+  Perform role; hkl.md → Pedal roles): `if (performanceActive)
+  stopPerformance(…); startPerformance();`, the Perform button's two paths in
+  a row. So it stops clock playback first, always starts from the top of the
+  score, starts a performance when none is running, and refuses a
+  multi-instrument or empty score with the button's status message. Composer's
+  own window scrolls to the editing cursor (the stop's scroll; intended, Max,
+  2026-12-03); HKL's frame goes to the top.
 - **Invariant**: the take is performed correctly and in order, and a deviation
   halts the follow by design. No recovery, resync or tolerance
   (decisions.md "Performance mode halts on deviation, by design").

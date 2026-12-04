@@ -28,7 +28,42 @@ const TRILL_HEAD = `
   m.setCursor(1, 1);
 `;
 
+/* The Perform pedal (2026-12-03): HKL sends `restart-performance` when a pedal
+   in its Perform role is pressed, and Composer does what its Perform button
+   would: stop a performance that is running, then start one from the top.
+   One voice, a whole note in each of two measures (A3, then E4). */
+const PEDAL_SCORE = `
+  window.__bridgeMock.reset();
+  window.__pedA3 = __key({ q: 0, r: 0 });
+  window.__pedE4 = __key({ q: 0, r: 1 });
+  m.setVoice(1); m.setCursor(0, 1);
+  m.insertChordAtCursor({ notes: [window.__pedA3], duration: '1', dots: 0 });
+  m.appendMeasure();
+  m.setCursor(m.getMeasureStartCursor(1, 1), 1);
+  m.insertChordAtCursor({ notes: [window.__pedE4], duration: '1', dots: 0 });
+  m.setCursor(0, 1);
+  window.__hkl_composer.reRender();
+  window.__bridgeMock.reset();
+`;
+/* Shared by the pedal assertions: the bridge delivers on a later task. */
+const PEDAL_PRELUDE = `
+  const M = window.__hkl_composer, B = window.__bridgeMock, P = M.__performance;
+  const wait = () => new Promise((res) => setTimeout(res, 60));
+  const bars = () => Object.values(P.bars()).map((b) => b.meiId + '@' + b.edge).join(',');
+  const firstId = M.buildPlayback(M.model).filter((e) => e.notes.length && e.meiId)[0]?.meiId;
+`;
+
 export const FIXTURES = {
+
+  /* ── The Perform pedal ────────────────────────────────────────────────── */
+  /* A press mid-score: the bar is on the second measure's note; the restart
+     puts it back before the first, and the next strike advances from the top. */
+  perfPedalRestart: { setup: PEDAL_SCORE },
+  /* A press with no performance running starts one, as the Perform button does. */
+  perfPedalStartsIdle: { setup: PEDAL_SCORE },
+  /* The button's refusals are the pedal's: an empty score starts nothing and
+     says why in Composer's status bar. */
+  perfPedalRefusesEmpty: { setup: `window.__bridgeMock.reset();` },
 
   /* ── Performance mode (input-driven playback) ─────────────────────────── */
   /* Two voices: V1 = quarter A3 + quarter E4; V3 = half C4. The matcher's
@@ -337,6 +372,78 @@ export const FIXTURES = {
 };
 
 export const ASSERTIONS = {
+  perfPedalRestart: [
+    { name: 'a press mid-score stops the performance and starts it from the top',
+      expr: `(async () => {
+        ${PEDAL_PRELUDE}
+        P.start();
+        const first = bars();
+        P.strike(window.__pedA3);
+        const one = bars();
+        P.strike(window.__pedE4);
+        const mid = bars();
+        if (first !== firstId + '@left') return { ok: false, detail: 'the start did not park the bar before the first note: ' + first };
+        if (one === first || mid === one) return { ok: false, detail: 'the strikes did not advance the bar: ' + [first, one, mid].join(' | ') };
+        await wait();
+        B.reset();
+        B.sendRestartPerformance();
+        await wait();
+        const after = bars(), active = P.isActive();
+        const sent = B.all()
+          .filter((x) => x.type === 'stop-performance' || x.type === 'start-performance' || x.type === 'composer-playback')
+          .map((x) => (x.type === 'composer-playback'
+            ? 'bars ' + (x.on ? 'on' : 'off') + ' ' + x.bars.map((b) => b.meiId + '@' + b.edge).join(',') : x.type));
+        P.strike(window.__pedA3);
+        const again = bars();
+        if (P.isActive()) document.getElementById('btnPerform').click();
+        if (!active) return { ok: false, detail: 'no performance is running after the press' };
+        if (after !== first) return { ok: false, detail: 'the bar is at ' + after + ', not back at ' + first };
+        if (again !== one) return { ok: false, detail: 'the first strike after the restart put the bar at ' + again + ', not ' + one };
+        /* What HKL is told, in order (test/hkl-midi/pedal-roles.mjs replays it
+           to HKL's Composer View): the mode off, the overlay off with no bars,
+           the overlay on (first with no bar, as on any start, then with the
+           bar before the first note), the mode on. */
+        const want = ['stop-performance', 'bars off ', 'bars on ', 'bars on ' + first, 'start-performance'];
+        return JSON.stringify(sent) === JSON.stringify(want)
+          ? { ok: true } : { ok: false, detail: 'sent ' + JSON.stringify(sent) + ' want ' + JSON.stringify(want) };
+      })()` },
+  ],
+  perfPedalStartsIdle: [
+    { name: 'a press with no performance running starts one from the top',
+      expr: `(async () => {
+        ${PEDAL_PRELUDE}
+        B.sendHklHello();
+        await wait();
+        if (P.isActive()) return { ok: false, detail: 'a performance was already running' };
+        B.reset();
+        B.sendRestartPerformance();
+        await wait();
+        const active = P.isActive(), at = bars();
+        const types = B.all().map((x) => x.type);
+        if (P.isActive()) document.getElementById('btnPerform').click();
+        if (!active) return { ok: false, detail: 'the press started nothing' };
+        if (at !== firstId + '@left') return { ok: false, detail: 'the bar is at ' + at + ', not before the first note' };
+        if (types.includes('stop-performance') || !types.includes('start-performance'))
+          return { ok: false, detail: 'sent ' + JSON.stringify(types) };
+        return { ok: true };
+      })()` },
+  ],
+  perfPedalRefusesEmpty: [
+    { name: 'a press on an empty score starts nothing and says why',
+      expr: `(async () => {
+        ${PEDAL_PRELUDE}
+        B.sendHklHello();
+        await wait();
+        B.reset();
+        B.sendRestartPerformance();
+        await wait();
+        const status = document.getElementById('composerStatus').textContent;
+        const types = B.all().map((x) => x.type);
+        if (P.isActive()) { document.getElementById('btnPerform').click(); return { ok: false, detail: 'a performance started on an empty score' }; }
+        if (types.includes('start-performance')) return { ok: false, detail: 'start-performance was sent' };
+        return status === 'Nothing to perform.' ? { ok: true } : { ok: false, detail: 'status: ' + JSON.stringify(status) };
+      })()` },
+  ],
   perfMatchesOnRecord: [
     { name: 'the three notes are the records the fixture means',
       expr: `(() => {

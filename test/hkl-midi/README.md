@@ -235,7 +235,15 @@ whatever the jacks, and nothing for a Ctrl pedal); and playback (an old
 Sustain-mode take's `cc64` is a damper, a new take's a sostenuto, neither
 touches the dropdowns, and stopping releases both). All nine sections failed
 before the feature on the missing dropdowns; with playback's pedal release and
-the sostenuto's edge memory removed, 4 of 70 checks fail (2026-11-12). **Run it
+the sostenuto's edge memory removed, 4 of 70 checks fail (2026-11-12). Two
+sections for the Perform role (2026-12-03, 93 checks in all): **F**, a press
+sends `restart-performance` once and only while a Composer is connected, and a
+release, a repeated CC, a role changed under a held pedal and departure send
+nothing (10 of its checks, and the two dropdown checks, failed before the
+role); **V**, HKL's Composer view scrolls back to the top when it is told what
+a restart sends, replaying the sequence the Composer fixture
+`perfPedalRestart` pins (this passed before the role: it tests the frame).
+**Run it
 before declaring any change to `midi/pedals.ts`, `state/pedal.ts`, the pedal
 dropdowns, a damper source, or the recording's pedal streams done.**
 

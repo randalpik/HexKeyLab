@@ -12206,3 +12206,24 @@ The loud end's remaining unevenness is the whole-tick press time, which HKL cann
 **Not verified**: the new fixtures were not run against the code before the change (the work replaced the format they test; the baseline was the suite's 765/765 on unmodified code). No gate drives a real Lumatone or two real tabs through a sync; `test/hkl-midi/ref-centering.mjs` posts Composer's messages on the bridge channel.
 
 **Where**: `packages/shared/src/record.ts`, `layout-state.ts`; `packages/notation/src/note-record.ts`, `layout-table.ts`, `mei-build.ts`, `accidentals.ts`, `heji-render.ts`; `packages/bridge/src/protocol.ts`; `apps/composer/src/model/` (`migrateLegacyCells`, `recolorNotes`), `main.ts` (`sendScoreLayout`, `firstNoteLayout`), `cursor/refNote.ts`, `notation/scTranspose.ts`, `render/playback.ts`, `render/performance.ts`, `selection/clipboard.ts`, `importMusicXml.ts`, `setupDialog.ts`; `apps/hkl/src/ui/layout-state.ts`, `bridge/hkl-side.ts`, `state/reference.ts`, `transcription/`. Fixtures: `test/composer-test/fixtures/records.mjs`, `syntonic.mjs`; gates: `test/note-record/oracle.mjs`, `test/hkl-midi/ref-centering.mjs`, `test/transcription-roundtrip/run.mjs`.
+
+## A pedal's Perform role restarts Composer's Performance mode (2026-12-03, Max)
+
+The first of the pedal macros: a Lumatone pedal jack can be set to **Perform**, and each press starts the score's performance again from the top, so a take can be begun again without leaving the keyboard.
+
+**Picked (Max)**:
+- A press sends Composer one message, `restart-performance`, and Composer does what its Perform button would: stop a performance that is running, then start one. A release does nothing, and with no Composer connected a press does nothing.
+- Actions fire on pedal movement only: a role changed under a held pedal fires nothing.
+- No hysteresis on the expression jack. He has not seen chatter there; add it if it appears.
+
+**Claude's choices, not ruled on**:
+- `midi/pedals.ts` reports every threshold crossing of either jack to one listener, whatever the role, and the listener reads the role when the pedal moves. So the press counts under the role the jack has at that moment, and a CC that leaves the pedal on the same side of the threshold is not a press.
+- The device leaving reports a held pedal coming up. Perform ignores releases, so this changes nothing yet; it is there for the Level trigger of the Custom role.
+
+**What it inherits from the button, unchanged**: it stops clock playback first; it always starts from the top; a multi-instrument or empty score is refused with Composer's status message and HKL shows nothing; Composer's own window scrolls to the editing cursor, which is intended (Max, on trying it).
+
+**Verified**: three Composer fixtures (`perfPedalRestart`, `perfPedalStartsIdle`, `perfPedalRefusesEmpty`) and sections F and V of `test/hkl-midi/pedal-roles.mjs`, all but V failing before the change. V shows that HKL's Composer view returns to the top on a restart, which the spec had only inferred.
+
+**Tried by Max on the day**: it works. No gate drives a real pedal or two real tabs: each side is tested against a mock of the other, tied by the message sequence both pin.
+
+**Where**: `apps/hkl/src/midi/pedals.ts` (`setJackMoveListener`), `state/pedal.ts`, `ui/init.ts`, `bridge/hkl-side.ts` (`restartPerformance`), `apps/hkl/index.html`; `packages/bridge/src/protocol.ts`; `apps/composer/src/main.ts`. Spec and the phases still to come (Custom): docs/local/pedal-macros.md.

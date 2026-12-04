@@ -1,7 +1,7 @@
 // HKL pedal-role gate: each Lumatone pedal jack (Expr = CC 4, continuous;
-// Sus = CC 64, binary) has its own role — None, Sostenuto, Sustain or Ctrl —
-// chosen in its own dropdown (midi/pedals.ts), and a recording stores what the
-// pedals did (damper depth, sostenuto), not which jack did it.
+// Sus = CC 64, binary) has its own role — None, Sostenuto, Sustain, Ctrl or
+// Perform — chosen in its own dropdown (midi/pedals.ts), and a recording stores
+// what the pedals did (damper depth, sostenuto), not which jack did it.
 //
 // Same harness as held-inputs.mjs: the REAL modules imported live from the dev
 // server (resolved through their importers), pedal and key messages through a
@@ -27,6 +27,13 @@
 //       whatever the jacks; a Ctrl pedal records nothing
 //   P   playback: an old Sustain-mode take's cc64 is a damper, a new take's is
 //       a sostenuto; neither changes the dropdowns; stop releases both
+//   F   Perform: a press sends Composer `restart-performance`, once per press
+//       and only while a Composer is connected; a release, a role changed
+//       under a held pedal and departure send nothing; the pedal holds and
+//       records nothing
+//   V   HKL's Composer View on a restart: told what Composer sends when the
+//       pedal restarts a performance (the sequence the Composer fixture
+//       perfPedalRestart pins), the view scrolls back to the top of the score
 
 import { launchChromium, newTabWsUrl } from '../composer-test/lib/chromium.mjs';
 import { CDP } from '../composer-test/lib/cdp.mjs';
@@ -124,7 +131,7 @@ const SCRIPT = `(async () => {
     for (const jack of ['expr', 'sus']) {
       const el = selEl(jack);
       check('U1: ' + jack + ' options, in order', [...el.options].map((o) => o.value + '=' + o.textContent.trim()).join(' '),
-        'none=None sostenuto=Sostenuto sustain=Sustain ctrl=Ctrl');
+        'none=None sostenuto=Sostenuto sustain=Sustain ctrl=Ctrl perform=Perform');
       check('U2: ' + jack + ' defaults to Sustain', el.value, 'sustain');
     }
     check('U3: the two dropdowns share a row', selEl('expr').closest('div') === selEl('sus').closest('div'), true);
@@ -316,6 +323,135 @@ const SCRIPT = `(async () => {
     check('P4: a take matches live whatever its pedalMode', snapMod.snapshotMatchesLive(snap('sustain')), true);
     audio.audioEnabled = false;
   });
+
+  /* A Composer on the bridge: what HKL sends it is counted, and it says what a
+     Composer would. */
+  const comp = new BroadcastChannel('hkl-composer-bridge');
+  const heard = [];
+  comp.onmessage = (e) => { if (e.data && typeof e.data.type === 'string') heard.push(e.data.type); };
+  const post = async (m) => { comp.postMessage(m); await wait(40); };
+  const restarts = async () => { await wait(40); return heard.filter((t) => t === 'restart-performance').length; };
+
+  /* ── F: Perform ── */
+  await section('F', async () => {
+    quiet(); roles('none', 'perform');
+    const p = prefsMod.loadPrefs();
+    check('F1: the role is saved and live', p.pedalSus + ' ' + pedal.roles.sus, 'perform perform');
+    cc64(127); cc64(0);
+    check('F2: with no Composer connected a press sends nothing', await restarts(), 0);
+    await post({ type: 'composer-hello', version: 1 });
+    heard.length = 0;
+    cc64(127);
+    check('F3a: Sus pressed: one restart-performance', await restarts(), 1);
+    is('F3b: the pedal holds nothing', 0, false, false);
+    cc64(127);
+    check('F3c: the same press repeated by the device is not a second press', await restarts(), 1);
+    cc64(0);
+    check('F3d: the release sends nothing', await restarts(), 1);
+    cc64(127); cc64(0);
+    check('F3e: the next press sends the next one', await restarts(), 2);
+
+    quiet(); roles('perform', 'none'); heard.length = 0;
+    cc4(63);
+    check('F4a: Expr below its halfway point is not a press', await restarts(), 0);
+    cc4(64);
+    check('F4b: Expr crossing it is', await restarts(), 1);
+    cc4(100); cc4(127); cc4(70);
+    check('F4c: moving while down is not another', await restarts(), 1);
+    cc4(10);
+    check('F4d: nor is the release', await restarts(), 1);
+
+    quiet(); roles('perform', 'perform'); heard.length = 0;
+    cc4(127); cc64(127);
+    check('F5: both jacks as Perform: each press sends one', await restarts(), 2);
+    cc4(0); cc64(0);
+
+    quiet(); roles('none', 'sustain'); heard.length = 0;
+    cc64(127);
+    role('sus', 'perform');
+    check('F6a: a role changed to Perform under a held pedal sends nothing', await restarts(), 0);
+    is('F6b: and the damper it was holding lets go', 0, false, false);
+    cc64(0);
+    check('F6c: nor does that pedal coming up', await restarts(), 0);
+    cc64(127);
+    role('sus', 'none'); role('sus', 'perform');
+    check('F6d: one press, whatever the dropdown does after it', await restarts(), 1);
+    cc64(0);
+
+    quiet(); roles('perform', 'perform'); heard.length = 0;
+    cc4(127); cc64(127);
+    await restarts(); heard.length = 0;
+    handler.releaseLumatoneInput();
+    check('F7a: departure with both pedals down sends nothing', await restarts(), 0);
+    check('F7b: and both pedals read as up', pedal.position.expr + ' ' + pedal.position.sus, '0 0');
+    plug(); quiet();
+
+    roles('perform', 'perform');
+    capture.startRecording();
+    cc64(127); cc4(100); cc4(0); cc64(0);
+    const s = capture.stopRecording();
+    check('F8: a Perform pedal records nothing', s.events.length, 0);
+
+    await post({ type: 'composer-bye' });
+    heard.length = 0;
+    cc64(127); cc64(0);
+    check('F9: after the Composer leaves a press sends nothing', await restarts(), 0);
+    quiet();
+  });
+
+  /* ── V: the Composer View on a restart ── */
+  await section('V', async () => {
+    const N = 48;
+    let measures = '';
+    for (let i = 1; i <= N; i++) {
+      measures += '<measure n="' + i + '" xml:id="vm' + i + '"><staff n="1" xml:id="vs' + i + '"><layer n="1">'
+        + '<note xml:id="vn' + i + '" pname="a" oct="4" dur="1"/></layer></staff></measure>';
+    }
+    const mei = '<?xml version="1.0" encoding="UTF-8"?><mei xmlns="http://www.music-encoding.org/ns/mei" meiversion="5.0">'
+      + '<meiHead><fileDesc><titleStmt><title>t</title></titleStmt><pubStmt/></fileDesc></meiHead>'
+      + '<music><body><mdiv><score><scoreDef><staffGrp><staffDef n="1" lines="5" clef.shape="G" clef.line="2" meter.count="4" meter.unit="4"/></staffGrp></scoreDef>'
+      + '<section>' + measures + '</section></score></mdiv></body></music></mei>';
+    const cb = document.getElementById('cbComposerView');
+    if (!cb.checked) { cb.checked = true; cb.dispatchEvent(new Event('change')); }
+    const frame = document.getElementById('composerFrame');
+    await post({ type: 'composer-hello', version: 1 });
+    await post({ type: 'composer-score', mei });
+    for (let i = 0; i < 100 && !frame.querySelector('[id="vn' + N + '"]'); i++) await wait(50);
+    check('V1: the frame shows the score, wider than the view',
+      !!frame.querySelector('[id="vn' + N + '"]') && frame.scrollWidth > frame.clientWidth * 2, true);
+    /* wait until the frame has stopped scrolling */
+    const settled = async () => {
+      let last = -1, same = 0;
+      for (let i = 0; i < 120 && same < 6; i++) {
+        await wait(50);
+        if (frame.scrollLeft === last) same++; else { same = 0; last = frame.scrollLeft; }
+      }
+      return Math.round(frame.scrollLeft);
+    };
+    const bar = (id, edge) => ({ type: 'composer-playback', on: true, bars: [{ voice: 1, meiId: id, edge }] });
+    const late = 'vn' + (N - 8);
+    /* a performance that has reached a late measure, the editing cursor left
+       in the middle of the score */
+    await post(bar('vn1', 'left'));
+    await post(bar(late, 'right'));
+    const mid = await settled();
+    check('V2: the view has followed the bar into the score', mid > frame.clientWidth, true);
+    /* the restart, as Composer sends it: stop (mode off, overlay off, the
+       editing cursor again), then start (overlay on, the bar before the first
+       note, mode on) */
+    await post({ type: 'stop-performance' });
+    await post({ type: 'composer-playback', on: false, bars: [] });
+    await post({ type: 'composer-cursor', meiId: 'vn24', measureIdx: 23, voice: 1,
+      anchor: { xMode: 'elementRight', vMode: 'staff', elementId: 'vn24', staffId: 'vs24', firstContentId: null, firstPlaceholderId: null, measureId: 'vm24' } });
+    await post({ type: 'composer-playback', on: true, bars: [] });
+    await post(bar('vn1', 'left'));
+    await post({ type: 'start-performance' });
+    check('V3: after the restart the view is back at the top of the score', await settled(), 0);
+    await post({ type: 'composer-playback', on: false, bars: [] });
+    await post({ type: 'composer-bye' });
+    cb.checked = false; cb.dispatchEvent(new Event('change'));
+  });
+  comp.close();
 
   /* leave nothing behind */
   try { quiet(); roles('sustain', 'sustain'); } catch (e) { /* reported above */ }
