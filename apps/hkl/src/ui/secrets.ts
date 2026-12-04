@@ -26,6 +26,7 @@ import { setDiscoveryListener, forgetDiscoveries } from '../games/discovery.js';
 import { runningGame, startGame, stopGame, dismissResult, setGameListener, type GameResult } from '../games/mode.js';
 import { DRIVERS } from '../games/drivers.js';
 import { applyToolbarVisibility } from './toolbars.js';
+import { SECRET_GAME_TOOLTIP } from './tooltips.js';
 
 const HIDE_CONFIRM =
   'Hide the Secrets toolbar? The secrets you have found will be locked again until you play their motifs.';
@@ -56,6 +57,7 @@ export function renderSecrets(): void {
       b.classList.toggle('playing', playing?.id === m.game);
       b.dataset.game = m.game;
       b.textContent = m.label;
+      b.title = SECRET_GAME_TOOLTIP;
       b.addEventListener('click', () => toggleGame(m.game));
       return b;
     }));

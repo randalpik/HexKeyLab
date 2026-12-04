@@ -332,10 +332,10 @@ dialog.hkl-dialog button[type=submit]:hover{border-color:#7BFFD4;color:#7BFFD4}
 <button class="push-btn" id="btnResetPrefs">Reset</button>
 <span class="companions">
 <span class="ts-label">Companions:</span>
-<a class="comp-link" href="/composer/" target="_blank" rel="noopener" title="Engrave just-intonation scores from your HKL playing">Composer</a>
-<a class="comp-link" href="/analyzer/" target="_blank" rel="noopener" title="Build instrument samples from audio files or a soundfont URL">Analyzer</a>
-<a class="comp-link" href="/orchestrator/" target="_blank" rel="noopener" title="Sample a physical MIDI instrument into an HKL instrument">Orchestrator</a>
-<a class="comp-link" href="/guide/" target="_blank" rel="noopener" title="How-to guides for HKL and its companion apps">Guide</a>
+<a class="comp-link" id="lnkComposer" href="/composer/" target="_blank" rel="noopener">Composer</a>
+<a class="comp-link" id="lnkAnalyzer" href="/analyzer/" target="_blank" rel="noopener">Analyzer</a>
+<a class="comp-link" id="lnkOrchestrator" href="/orchestrator/" target="_blank" rel="noopener">Orchestrator</a>
+<a class="comp-link" id="lnkGuide" href="/guide/" target="_blank" rel="noopener">Guide</a>
 </span>
 </div>
 <div class="ctrls toolbar-row">
@@ -549,8 +549,8 @@ dialog.hkl-dialog button[type=submit]:hover{border-color:#7BFFD4;color:#7BFFD4}
 <div class="toolbar-group" id="tb-group-composer" style="display:none">
 <div class="luma-vstack">
 <span id="composerConnStatus" class="luma-disconnected">No Composer</span>
-<label title="When a score is loaded, set this layout to the one its first note was entered in. Also follow the score's instruments."><input type="checkbox" id="cbSyncToComposer" autocomplete="off"> Sync automatically</label>
-<button class="push-btn" id="btnSyncLayout" title="Set this layout to the one the note at Composer's cursor was entered in">Sync layout</button>
+<label><input type="checkbox" id="cbSyncToComposer" autocomplete="off"> Sync automatically</label>
+<button class="push-btn" id="btnSyncLayout">Sync layout</button>
 </div>
 </div>
 </div>

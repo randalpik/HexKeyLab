@@ -16,6 +16,7 @@ import { syncLumatoneColors } from '../lumatone/sync.js';
 import { adoptKeyCal, keyCalDeviceGone } from '../lumatone/keycal.js';
 import { buildPingSysEx, isPingReply } from '../lumatone/protocol.js';
 import { trackOnce } from '@hkl/bridge/analytics.js';
+import { LUMA_STATUS_TOOLTIP } from '../ui/tooltips.js';
 import type { KeyId } from '../types.js';
 
 export function syncOutput(): void { syncAudio(); syncPianoOut(); }
@@ -333,7 +334,7 @@ export function requestMidi(handleMidiMessage: MidiMessageHandler): void {
     const statusEl = document.getElementById('lumaStatus');
     if (statusEl) {
       statusEl.style.cursor = 'pointer';
-      statusEl.title = 'Click to re-check Lumatone connection';
+      statusEl.title = LUMA_STATUS_TOOLTIP;
       statusEl.addEventListener('click', function () {
         refreshMidiAccess(handleMidiMessage);
       });

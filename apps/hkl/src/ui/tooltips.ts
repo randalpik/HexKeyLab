@@ -5,90 +5,118 @@
 // init.ts, right after the toolbar selector is wired) and stamps each `title`
 // onto the correct host element.
 //
-// Out of scope (titles set at runtime, intentionally not here): the Lumatone
-// status click-hint (`midi/engine.ts`), per-port piano device `<option>`s
-// (`midi/piano.ts`), and the in-dialog "Send to Composer" button
-// (`ui/recorder.ts`). Those reflect live state and override as needed.
+// House style: every tooltip is exactly one sentence that starts with a verb
+// and ends with a period. It expands on the visible label to say what the
+// control does; it does not list the control's options, name what implements
+// it, or state its requirements. Held keys are "the held notes" and the box
+// below the keyboard is "the analysis panel". Readouts with no interaction
+// (sync progress, recording status, device status, the secrets count) have no
+// tooltip.
+//
+// Two toolbar titles are stamped elsewhere, with their text still here: the
+// Lumatone status badge (`LUMA_STATUS_TOOLTIP`, set in `midi/engine.ts` once
+// the click that it describes is wired) and the Secrets game buttons
+// (`SECRET_GAME_TOOLTIP`, set in `ui/secrets.ts` as each button is made).
+//
+// Out of scope: dialogs and panels (the Import and Export to Composer dialogs,
+// the pedal calibration panel, the Lumatone Calibration panel), and the
+// per-port piano device `<option>`s (`midi/piano.ts`), which carry the port's
+// own name.
 
 /** Tooltip text keyed by element id. */
 export const TOOLTIPS: Record<string, string> = {
   // ── Toolbar selector ────────────────────────────────────────────────
-  tbLayout: 'Show the Layout toolbar: tuning system, note-name / band-seam / pattern display, and lattice rotation & outline.',
-  tbPlayback: 'Show the Playback toolbar: audio engine, instrument, transpose, and the loop-seam diagnostics overlay.',
-  tbAnalysis: 'Show the Analysis toolbar: interval/chord analysis box, coordinate readout, staff-notation inset, and accidental options.',
-  tbRecording: 'Show the Recording toolbar: record/play, .hkr save/load, .mid import/export, and Composer transcription.',
-  tbLumatone: 'Show the Lumatone toolbar: connection & color auto-sync, pedal mode, and pedal/key calibration.',
-  tbPiano: 'Show the Piano toolbar: external MIDI device input/output and the valid-reference-note overlay.',
-  tbSecrets: 'Show the Secrets toolbar: the secrets you have found.',
-  btnResetPrefs: 'Reset all toolbar settings and visibility to defaults',
+  tbLayout: 'Show or hide the Layout toolbar: tuning, mapping and how the keyboard is drawn.',
+  tbPlayback: 'Show or hide the Playback toolbar: sound, instruments and transposition.',
+  tbAnalysis: 'Show or hide the Analysis toolbar: what the panel below the keyboard displays.',
+  tbRecording: 'Show or hide the Recording toolbar: record, play back and export what you play.',
+  tbLumatone: 'Show or hide the Lumatone toolbar: connection, lights, pedals and calibration.',
+  tbPiano: 'Show or hide the Piano toolbar: a MIDI keyboard or synth as input and output.',
+  tbSecrets: 'Show or hide the Secrets toolbar: the secrets you have found.',
+  btnResetPrefs: 'Return every setting to its default.',
+
+  // ── Companion apps ──────────────────────────────────────────────────
+  lnkComposer: 'Engrave just-intonation scores from your HKL playing.',
+  lnkAnalyzer: 'Build instrument samples from audio files or a soundfont URL.',
+  lnkOrchestrator: 'Sample a physical MIDI instrument into an HKL instrument.',
+  lnkGuide: 'How-to guides for HKL and its companion apps.',
 
   // ── Secrets ─────────────────────────────────────────────────────────
   btnHideSecrets: 'Hide the Secrets toolbar and forget the secrets you have found, until a motif is played again.',
 
   // ── Layout ──────────────────────────────────────────────────────────
-  selTuning: 'Active tuning system: sets the just-intonation interpretation of every key.',
-  cbNotes: 'Draw note names on each key.',
-  cbBanded: 'Banded layout: octave bands along the q-axis, with seams between them. Off: no bands — every seam takes one of the tuning\'s own steps, each band is respelled twelve fifths from its neighbor, and the reference note sits at the center.',
-  cbBands: 'Draw the octave-band seams (banded layout only).',
-  cbExtend: 'Extend the repeating key pattern beyond the physical outline to fill the canvas.',
-  selRotation: 'Lattice orientation: Vertical Freq (pitch rises straight up), Lumatone (physical board tilt), or Piano.',
-  selAlignment: 'How the Lumatone and QWERTY layouts sit on the lattice: Vertical (fifths up the diagonal), or turned 60° — Left (fifths up the other diagonal) or Right (fifths along the key rows). Changes which notes the keys play.',
-  selOutline: 'Which key outline to overlay on the lattice: Lumatone, QWERTY, Piano, or none.',
-  selHexSize: 'Hex size: rescale the whole lattice — keys, labels, and outlines — to Small, Medium, or Large.',
+  selTuning: 'Choose the tuning system, which sets the pitch of every key.',
+  selMapping: 'Choose where the notes sit on the keys.',
+  selHexSize: 'Set the size of the keys on screen.',
+  cbNotes: 'Draw each key’s note name.',
+  cbBanded: 'Divide the keyboard into octave bands separated by seams.',
+  cbBands: 'Draw the seams between octave bands.',
+  cbExtend: 'Color the keys outside the outline too.',
+  selOutline: 'Choose which instrument’s key footprint is outlined on the lattice.',
+  selRotation: 'Choose how the lattice is turned on screen, without changing any notes.',
+  selAlignment: 'Choose how the Lumatone and QWERTY keys sit on the lattice, which changes the note each key plays.',
 
   // ── Playback ────────────────────────────────────────────────────────
-  cbAudio: 'Enable the built-in audio engine (sample / oscillator playback at true JI tuning).',
-  waveform: 'Instrument / waveform for the audio engine: sampled instruments and synthesized waveforms, plus any imported .hki bundles.',
-  btnHkiManage: 'Import and manage instruments',
-  btnClear: 'Clear the current selection and release any held notes.',
-  cbShowDiag: 'Loop-seam diagnostics overlay: visualizes master-output RMS, seam crossfades, and per-key input traces (requires Audio enabled)',
+  waveform: 'Choose the instrument that plays the notes.',
+  cbAudio: 'Turn HKL’s sound on or off.',
+  cbShowDiag: 'Show a developer view of the output level and sample-loop seams.',
+  btnHkiManage: 'Import and manage your own instruments.',
+  btnClear: 'Turn off every key and silence every sounding note.',
 
   // ── Analysis ────────────────────────────────────────────────────────
-  cbAnalysis: 'Show the interval/chord analysis box (comma-decomposition names and JI ratios for the held notes).',
-  cbCoords: 'Show each key’s (q, r) lattice coordinates.',
-  cbFactors: 'Show every interval ratio in prime-factored form (e.g. 5:2² instead of 5:4).',
-  cbStaff: 'Show the currently-held notes as a chord on a grand staff (Verovio), inset at the bottom-right. HEJI accidentals follow the HEJI toggle.',
-  cbStaffDark: 'Render the staff-notation inset dark: dark background, light staff lines and accidentals, and noteheads in the bright on-screen lattice colors. Distinct from Composer’s theme.',
-  cbComposerView: 'Replace the analysis/staff area with a read-only, scrollable frame mirroring the current HKL Composer score (the cursor instrument’s part), auto-scrolling to follow the Composer cursor and playback. Requires HKL Composer open in another tab.',
-  cbShortIvl: 'Use compact (short) interval names in the analysis box.',
-  cbHeji: 'Decorate note labels with Helmholtz-Ellis JI comma arrows / septimal hooks (auto-enabled in Schismatic mode)',
+  cbAnalysis: 'Name the held notes, their chord and the intervals between them in the panel below the keyboard.',
+  cbCoords: 'Show each held note’s lattice coordinates in the analysis panel.',
+  cbFactors: 'Write ratios as prime factors in the analysis panel (5:2² for 5:4).',
+  cbShortIvl: 'Abbreviate interval names in the analysis panel (M3 for major 3rd).',
+  cbStaff: 'Show the held notes on a grand staff in the corner.',
+  cbStaffDark: 'Draw the staff notation and the Composer view light on dark.',
+  cbComposerView: 'Replace the analysis panel with a read-only view of the score open in Composer.',
+  cbHeji: 'Spell note names exactly, with Helmholtz-Ellis comma arrows and septimal accidentals.',
 
   // ── Recording ───────────────────────────────────────────────────────
-  btnRecord: 'Start/stop recording',
-  btnPlay: 'Play current recording',
-  btnSaveHkr: 'Save the current recording as .hkr (HexKeyLab native format)',
-  btnLoadHkr: 'Load a .hkr recording',
-  btnExportMidi: 'Export the current recording as a .mid file (MPE)',
-  btnImportMidi: 'Import a .mid file (requires matching .hkr loaded for layout snapshot)',
-  btnExportComposer: 'Transcribe the current recording to a .hkc score; download it or send it straight to Composer',
-  cbCaptureAudio: 'Download a .wav of the engine output alongside each .hkr record or playback (44.1kHz / 16-bit stereo PCM)',
+  btnRecord: 'Start or stop recording what you play.',
+  btnPlay: 'Play or stop the current recording.',
+  btnSaveHkr: 'Save the recording as an .hkr file, HKL’s own format.',
+  btnLoadHkr: 'Load an .hkr recording.',
+  btnExportMidi: 'Export the recording as an MPE .mid file for a DAW.',
+  btnImportMidi: 'Import an edited .mid back onto the keys of the loaded .hkr recording.',
+  btnExportComposer: 'Transcribe the recording into a Composer score.',
+  cbCaptureAudio: 'Also save the sound of each recording or playback as a .wav file.',
 
   // ── Lumatone ────────────────────────────────────────────────────────
-  cbAutoSync: 'Automatically push key colors to the connected Lumatone whenever the layout changes.',
-  cbLumaKeyEffects: 'Show on the Lumatone what the screen does to its keys: the key under the mouse pointer lightens, and while Ctrl is held the keys that cannot be the reference dim (needs Auto-sync and Lumatone firmware 1.5.0 or later).',
-  pedalExpr: 'What the pedal in the Lumatone\'s expression jack does.',
-  pedalSus: 'What the pedal in the Lumatone\'s sustain jack does.',
-  btnCalibPedal: 'Calibrate the expression pedal jack.',
-  cbCalibrateKeys: 'Per-board key calibration overlay (Shift+\\ also toggles)',
+  cbAutoSync: 'Set up the Lumatone’s keys and keep its lights matching the screen.',
+  pedalExpr: 'What the pedal in the Lumatone’s expression jack does.',
+  pedalSus: 'What the pedal in the Lumatone’s sustain jack does.',
+  cbLumaKeyEffects: 'Mirror the screen’s key highlighting and dimming on the Lumatone’s lights.',
+  cbCalibrateKeys: 'Open the panel that sets how the Lumatone’s key presses become loudness (Shift+\\).',
+  btnCalibPedal: 'Learn the travel of the pedal in the expression jack.',
 
   // ── Piano ───────────────────────────────────────────────────────────
-  selPianoDevice: 'External MIDI device for piano-keyboard input / output.',
-  cbPianoEnabled: 'Enable 12-TET piano-keyboard MIDI input. Notes are resolved to lattice cells via Tenney Height against the current reference note (broadcast by HKL Composer when connected; A3 otherwise).',
-  cbPianoOutput: 'Mirror HKL playback to the selected device’s audio engine, tuned to true just intonation via per-channel RPN fine-tuning (one voice per MIDI channel). Independent of the Audio toggle. Needs a synth set to receive on all MIDI channels.',
-  cbValidRefBounds: 'Show a dotted outline marking the region where you can Ctrl+click to set a new reference note: the piano range, A0–C8.',
+  selPianoDevice: 'Choose the MIDI keyboard or synth to play from and to.',
+  cbPianoEnabled: 'Play HKL from the MIDI keyboard, each note at its simplest just ratio to the reference note.',
+  cbPianoOutput: 'Play HKL’s notes on the selected synth at their exact pitches.',
+  cbValidRefBounds: 'Outline the keys that can be the reference note.',
 
   // ── Composer (hidden group, shown when Composer connects) ────────────
-  cbSyncToComposer: 'When on, HKL aggressively applies any layout requirement broadcast by Composer (tuning mode + ref note). When off, mismatches trigger a prompt at playback start.',
+  cbSyncToComposer: 'Take the layout of a score’s first note when it loads, and follow the score’s instruments.',
+  btnSyncLayout: 'Take the layout of the note at Composer’s cursor.',
 };
 
 /** Transpose axes have no element ids — keyed by their `.tpal` axis label. */
 export const TRANSPOSE_TOOLTIPS: Record<string, string> = {
-  P5: 'Transpose the selection by a perfect fifth, up or down.',
-  M3: 'Transpose the selection by a major third, up or down.',
-  m3: 'Transpose the selection by a minor third, up or down.',
-  P8: 'Transpose the selection by an octave, up or down.',
-  SC: 'Transpose the selection by a syntonic comma, up or down.',
+  P5: 'Move the held notes up or down a perfect fifth.',
+  M3: 'Move the held notes up or down a major third.',
+  m3: 'Move the held notes up or down a minor third.',
+  P8: 'Move the held notes up or down an octave.',
+  SC: 'Move the held notes to the keys a syntonic comma up or down.',
 };
+
+/** The Lumatone status badge. Stamped in `midi/engine.ts` together with the
+ *  click handler it describes, which exists only once MIDI access is granted. */
+export const LUMA_STATUS_TOOLTIP = 'Click to check the Lumatone connection again.';
+
+/** Every Secrets game button. Stamped in `ui/secrets.ts`, which makes them. */
+export const SECRET_GAME_TOOLTIP = 'Start or stop this game.';
 
 /* Resolve the element a tooltip should sit on so hovering the visible label
    (not just the tiny checkbox/select box) surfaces it: prefer an enclosing
