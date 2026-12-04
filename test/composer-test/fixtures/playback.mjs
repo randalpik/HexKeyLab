@@ -375,6 +375,38 @@ export const FIXTURES = {
     `,
     setupKeys: [' '],
   },
+  /* HKL refuses a play-score it cannot sound (its audio context is not running,
+     or its Audio is off): it answers playback-finished with a reason and plays
+     nothing. Composer must leave playback mode and say why, as an error, never
+     "Playback finished." (2026-12-03: before, HKL ran the score over silence and
+     Composer's bars moved). Asserted in ASSERTIONS.playback_refused_reports_why. */
+  playback_refused_reports_why: {
+    setup: `
+      window.__bridgeMock.sendHklHello();
+      m.setCursor(0, 1);
+      const note = [__key({ q: 0, r: 0, pname: 'a', accid: '', oct: 3, midi: 57, colorHex: '#888888', velocity: 80 })];
+      m.insertChordAtCursor({ notes: note, duration: '4', dots: 0 });
+      m.insertChordAtCursor({ notes: note, duration: '4', dots: 0 });
+      m.setCursor(0, 1);
+      window.__bridgeMock.reset();
+    `,
+    setupKeys: [' '],
+  },
+  /* A refusal that arrives after Composer stopped the playback itself is the
+     answer to a request Composer already ended: it is swallowed like any stop
+     ack and the status stays the stop's. Space, Space, then the refusal.
+     Asserted in ASSERTIONS.playback_refusal_after_stop_is_swallowed. */
+  playback_refusal_after_stop_is_swallowed: {
+    setup: `
+      window.__bridgeMock.sendHklHello();
+      m.setCursor(0, 1);
+      const note = [__key({ q: 0, r: 0, pname: 'a', accid: '', oct: 3, midi: 57, colorHex: '#888888', velocity: 80 })];
+      m.insertChordAtCursor({ notes: note, duration: '4', dots: 0 });
+      m.setCursor(0, 1);
+      window.__bridgeMock.reset();
+    `,
+    setupKeys: [' ', ' '],
+  },
   /* A voice whose content ends before the score does must have its per-voice
      playback bar cleared (playback-position with meiId=null + that voice),
      not leave it orphaned. Two-voice score; the assertion shows both bars,
@@ -792,6 +824,50 @@ export const ASSERTIONS = {
         const cap = window.__bridgeMock.captured();
         const cur = cap.find((m) => m.type === 'composer-cursor');
         if (!cur) return { ok: false, detail: 'no composer-cursor after playback-finished; captured=' + JSON.stringify(cap.map((c) => c.type)) };
+        return { ok: true };
+      })()` },
+  ],
+  playback_refused_reports_why: [
+    { name: 'a refused play-score ends playback mode and the status says why, as an error',
+      expr: `(async () => {
+        const frames = async () => { for (let i = 0; i < 4; i++) { await new Promise((r) => requestAnimationFrame(() => r(true))); await Promise.resolve(); } };
+        const status = document.getElementById('composerStatus');
+        const btn = document.getElementById('btnPlay');
+        const c = window.__hkl_composer.cursor;
+        const cases = [['audio-suspended', 'click in the HKL tab'], ['audio-off', 'Audio is off in HKL']];
+        for (let i = 0; i < cases.length; i++) {
+          const [reason, says] = cases[i];
+          await frames();
+          if (i > 0) { btn.click(); await frames(); }
+          if (!btn.classList.contains('playing')) return { ok: false, detail: reason + ': playback did not start' };
+          const sent = window.__bridgeMock.captured().filter((m) => m.type === 'play-score').length;
+          if (sent !== 1) return { ok: false, detail: reason + ': expected one play-score, got ' + sent };
+          window.__bridgeMock.reset();
+          window.__bridgeMock.sendPlaybackFinished(reason);
+          await frames();
+          if (btn.classList.contains('playing')) return { ok: false, detail: reason + ': still in playback mode' };
+          if (c.getPlaybackPositions().size !== 0) return { ok: false, detail: reason + ': playback bars left behind' };
+          if (!status.textContent.includes(says)) return { ok: false, detail: reason + ': status is "' + status.textContent + '"' };
+          if (!status.classList.contains('status-error')) return { ok: false, detail: reason + ': status is not an error: ' + status.className };
+          const again = window.__bridgeMock.captured().filter((m) => m.type === 'play-score' || m.type === 'stop-playback');
+          if (again.length) return { ok: false, detail: reason + ': Composer sent ' + again.map((m) => m.type).join(',') + ' after the refusal' };
+        }
+        return { ok: true };
+      })()` },
+  ],
+  playback_refusal_after_stop_is_swallowed: [
+    { name: 'a refusal after a stop changes nothing: the status stays the stop\'s',
+      expr: `(async () => {
+        const frames = async () => { for (let i = 0; i < 4; i++) { await new Promise((r) => requestAnimationFrame(() => r(true))); await Promise.resolve(); } };
+        await frames();
+        const status = document.getElementById('composerStatus');
+        const btn = document.getElementById('btnPlay');
+        if (btn.classList.contains('playing')) return { ok: false, detail: 'the second Space did not stop playback' };
+        const before = status.textContent;
+        window.__bridgeMock.sendPlaybackFinished('audio-suspended');
+        await frames();
+        if (status.textContent !== before) return { ok: false, detail: 'status changed to "' + status.textContent + '"' };
+        if (status.classList.contains('status-error')) return { ok: false, detail: 'status became an error' };
         return { ok: true };
       })()` },
   ],

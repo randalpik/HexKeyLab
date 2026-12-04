@@ -11,7 +11,7 @@
 //   7. Re-render + update cursor on any model change.
 
 import { createComposerBridge, PROTOCOL_VERSION } from '@hkl/bridge/channel.js';
-import type { HklEvent, ResolvedNote } from '@hkl/bridge/protocol.js';
+import type { HklEvent, PlaybackRefusal, ResolvedNote } from '@hkl/bridge/protocol.js';
 import { resetAnalytics } from '@hkl/bridge/analytics.js';
 import { isLayoutState, type LayoutState } from '@hkl/shared/layout-state.js';
 import { layoutStateOfNote } from '@hkl/notation/layout-table.js';
@@ -74,6 +74,14 @@ let lastPlaybackHeadId: string | null = null;
  * incorrectly stops Composer's UI mid-playback. Real natural-end acks
  * have counter == 0 and finalize as usual. */
 let pendingStopAcks = 0;
+/* What the status bar says when HKL refuses a play-score: it could not have
+ * sounded it, so it played nothing and says why (`playback-finished.refused`).
+ * HKL decides that when the score arrives; Composer keeps no copy of HKL's audio
+ * state and asks nothing before it sends. */
+const REFUSAL_STATUS: Record<PlaybackRefusal, string> = {
+  'audio-off': 'Audio is off in HKL: turn it on there, then play again.',
+  'audio-suspended': 'HKL has not started its audio: click in the HKL tab, then play again.',
+};
 const SCROLL_PAD = 24;
 
 /* Visibility-checked on every call: cheap (one getBoundingClientRect +
@@ -338,7 +346,8 @@ bridge.on((msg: HklEvent) => {
         pendingStopAcks--;
         break;
       }
-      finalizePlaybackEnd('Playback finished.');
+      if (msg.refused) finalizePlaybackEnd(REFUSAL_STATUS[msg.refused] ?? 'HKL did not play the score.', 'error');
+      else finalizePlaybackEnd('Playback finished.');
       break;
     case 'import-score': {
       /* A transcription is a whole score → replace, not merge. Confirm first
@@ -1268,17 +1277,17 @@ function stopPlaybackAtHead(): void {
   finalizePlaybackEnd('Playback stopped at playhead.');
 }
 
-function finalizePlaybackEnd(statusMsg: string): void {
+function finalizePlaybackEnd(statusMsg: string, kind: StatusKind = 'info'): void {
   if (!isPlaying) return;
   isPlaying = false;
-  restoreEditingTransport(statusMsg);
+  restoreEditingTransport(statusMsg, kind);
 }
 
 /** Shared transport teardown for both clock playback and performance mode:
  *  drop the per-voice bars, restore the editing cursor to its pre-playback
  *  snapshot, resync HKL's frame, and refresh UI. The caller has already cleared
  *  its own active flag (isPlaying / performanceActive). */
-function restoreEditingTransport(statusMsg: string): void {
+function restoreEditingTransport(statusMsg: string, kind: StatusKind = 'info'): void {
   cursor.setPlaybackMode(false);
   /* Restore the editing cursor's pre-playback voice + position. */
   model.setVoice(preplaybackVoice);
@@ -1298,8 +1307,9 @@ function restoreEditingTransport(statusMsg: string): void {
   refreshPlayButton();
   refreshPerformButton();
   maybeScrollMeasureIntoView(visualCursorMeasure());
-  /* Transport end is not a model edit — info, not action. */
-  setStatus(statusMsg, 'info');
+  /* Transport end is not a model edit — info, not action; an error when HKL
+     refused the playback. */
+  setStatus(statusMsg, kind);
 }
 
 function refreshPerformButton(): void {

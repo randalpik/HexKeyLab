@@ -93,6 +93,10 @@ const SCRIPT = `(async () => {
   audio.activeWaveform = 'sine';
   audio.audioEnabled = true;
   audioEng.initAudio();
+  /* HKL refuses a play-score while its audio context is not running
+     (bridge/hkl-side.ts playbackRefusal); the driver granted the user gesture. */
+  await audio.audioCtx.resume();
+  check('the audio context runs (the driver granted a user gesture)', audio.audioCtx.state, 'running');
 
   const a0q = view.kbAnchorQ, a0r = view.kbAnchorR;
   const setAnchor = (q, r) => { view.kbAnchorQ = q; view.kbAnchorR = r; };
@@ -232,6 +236,8 @@ await cdp.send('Page.navigate', { url: URL });
 await loaded;
 await sleep(2500);
 
+/* a user gesture, so the page's audio context may run (muted: lib/chromium.mjs) */
+await cdp.send('Runtime.evaluate', { expression: '0', userGesture: true });
 const out = await cdp.evalJSON(SCRIPT);
 
 /* M: v3 prefs (per-key gains and statistics keyed by the lattice cell a key

@@ -131,6 +131,12 @@ export interface PedalEvent {
   instrumentName?: string;
 }
 
+/** Why HKL did not play a `play-score` (`playback-finished.refused`): HKL could
+ *  not have sounded it. `audio-off`: its Audio switch is off and no external
+ *  synth stands in. `audio-suspended`: its audio context is not running (a
+ *  browser holds a page's audio until the page is clicked or typed in). */
+export type PlaybackRefusal = 'audio-off' | 'audio-suspended';
+
 /* ── HKL → Composer ───────────────────────────────────────────────────────── */
 
 export type HklEvent =
@@ -158,8 +164,11 @@ export type HklEvent =
    *  last note's written end so a voice that stops before the score ends
    *  doesn't leave an orphaned bar stuck for the rest of playback. */
   | { type: 'playback-position'; meiId: string | null; voice?: number; timeMs: number }
-  /** Playback queue exhausted. */
-  | { type: 'playback-finished' }
+  /** Playback queue exhausted; also the answer to `stop-playback`. With `refused`,
+   *  the `play-score` was not played at all: nothing was scheduled and no
+   *  `playback-position` was sent, because HKL could not sound it. HKL decides
+   *  that when the score arrives; Composer keeps no copy of HKL's audio state. */
+  | { type: 'playback-finished'; refused?: PlaybackRefusal }
   /** The Sync layout button was pressed in HKL: asks Composer for the layout
    *  state of the note nearest its cursor. Composer answers with `score-layout`
    *  (reason 'sync'). */

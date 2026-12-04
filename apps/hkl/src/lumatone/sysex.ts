@@ -60,14 +60,13 @@ function finish(ok: boolean): void {
 /* Color messages are superseded by a newer sync; anything else (setup, control
    queries, calibration) must still go out when the queue is replaced. */
 function isColorMessage(m: SysexMessage): boolean {
-  return m.keyIdx !== undefined || m.frameColors !== undefined;
+  return m.frameColors !== undefined;
 }
 
-/* Device-state bookkeeping for a color message the device has taken. */
+/* Device-state bookkeeping for a color frame the device has taken. */
 function applyColors(m: SysexMessage): void {
   if (!lumatone.deviceColors) return;
   if (m.frameColors) lumatone.deviceColors = m.frameColors.slice();
-  else if (m.keyIdx !== undefined) lumatone.deviceColors[m.keyIdx] = m.color ?? null;
 }
 
 /* Recent whole-keyboard frame timings (diagnostic; lumaprobe.frames()). */
@@ -169,16 +168,14 @@ export const sysex: SysexQueueModule = {
     if (pushInProgress) finish(false);
   },
 
-  /* The device's state was reloaded while a color message awaited its ACK (a
+  /* The device's state was reloaded while a color frame awaited its ACK (a
      preset switch; lumatone/sync.ts resyncLumatoneDevice). Whether the device
-     still shows that color depends on which side of the reload it arrived, so
+     still shows those colors depends on which side of the reload it arrived, so
      its ACK records nothing and no sync predicts from it. The message itself
      completes as usual. */
   voidInFlight(): void {
     if (!waiting) return;
     waiting.frameColors = undefined;
-    waiting.keyIdx = undefined;
-    waiting.color = undefined;
   },
 
   /* Route an incoming F0… SysEx response to the in-flight message.
@@ -220,10 +217,12 @@ export const sysex: SysexQueueModule = {
     }
   },
 
-  /* Silent firmware revision query at connect time. Logs the result, keeps it in
-     lumatone.firmware (it decides per-key vs frame color sync), then calls onKnown.
-     An answer that carries no version goes to onRefused with its status byte: STATE
-     means the device is in a calibration mode (lumatone/keycal.ts adopts it). */
+  /* Silent firmware revision query at connect time. It is asked for what a refusal
+     tells: an answer that carries no version goes to onRefused with its status byte,
+     and STATE means the device is in a calibration mode (lumatone/keycal.ts adopts
+     it). A version is logged, kept in lumatone.firmware for the record, and passed
+     on through onKnown; nothing HKL sends depends on it, so a query that is never
+     answered (the queue's timeout moves on) changes nothing. */
   queryFirmware(onKnown?: () => void, onRefused?: (status: number) => void): void {
     if (!midi.midiOut) return;
     const msg = buildRequestSysEx(SYSEX_CMD_GET_FIRMWARE_REVISION);

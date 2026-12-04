@@ -132,13 +132,9 @@ export type SysexStatusValue = (typeof SysexStatus)[keyof typeof SysexStatus];
  *  uses these to update lumatone.deviceColors on ACK and to dispatch firmware-
  *  revision callbacks). */
 export interface SysexMessage extends Uint8Array {
-  /** baseKeys index 0-279, set by buildColorSysEx for ACK-routed device-state updates. */
-  keyIdx?: number;
-  /** Hex color "#RRGGBB" matching the keyIdx — same source. */
-  color?: string;
   /** One-shot response handler invoked when this message's ACK/NACK arrives. */
   onResponse?: (data: Uint8Array) => void;
-  /** Whole-keyboard 55h frame (firmware >= 1.5.0): the 280 colors it sets, in baseKeys
+  /** Whole-keyboard 55h frame: the 280 colors it sets, in baseKeys
    *  order; applied to deviceColors on the frame's (deferred) ACK. */
   frameColors?: string[];
   /** performance.now() of the state change that produced this frame, and which kind. */
@@ -249,8 +245,9 @@ export interface SysexQueueModule {
   voidInFlight(): void;
   /** Route an incoming F0… SysEx response to the in-flight message. */
   handleResponse(data: Uint8Array): void;
-  /** Connect-time firmware query; stores lumatone.firmware, then calls onKnown. Any
-   *  other answer (NACK, or STATE from a device in a calibration mode) goes to onRefused. */
+  /** Connect-time firmware query; stores lumatone.firmware (informational), then calls
+   *  onKnown. Any other answer (NACK, or STATE from a device in a calibration mode) goes
+   *  to onRefused; no answer at all calls neither. */
   queryFirmware(onKnown?: () => void, onRefused?: (status: number) => void): void;
   /** Recent whole-keyboard frame timings in ms (send to ACK, cause to ACK), newest last. */
   frameTimings(): ReadonlyArray<{ rtt: number; sinceCause: number; cause: 'hover' | 'sync' | 'slide' }>;

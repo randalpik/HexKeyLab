@@ -13,7 +13,6 @@ import type { SysexMessage } from '../types.js';
 export const SYSEX_MANU = [0x00, 0x21, 0x50] as const;
 
 export const SYSEX_CMD_CHANGE_KEY_NOTE = 0x00;
-export const SYSEX_CMD_SET_COLOR = 0x01;
 export const SYSEX_CMD_SET_LIGHT_ON_KEYSTROKES = 0x07;
 export const SYSEX_CMD_SET_AFTERTOUCH_FLAG = 0x0E;
 export const SYSEX_CMD_GET_FIRMWARE_REVISION = 0x31;
@@ -22,22 +21,14 @@ export const SYSEX_CMD_GET_FIRMWARE_REVISION = 0x31;
    never touches the PICs or key state — and echoes the 4 data bytes back:
    F0 00 21 50 00 33 01 <d1 d2 d3 d4> F7. Used as the liveness heartbeat. */
 export const SYSEX_CMD_PING = 0x33;
-/* Firmware 1.5.0 whole-keyboard color frame (SetOctaveColours): board 0 + 280 keys
+/* Whole-keyboard color frame (SetOctaveColours, firmware 1.5.0): board 0 + 280 keys
    × 7-bit R, G, B, boards 1→5 then keys 0→55; 847 bytes, length checked exactly.
    The firmware stores each value << 1 and defers the ACK until every responding
    board's PIC has the colors. A frame sent before that ACK replaces the pending
-   one and swallows its ACK, so keep exactly one frame in flight. */
+   one and swallows its ACK, so keep exactly one frame in flight. It is the only
+   way HKL sets colors: HKL requires firmware 1.5.0 and never asks which version
+   it is talking to before using it (docs/decisions.md, 2026-12-03). */
 export const SYSEX_CMD_SET_OCTAVE_COLORS = 0x55;
-export const FRAME_FIRMWARE = [1, 5, 0] as const;
-
-/* True when [major, minor, revision] is at least `min`. */
-export function firmwareAtLeast(v: readonly number[] | null, min: readonly number[]): boolean {
-  if (!v) return false;
-  for (let i = 0; i < min.length; i++) {
-    if ((v[i] ?? 0) !== min[i]) return (v[i] ?? 0) > min[i];
-  }
-  return true;
-}
 
 /* v0.9 pedal calibration commands (Terpstra firmware reference) */
 export const SYSEX_CMD_SET_FOOT_CONTROLLER_SENSITIVITY = 0x03;
@@ -116,16 +107,15 @@ export function parseBoardThresholds(data: Uint8Array): BoardThresholds | null {
    presses. 24h starts key calibration and 0Fh aftertouch calibration, both
    F0 00 21 50 00 <cmd> 00 00 00 00 F7 (board byte 0 only; buildRequestSysEx).
    While either runs, the firmware answers every other command with STATE.
-   Firmware 1.5.0 adds 52h to end it from software:
+   52h (firmware 1.5.0) ends it from software:
    F0 00 21 50 <board> 52 <value> 00 00 00 F7 (buildToggleSysEx) — board 0 = all
    boards; value 1 confirms (the learned thresholds replace the stored per-key
    ones), 0 cancels (nothing is saved); NACK when no calibration is running.
-   Older firmware ends a calibration only on a board's own macro buttons, so a
-   start is never sent there (lumatone/keycal.ts; lessons.md). */
+   Firmware before 1.5.0 has no 52h and ends a calibration only on a board's own
+   macro buttons; HKL does not check for it (lumatone/keycal.ts; lessons.md). */
 export const SYSEX_CMD_CALIBRATE_AFTERTOUCH = 0x0F;
 export const SYSEX_CMD_CALIBRATE_KEYS = 0x24;
 export const SYSEX_CMD_CONFIRM_CALIBRATION = 0x52;
-export const CONFIRM_CALIBRATION_FIRMWARE = [1, 5, 0] as const;
 
 export const SYSEX_NACK = 0x00;
 export const SYSEX_ACK = 0x01;
@@ -185,25 +175,6 @@ export function buildFrameSysEx(colors: readonly string[]): SysexMessage {
   }
   msg[846] = 0xF7;
   msg.frameColors = colors.slice();
-  return msg;
-}
-
-export function buildColorSysEx(board: number, keyIdx: number, hexCol: string, deviceIdx: number): SysexMessage {
-  /* hexCol is '#RRGGBB'. deviceIdx is the 0-279 baseKeys index for ACK routing. */
-  const r = parseInt(hexCol.slice(1, 3), 16);
-  const g = parseInt(hexCol.slice(3, 5), 16);
-  const b = parseInt(hexCol.slice(5, 7), 16);
-  const msg = new Uint8Array([
-    0xF0,
-    SYSEX_MANU[0], SYSEX_MANU[1], SYSEX_MANU[2],
-    board, SYSEX_CMD_SET_COLOR, keyIdx,
-    (r >> 4) & 0xF, r & 0xF,
-    (g >> 4) & 0xF, g & 0xF,
-    (b >> 4) & 0xF, b & 0xF,
-    0xF7,
-  ]) as SysexMessage;
-  msg.keyIdx = deviceIdx;
-  msg.color = hexCol;
   return msg;
 }
 

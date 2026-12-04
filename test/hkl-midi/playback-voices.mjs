@@ -35,6 +35,13 @@
 //   F   a slur glide: one voice, re-filed under the new pitch, light handed on
 //   G   the same pitch twice in a row: one voice, the light released once both ended
 //   H   stop-playback mid-note
+//   R   (runs first) a play-score HKL cannot sound is refused with the reason
+//       and nothing runs: the audio context suspended (the page has had no user
+//       gesture, as a freshly opened HKL tab), Audio off; a stop after a
+//       refusal; Piano output on, which runs the score. The driver then grants the
+//       page a user gesture, and every other section sounds on a running context
+//   L   a score waits for the active instrument's load in flight, and starts no
+//       second load
 
 import { launchChromium, newTabWsUrl } from '../composer-test/lib/chromium.mjs';
 import { CDP } from '../composer-test/lib/cdp.mjs';
@@ -68,7 +75,7 @@ const SCRIPT = `(async () => {
   const heldUrl = await depUrl(handlerUrl, '/src/input/held.ts');
   const hklSideUrl = await depUrl(refUrl, '/src/bridge/hkl-side.ts');
   const audioEngUrl = await depUrl(heldUrl, '/src/audio/engine.ts');
-  const [controls, held, audioEng, selMod, audioMod, tuningMod, refState, freqMod, typesMod, heartbeat, rec] =
+  const [controls, held, audioEng, selMod, audioMod, tuningMod, refState, freqMod, typesMod, heartbeat, rec, pianoOut, samplesMod] =
     await Promise.all([
       import(controlsUrl), import(heldUrl), import(audioEngUrl),
       depUrl(heldUrl, '/src/state/selection.ts').then((u) => import(u)),
@@ -80,6 +87,8 @@ const SCRIPT = `(async () => {
       depUrl(handlerUrl, '/src/midi/heartbeat.ts').then((u) => import(u)),
       /* absent until HKL plays by pitch: the checks that need it then fail */
       pkgUrl(hklSideUrl, '/packages/shared/src/record.ts').then((u) => import(u)).catch(() => null),
+      depUrl(hklSideUrl, '/src/midi/piano-out.ts').then((u) => import(u)),
+      depUrl(audioEngUrl, '/src/audio/samples.ts').then((u) => import(u)),
     ]);
   const { selection } = selMod, { audio } = audioMod, { tuning } = tuningMod, { keyFreq } = freqMod;
 
@@ -111,8 +120,12 @@ const SCRIPT = `(async () => {
 
   /* the bridge, as Composer */
   const bridgeCh = new BroadcastChannel('hkl-composer-bridge');
-  let finished = 0;
-  bridgeCh.addEventListener('message', (e) => { if (e.data?.type === 'playback-finished') finished++; });
+  let finished = 0, positions = 0, lastFinished = null;
+  bridgeCh.addEventListener('message', (e) => {
+    if (e.data?.type === 'playback-finished') { finished++; lastFinished = e.data; }
+    if (e.data?.type === 'playback-position') positions++;
+  });
+  const refusedWith = () => (lastFinished && lastFinished.refused) || 'none';
   const play = (events, pedalEvents = []) => {
     bridgeCh.postMessage({ type: 'play-score', events, pedalEvents });
   };
@@ -137,6 +150,50 @@ const SCRIPT = `(async () => {
   /* Ptolemaic, Euler: cell (1, 0) is 5/4 above A3, cell (0, 1) is 3/2 */
   const K = '1,0', K_PITCH = '-2,0,1,0', K_VOICE = '~' + K_PITCH, K_HZ = 275;
   const FIFTH_VOICE = '~-1,1,0,0';
+
+  /* ── R: a play-score HKL cannot sound is refused (bridge/hkl-side.ts playbackRefusal) ──
+     Runs first: the page has had no user gesture, so its audio context is
+     suspended, which is the state of a freshly opened HKL tab. */
+  await reset();
+  check('R1: with no user gesture the audio context is suspended', audio.audioCtx.state, 'suspended');
+  { const f = finished, p = positions;
+    play([{ atMs: 0, durationMs: 300, notes: [P(1, 0)] }]);
+    await until(() => finished > f, 2000);
+    check('R2: the score is refused, with the reason', refusedWith(), 'audio-suspended');
+    await wait(150);
+    check('R3: exactly one answer', finished - f, 1);
+    check('R4: no playback-position was sent', positions - p, 0);
+    check('R5: no voice was started', voices(), '');
+    check('R6: no key was lit', lit(), ''); }
+  { const f = finished, p = positions;
+    audio.audioEnabled = false;
+    play([{ atMs: 0, durationMs: 300, notes: [P(1, 0)] }]);
+    await until(() => finished > f, 2000);
+    check('R7: with Audio off the reason is audio-off', refusedWith(), 'audio-off');
+    await wait(100);
+    check('R8: and nothing ran', (positions - p) + '|' + voices() + '|' + lit(), '0||');
+    audio.audioEnabled = true; }
+  { /* a stop sent behind a score that is refused: each is answered once, in order,
+       which is what Composer's count of its own stops relies on */
+    const f = finished;
+    play([{ atMs: 0, durationMs: 300, notes: [P(1, 0)] }]);
+    bridgeCh.postMessage({ type: 'stop-playback' });
+    await until(() => finished >= f + 2, 2000);
+    await wait(150);
+    check('R9: a refused score and the stop behind it get one answer each', finished - f, 2);
+    check('R10: the refusal first, the stop last and without a reason', refusedWith(), 'none'); }
+  { /* Piano output on: an external synth can be the only sound source, so the score runs */
+    const f = finished, p = positions;
+    pianoOut.setPianoOutEnabled(true);
+    play([{ atMs: 0, durationMs: 200, notes: [P(1, 0)] }]);
+    await until(() => finished > f, 3000);
+    check('R11: with Piano output on the score runs', refusedWith() + '|' + (positions - p > 0), 'none|true');
+    pianoOut.setPianoOutEnabled(false);
+    await reset(); }
+  /* Every other section needs HKL to sound: the driver grants the page a user gesture. */
+  await new Promise((granted) => { window.__gateActivate = granted; console.log('GATE:activate'); });
+  await audio.audioCtx.resume();
+  check('R12: after a user gesture the context runs', audio.audioCtx.state, 'running');
 
   /* ── V: the live-voice predicate ── */
   const isLive = typesMod.isLiveVoice;
@@ -323,6 +380,33 @@ const SCRIPT = `(async () => {
   check('H1c: the held key still selected', live(), '2,0');
   held.releaseHeld('qwerty', 'KeyC');
 
+  /* ── L: a score waits for the active instrument's load in flight ──
+     The sample engine's load is replaced by one the gate ends by hand, so
+     nothing is fetched. A failed load leaves the active instrument as it was. */
+  await reset();
+  { const SE = samplesMod.SampleEngine;
+    const realLoad = SE.loadInstrument;
+    let endLoad = null, loadCalls = 0;
+    SE.INSTRUMENTS.__gate = { name: 'gate instrument', samples: [] };
+    SE.loadInstrument = () => { loadCalls++; return new Promise((_, fail) => { endLoad = fail; }); };
+    const sel = document.getElementById('waveform');
+    const savedSel = sel.value;
+    const opt = document.createElement('option'); opt.value = '__gate'; opt.textContent = 'gate'; sel.appendChild(opt);
+    sel.value = '__gate';
+    audioEng.changeWaveform();
+    check('L1: a load is in flight', !!audioEng.activeInstrumentLoad() && audio.wfLoadingKey === '__gate', true);
+    const f = finished, p = positions;
+    play([{ atMs: 0, durationMs: 300, notes: [P(1, 0)] }]);
+    await wait(250);
+    check('L2: the score has not started while the instrument loads', (positions - p) + '|' + voices() + '|' + (finished - f), '0||0');
+    check('L3: and it started no load of its own', loadCalls, 1);
+    endLoad(new Error('ended by the gate'));
+    await until(() => Object.keys(audio.activeOscs).length > 0);
+    check('L4: it plays once the load has settled', voices(), K_VOICE);
+    await until(() => finished > f, 3000); await wait(60);
+    check('L5: no load is in flight afterwards', audioEng.activeInstrumentLoad(), null);
+    SE.loadInstrument = realLoad; delete SE.INSTRUMENTS.__gate; opt.remove(); sel.value = savedSel; }
+
   /* leave nothing running */
   await reset();
   bridgeCh.close();
@@ -343,6 +427,10 @@ try {
   cdp.on('Runtime.exceptionThrown', (p) => errors.push(p?.exceptionDetails?.text ?? 'exception'));
   cdp.on('Runtime.consoleAPICalled', (p) => {
     if (p.type === 'error') errors.push(p.args.map(a => a.value ?? a.description).join(' '));
+    /* section R is over: give the page the user gesture its audio context waits for */
+    if (p.type === 'log' && p.args[0]?.value === 'GATE:activate') {
+      cdp.send('Runtime.evaluate', { expression: 'window.__gateActivate()', userGesture: true });
+    }
   });
 
   const loaded = new Promise((res) => { const off = cdp.on('Page.loadEventFired', () => { off(); res(); }); });
@@ -363,7 +451,8 @@ try {
     if (!out.pass) exit = 1;
   }
   /* the headless page has no MIDI permission; every HKL gate logs that line */
-  const real = errors.filter((e) => !/MIDI access denied/.test(e));
+  /* and section L ends its stand-in instrument load by failing it */
+  const real = errors.filter((e) => !/MIDI access denied|gate instrument load failed/.test(e));
   if (real.length) { console.log('\nCONSOLE ERRORS:\n  ' + real.join('\n  ')); exit = 1; }
 } finally {
   await chrome.stop();

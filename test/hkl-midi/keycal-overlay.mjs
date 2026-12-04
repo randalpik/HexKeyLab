@@ -199,14 +199,6 @@ const SCRIPT = `(async () => {
     after.indexOf(0x08) > 7 && after.indexOf(0x20) > 7, true);
   check('and the key scales are read again', after.filter((c) => c === 0x19).length >= 5, true);
 
-  lumatone.firmware = [1, 4, 0];
-  const before = dev.sent.length;
-  button('Start key calibration').click();
-  await sleep(60);
-  check('1.4.0: nothing sent', dev.sent.length, before);
-  check('1.4.0: still the two starts', state(), '1100');
-  check('1.4.0: status says why', statusText().includes('1.5.0'), true);
-
   /* Overrides: a key named by pressing it, its scale set on a slider. The press
      goes through the real note-on handler. */
   {

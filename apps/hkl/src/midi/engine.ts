@@ -12,7 +12,7 @@ import { lumatoneCell } from '../layout/physical.js';
 import { syncAudio } from '../audio/engine.js';
 import { syncPianoOut } from './piano-out.js';
 import { sysex } from '../lumatone/sysex.js';
-import { syncLumatoneColors, frameSyncActive } from '../lumatone/sync.js';
+import { syncLumatoneColors } from '../lumatone/sync.js';
 import { adoptKeyCal, keyCalDeviceGone } from '../lumatone/keycal.js';
 import { buildPingSysEx, isPingReply } from '../lumatone/protocol.js';
 import { trackOnce } from '@hkl/bridge/analytics.js';
@@ -219,15 +219,14 @@ export function findLumatone(handleMidiMessage: MidiMessageHandler): void {
     if (oldOutId !== newOutId) {
       /* Silent firmware probe, then (only if user opted in) sync colors.
          We DO NOT auto-configure the device without Auto-sync checked. The
-         probe goes out first; when it reports 1.5.0+, re-sync so the per-key
-         colors queued meanwhile become one 55h frame (replaceQueue keeps the
-         queued layout setup). A device that answers STATE instead is in a
-         calibration mode (a page reloaded mid-calibration): keycal.ts adopts
-         it, which holds the color sync off and offers the way out. */
+         probe goes out first for what a refusal tells: a device that answers
+         STATE is in a calibration mode (a page reloaded mid-calibration), and
+         keycal.ts adopts it, which holds the color sync off and offers the way
+         out. The version it reports is only recorded: the sync below does not
+         wait for it, and a probe that is never answered changes nothing. */
       lumatone.firmware = null;
       sysex.queryFirmware(() => {
         reportLumatoneConnect();
-        if (lumatone.autoSyncEnabled && frameSyncActive()) syncLumatoneColors();
       }, (status) => {
         reportLumatoneConnect();
         adoptKeyCal(status);

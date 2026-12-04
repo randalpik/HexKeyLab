@@ -43,8 +43,9 @@ Bad Apple is working as a standalone USB animation benchmark: 30 fps source
 targets, 280 physical key samples, 25% vertical compression, binary and four-level
 grayscale. Max reported that binary looked very good and four-level was excellent.
 The experiment is parked here; HKL animation ownership and synchronized backing
-audio remain future work. HKL has adopted the board-interleaving improvement for
-its normal top-to-bottom color sync, which Max confirmed works flawlessly.
+audio remain future work. HKL adopted the board-interleaving improvement for
+its per-key top-to-bottom color sync, which Max confirmed worked flawlessly; since
+2026-12-03 HKL sends colors as `55h` frames only and has no per-key sync.
 
 For the 232.07-second reference clip, the constant-RTT **simulation** predicts:
 

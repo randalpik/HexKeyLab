@@ -9,7 +9,7 @@
 //   setLayout(state), layout(), sendHeldKeys(notes, layout?),
 //   sendPlayerNoteStruck(note), sendRequestCursorLayout(),
 //   sendRestartPerformance(),
-//   sendPlaybackPosition(meiId, timeMs), sendPlaybackFinished(),
+//   sendPlaybackPosition(meiId, timeMs), sendPlaybackFinished(refused?),
 //   sendHklHello(), captured(), all(), drain(), reset().
 //
 // The mock HKL has a layout, as the real one does: `setLayout({ mode, mapping,
@@ -134,8 +134,9 @@ export const MOCK_BRIDGE_LIB = `
       if (voice != null) msg.voice = voice;
       ch.postMessage(msg);
     },
-    sendPlaybackFinished() {
-      ch.postMessage({ type: 'playback-finished' });
+    /* refused ('audio-off' | 'audio-suspended'): HKL did not play the score */
+    sendPlaybackFinished(refused) {
+      ch.postMessage(refused ? { type: 'playback-finished', refused } : { type: 'playback-finished' });
     },
     sendHklHello() {
       ch.postMessage({ type: 'hkl-hello', version: 1 });

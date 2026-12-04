@@ -68,24 +68,15 @@ function synced(firmware) {
 let checks = 0;
 const ok = (label) => { checks++; console.log('  ✓ ' + label); };
 
-// ── A: the pair re-pushes everything a connect pushes (frame path) ──
-let connect = synced([1, 5, 0]);
+// ── A: the pair re-pushes everything a connect pushes ──
+const connect = synced([1, 5, 0]);
 assert.equal(connect.length, 300, 'connect: 280 key writes, 2 flags, 2 velocity tables, 1 frame, 15 calibration reads (lumatone/keyscales.ts)');
 marker();
 drain();
 assert.deepEqual(bytes(sent), bytes(connect), 'the same messages, in the same order, as a connect');
 assert.deepEqual(lumatone.deviceColors, base());
 assert.equal(lumatone.fixedLayoutSent, true);
-ok('1.5.0: the pair re-pushes the fixed layout, the flags and one frame');
-
-// ── B: the per-key path (firmware < 1.5.0) ──
-connect = synced([1, 4, 0]);
-assert.equal(connect.length, 579, 'connect: 280 key writes, 2 flags, 2 velocity tables, 280 colors, 15 calibration reads');
-marker();
-drain();
-assert.deepEqual(bytes(sent), bytes(connect));
-assert.deepEqual(lumatone.deviceColors, base());
-ok('1.4.0: the pair re-pushes the fixed layout, the flags and 280 colors');
+ok('the pair re-pushes the fixed layout, the flags and one frame');
 
 // ── C: nothing but the exact pair triggers ──
 synced([1, 5, 0]);

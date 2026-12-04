@@ -1,4 +1,4 @@
-// Hardware-free gate for whole-keyboard 55h color sync (Lumatone firmware 1.5.0+).
+// Hardware-free gate for whole-keyboard 55h color sync (Lumatone firmware 1.5.0, which HKL requires).
 // Run with the repo's .js → .ts resolution hook:
 // node --import ./test/orchestrator-smoke/register-ts.mjs test/hkl-midi/frame-sync.mjs
 //
@@ -26,10 +26,10 @@ const { midi } = await import('../../apps/hkl/src/state/midi.ts');
 const { lumatone } = await import('../../apps/hkl/src/state/lumatone.ts');
 const { selection } = await import('../../apps/hkl/src/state/selection.ts');
 const { sysex } = await import('../../apps/hkl/src/lumatone/sysex.ts');
-const { syncLumatoneColors, syncLumatoneKeyEffects, frameSyncActive, barycentric, sampleField,
+const { syncLumatoneColors, syncLumatoneKeyEffects, barycentric, sampleField,
         beginLumatoneSlide, cancelLumatoneSlide, REF_DIM_LED } = await import('../../apps/hkl/src/lumatone/sync.ts');
 const { view } = await import('../../apps/hkl/src/state/view.ts');
-const { setBoards34Swapped, sysexBoardFor, buildFrameSysEx, buildBoardRequestSysEx, firmwareAtLeast } =
+const { setBoards34Swapped, sysexBoardFor, buildFrameSysEx, buildBoardRequestSysEx } =
   await import('../../apps/hkl/src/lumatone/protocol.ts');
 const { lumatoneCell, lumatoneCells } = await import('../../apps/hkl/src/layout/physical.ts');
 const { keyColorHex, lightenHex, HOVER_LIGHTEN } = await import('../../apps/hkl/src/render/colors.ts');
@@ -78,49 +78,89 @@ function checkFrame(m, colors) {
 let checks = 0;
 const ok = (label) => { checks++; console.log('  ✓ ' + label); };
 
-// ── firmware gate ──
-assert(firmwareAtLeast([1, 5, 0], [1, 5, 0]) && firmwareAtLeast([2, 0, 0], [1, 5, 0]) && firmwareAtLeast([1, 5, 3], [1, 5, 0]));
-assert(!firmwareAtLeast([1, 4, 9], [1, 5, 0]) && !firmwareAtLeast(null, [1, 5, 0]) && !firmwareAtLeast([1, 0, 12], [1, 5, 0]));
-ok('firmwareAtLeast orders versions');
+// ── A: the version a device reports chooses nothing: the colors are one frame and hover
+//    is mirrored whatever lumatone.firmware holds (HKL requires 1.5.0 and does not check) ──
+for (const reported of [[1, 5, 0], [1, 4, 0], [2, 0, 0]]) {
+  fresh(reported);
+  syncLumatoneColors();
+  drain();
+  assert.equal(cmds(sent).filter((c) => c === 0x00).length, 280);
+  assert.equal(cmds(sent).filter((c) => c === 0x01).length, 0, 'no per-key color message exists');
+  assert.equal(sent.filter(isFrame).length, 1, 'one frame');
+  assert.deepEqual(lumatone.deviceColors, base());
+  sent = [];
+  selection.hoverKey = keyOf(100);
+  syncLumatoneKeyEffects();
+  assert.equal(sent.length, 1, 'hover is mirrored');
+  drain();
+}
+ok('the reported version chooses nothing: one frame, hover mirrored');
 
-// ── A: firmware < 1.5.0 keeps the per-key path, and hover is not mirrored ──
-fresh([1, 4, 0]);
-syncLumatoneColors();
-drain();
-assert.equal(cmds(sent).filter((c) => c === 0x00).length, 280);
-assert.equal(cmds(sent).filter((c) => c === 0x01).length, 280);
-assert(!sent.some(isFrame), 'no 55h on 1.4.0');
-assert.deepEqual(lumatone.deviceColors, base());
-sent = [];
-selection.hoverKey = keyOf(100);
-syncLumatoneKeyEffects();
-assert.equal(sent.length, 0, 'hover sends nothing on the per-key path');
-ok('1.4.0: per-key wipe, no frames, no hover mirror');
-
-// ── B: connect sequence — firmware answers 1.5.0 after the first sync was queued ──
+// ── B: connect sequence — the version query goes out first, the sync does not wait for it ──
 for (const swap of [false, true]) {
   setBoards34Swapped(swap);
   fresh(null);
   let known = 0;
-  sysex.queryFirmware(() => { known++; if (frameSyncActive()) syncLumatoneColors(); });
-  syncLumatoneColors(); // built before the version is known: setup + per-key colors
+  sysex.queryFirmware(() => { known++; });
+  syncLumatoneColors(); // built before the version is known: setup + one frame
   assert.equal(sent.length, 1, 'firmware query goes out first');
   reply(sysex.inFlight, 1, [1, 5, 0]);
   assert.equal(known, 1);
   assert.deepEqual(lumatone.firmware, [1, 5, 0]);
   drain();
   const c = cmds(sent);
-  assert.equal(c.filter((x) => x === 0x00).length, 280, 'layout setup survives the re-sync');
-  assert(c.includes(0x0E) && c.includes(0x07), 'setup flags survive the re-sync');
-  assert.equal(c.filter((x) => x === 0x01).length, 0, 'queued per-key colors were replaced');
+  assert.equal(c.filter((x) => x === 0x00).length, 280, 'layout setup sent');
+  assert(c.includes(0x0E) && c.includes(0x07), 'setup flags sent');
+  assert.equal(c.filter((x) => x === 0x01).length, 0, 'no per-key colors');
   const frames = sent.filter(isFrame);
   assert.equal(frames.length, 1, 'exactly one frame');
   checkFrame(frames[0], base());
   assert(c.indexOf(0x55) > c.lastIndexOf(0x00), 'frame after the layout');
   assert.deepEqual(lumatone.deviceColors, base(), 'deviceColors take the whole frame on ACK');
-  ok(`1.5.0 connect: setup kept, one frame, payload routed (swap ${swap ? 'on' : 'off'})`);
+  ok(`connect: setup, one frame, payload routed (swap ${swap ? 'on' : 'off'})`);
 }
 setBoards34Swapped(false);
+
+// ── B2: the connect-time query is never answered (a Lumatone that is not answering yet
+//    when its port appears). Nothing waits on the version: the colors go as one frame
+//    and hover is mirrored. The queue's ACK timer is fired by hand. ──
+{
+  const realSet = globalThis.setTimeout, realClear = globalThis.clearTimeout;
+  const timers = new Map(); let timerId = 0;
+  globalThis.setTimeout = (cb) => { timers.set(++timerId, cb); return timerId; };
+  globalThis.clearTimeout = (id) => { timers.delete(id); };
+  try {
+    fresh(null);
+    let known = 0;
+    sysex.queryFirmware(() => { known++; });
+    assert.equal(timers.size, 1, 'the query waits on the ACK timer');
+    const [id, expire] = [...timers.entries()][0];
+    syncLumatoneColors();
+    assert.equal(sent.length, 1, 'firmware query goes out first');
+    assert.equal(sent[0][5], 0x31);
+    timers.delete(id); expire(); // no answer: the queue moves on
+    drain();
+    assert.equal(known, 0, 'the version was never reported');
+    assert.equal(lumatone.firmware, null);
+    const c = cmds(sent);
+    assert.equal(c.filter((x) => x === 0x00).length, 280, 'layout setup sent');
+    assert.equal(c.filter((x) => x === 0x01).length, 0, 'no per-key colors');
+    const frames = sent.filter(isFrame);
+    assert.equal(frames.length, 1, 'exactly one frame');
+    checkFrame(frames[0], base());
+    assert.deepEqual(lumatone.deviceColors, base());
+    sent = [];
+    selection.hoverKey = keyOf(100);
+    syncLumatoneKeyEffects();
+    assert.equal(sent.length, 1, 'hover is mirrored');
+    assert(isFrame(sent[0]));
+    drain();
+    assert.equal(timers.size, 0, 'no timer left behind');
+  } finally {
+    globalThis.setTimeout = realSet; globalThis.clearTimeout = realClear;
+  }
+  ok('unanswered version query: one frame, hover mirrored');
+}
 
 // ── C: latest wins, and the hovered key is highlighted ──
 fresh([1, 5, 0]);
@@ -317,17 +357,17 @@ cancelLumatoneSlide(); drain(); selection.hoverKey = null;
 setAnchor(q0, r0);
 ok('hover highlight slides with the field');
 
-// older firmware never slides
-fresh([1, 4, 0]);
-syncLumatoneColors(); drain(); sent = [];
-setAnchor(q0 + 1, r0);
-beginLumatoneSlide(1, 0);
-assert.equal(rafCb, null, 'no slide on the per-key path');
-syncLumatoneColors(); drain();
-assert(!sent.some(isFrame) && sent.length > 0, 'per-key snap as before');
-assert.deepEqual(lumatone.deviceColors, base());
-setAnchor(q0, r0);
-ok('firmware < 1.5.0: no slide, per-key snap');
+// with no device there is nothing to slide
+{
+  const out = midi.midiOut;
+  midi.midiOut = null;
+  setAnchor(q0 + 1, r0);
+  beginLumatoneSlide(1, 0);
+  assert.equal(rafCb, null, 'no slide without a device');
+  setAnchor(q0, r0);
+  midi.midiOut = out;
+}
+ok('no device: no slide');
 
 // ── K: the ref-edit modifier dims the keys whose cell cannot be a ref (Key effects) ──
 // The gate's own statement of both rules: a ref is valid iff its MIDI is in A0–C8, and
@@ -394,14 +434,11 @@ assert.deepEqual(lumatone.deviceColors, dimmed(), 'turning it on shows the dim')
 lumatone.keyEffects = false;
 syncLumatoneColors(); drain();
 assert.deepEqual(lumatone.deviceColors, base(), 'turning it off clears it');
-fresh([1, 4, 0]);                                              // Key effects on, modifier still held
-syncLumatoneColors(); drain(); sent = [];
-assert.deepEqual(lumatone.deviceColors, base(), 'no dim on the per-key path');
-syncLumatoneKeyEffects('sync');
-assert.equal(sent.length, 0);
+lumatone.keyEffects = true;
 held(false);
 setAnchor(q0, r0);
-ok('Key effects checkbox gates the dim; firmware < 1.5.0 never dims');
+syncLumatoneColors(); drain();
+ok('Key effects checkbox gates the dim');
 
 // ── H: timings, Auto-sync off ──
 const t = sysex.frameTimings();
@@ -455,22 +492,7 @@ syncLumatoneColors(); drain();
 assert.deepEqual(lumatone.deviceColors, base(), 'the game gone: every key restored');
 ok('a game picture: white, dimmed and untouched keys in one frame; it rides a ref slide; restored after');
 
-fresh([1, 4, 0]);
-setGamePicture(look);
-syncLumatoneColors(); drain();
-assert(!sent.some(isFrame), 'no frames on 1.4.0');
-assert.deepEqual(lumatone.deviceColors, pictured(base()), 'the per-key path shows the picture too');
-sent = [];
-const flashed = (i) => (i === 1 ? 'dim' : look(i));            // key 1 was untouched: the food going dark
-setGamePicture(flashed);
-syncLumatoneColors(); drain();
-assert.equal(cmds(sent).filter((c) => c === 0x01).length, 1, 'one key changing is one per-key message');
-assert.deepEqual(lumatone.deviceColors, pictured(base(), flashed));
-setGamePicture(null);
-syncLumatoneColors(); drain();
-assert.deepEqual(lumatone.deviceColors, base(), 'restored on the per-key path');
 setAnchor(q0, r0);
-ok('firmware < 1.5.0 shows the picture per key, one message per changed key');
 
 // A shape that is not a whole tile: a ball one key wide, on a key and then halfway to
 // the next one. Each key blends toward white by its share, over its darkened color.

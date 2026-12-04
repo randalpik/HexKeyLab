@@ -72,7 +72,8 @@ unions (with doc comments). The channel is `'hkl-composer-bridge'`
   an array of `ResolvedNote` and the layout state they are held in);
   `player-note-struck` (performance mode); `playback-position`
   (`{meiId, timeMs, voice?}` — a null `meiId` with a voice clears that voice's
-  bar); `playback-finished`; `request-cursor-layout` (the Sync layout button);
+  bar); `playback-finished` (`{refused?}`: with a reason, HKL did not play the
+  score); `request-cursor-layout` (the Sync layout button);
   `restart-performance` (a pedal in its Perform role was pressed);
   `import-score` (a transcription handed to Composer).
 - **Composer → HKL**: `composer-hello`/`composer-bye`/`request-state`;
@@ -135,6 +136,17 @@ through `selection.playbackKeys`, apart from the keys the player holds
 event re-articulated the voice's audio.
 Finish and abort sweep whatever is still held (`sweepOrphanedVoices`, which
 warns — reaching it means a scheduling bug).
+
+**A refused playback.** HKL refuses a score it cannot sound (its Audio off, or
+its audio context not running: hkl.md → Composer playback) by answering
+`playback-finished` with `refused`, having played nothing. Composer then leaves
+playback mode as at any end and shows the reason in the status bar as an error
+(`REFUSAL_STATUS`, `main.ts`). The decision is HKL's, made when the score
+arrives: Composer holds no copy of HKL's audio state and sends `play-score`
+whenever HKL is connected. A refusal that arrives after Composer stopped the
+playback itself is counted as that stop's answer (`pendingStopAcks`) and shows
+nothing, and so does one that answers a note-entry preview. Fixtures:
+`playback_refused_reports_why`, `playback_refusal_after_stop_is_swallowed`.
 
 ## Document model
 

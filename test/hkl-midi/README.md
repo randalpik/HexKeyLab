@@ -8,24 +8,26 @@ node --import ./test/orchestrator-smoke/register-ts.mjs test/hkl-midi/frame-sync
 
 Drives the real `lumatone/sync.ts` and `lumatone/sysex.ts` against a scripted
 device that ACKs on command, the way firmware 1.5.0 defers a `55h` frame's ACK.
-Checks that firmware below 1.5.0 keeps the per-key path (no hover mirror); that
-the connect sequence (version answered after the first sync was queued) keeps
-all layout setup and sends one frame; the frame's payload under both board
-maps; latest-wins; that hover returning to the in-flight state drops the stale
+Checks that the version a device reports chooses nothing (one frame and the
+hover mirror for 1.5.0, 1.4.0 and 2.0.0 alike; no per-key color message
+exists); that the connect sequence (version query first, the sync not waiting
+for it) sends all layout setup and one frame, and the same when the query is
+never answered (the case that failed before 2026-12-03, when an unanswered
+query left the connection on per-key colors); the frame's payload under both
+board maps; latest-wins; that hover returning to the in-flight state drops the stale
 queued frame; that a control query survives a re-sync; that an ERROR frame is
 not counted and is resent; the Key effects checkbox gating; the barycentric sampler
 (exact cells, edges, the m3 diagonal, partition of unity, linear reproduction);
 the ref slide on a hand-driven clock — no jump at the start, the mid frame
 equal to the field at the eased anchor, an exact landing, a redirect continuing
 from the interpolated anchor, a snap mid-slide, hover riding the field, and no
-slide below 1.5.0; and the invalid-ref dimming while the ref-edit modifier is
+slide without a device; and the invalid-ref dimming while the ref-edit modifier is
 held — the out-of-range keys at the device's own level (`REF_DIM_LED`, which the
 gate reads and requires to be darker than the canvas's 50% cover; the piano range
 is stated independently in the gate), hover composing with it, the dim following a ref change and riding the
-slide, release, two sources holding the modifier, the checkbox gating, and no
-dim below 1.5.0; and a hidden game's scene (`games/display.ts`, `games/scene.ts`) — white,
-dimmed and untouched keys in one frame, riding a ref slide, restored when the
-game goes, and shown per key below 1.5.0 with one message per changed key; and
+slide, release, two sources holding the modifier, and the checkbox gating; and a hidden game's scene (`games/display.ts`, `games/scene.ts`) — white,
+dimmed and untouched keys in one frame, riding a ref slide, and restored when the
+game goes; and
 a ball on a key and halfway to the next, each key blended toward white in
 OKLab by the share of its tile under it. No
 dev server or MIDI device is needed. **Run it
@@ -42,7 +44,7 @@ Drives the real `lumatone/sync.ts` and `lumatone/sysex.ts` against the same
 kind of scripted device. A preset button on the Lumatone reloads its key map
 and colors, and the firmware ends the switch with All Notes Off then Reset All
 Controllers on channel 1. Checks that the pair re-pushes exactly what a connect
-pushes (the velocity tables included), on the frame path and the per-key path; that nothing but `B0 7B 00`
+pushes (the velocity tables included); that nothing but `B0 7B 00`
 directly followed by `B0 79 00` triggers; that a frame awaiting its ACK at the
 pair is not recorded and is followed by a fresh one; that a second pair
 mid-push writes every key again; and that with Auto-sync off, or a calibration
@@ -154,13 +156,13 @@ Drives the real `lumatone/keycal.ts`, `lumatone/sysex.ts` and `lumatone/sync.ts`
 against a scripted device that answers as firmware 1.5.0's `decodeMidiMessage`
 does: `24h` / `0Fh` enter a calibration mode, every command but `52h` is then
 answered STATE, `52h` is ACKed in a calibration and NACKed outside one, and the
-mode returns to normal a number of requests later. Checks that no start is sent
-to firmware below 1.5.0 (or of unknown version); the exact start and end
-messages; that color sync sends nothing while a calibration runs and re-syncs
+mode returns to normal a number of requests later. Checks that a start goes out
+whatever version is on record (unknown, or 1.4.0) and none without a device;
+the exact start and end messages; that color sync sends nothing while a calibration runs and re-syncs
 every key after it; that the end is polled until the STATE gate opens; that a
 board which never reports back leaves Confirm / Cancel on offer; that a device
 found already calibrating at connect is adopted and its firmware version
-recovered; that another mode's STATE to `52h` is let go; departure; and a lost
+recorded from the mode poll; that another mode's STATE to `52h` is let go; departure; and a lost
 start ACK. Takes about 10 s (it waits out real timeouts). No dev server or MIDI
 device is needed. **Run it before declaring any change to `lumatone/keycal.ts`
 done.**
@@ -176,8 +178,7 @@ five boards with Reset all 5 boards under them, the board swap), that the
 controls removed on 2026-11-24 are gone, and that the scroll bar has a strip of
 its own; that the two start buttons give way to Confirm / Cancel while a
 calibration runs and return after it, the status line, the bytes on the wire,
-the read-back of the per-board values, and that firmware 1.4.0 is refused with
-a reason; that the key scales are read after a calibration and after a board's
+the read-back of the per-board values; that the key scales are read after a calibration and after a board's
 `max` is changed, and the line under the curve follows; and that Reset all
 calibration and Reset all 5 boards send nothing when declined and, accepted,
 the factory resets (after the first, the setup with both velocity tables
@@ -189,17 +190,6 @@ its computed scale; the slider runs from half to double the computed scale in
 equal ratio steps; a device read leaves the override and its slider where they
 were; Remove returns the key to its computed scale; a second click on Add, or
 hiding the panel, ends a waiting pick; and Copy answers on its button.
-
-## Color sync ordering (hardware-free)
-
-```sh
-node --import ./test/orchestrator-smoke/register-ts.mjs test/hkl-midi/sync-order.mjs
-```
-
-Checks full/sparse diffs, an initial in-flight board, single-board exhaustion,
-both board maps, and physical top-to-bottom ordering independent of canvas
-rotation. Full sweeps must have zero same-board transitions. No dev server or
-MIDI device is needed.
 
 ## Damper never raises a voice
 
@@ -294,7 +284,7 @@ the physical key across an anchor change, and the key that slides onto a
 calibrated key's old cell is not calibrated (K); v3 prefs keyed by lattice cell
 migrate to physical keys under the capture anchor the saved cells prove — A3,
 or a whole keyboard saved under a shifted ref — and data no single anchor
-explains is dropped (M, each round a reload with seeded prefs). Voices are oscillators; a voice's `vol` is the velocity probe. **Run it
+explains is dropped (M, each round a reload with seeded prefs). Voices are oscillators; a voice's `vol` is the velocity probe. The driver grants the page a user gesture first and the gate checks that the audio context runs, since HKL refuses a `play-score` it cannot sound. **Run it
 before declaring any change to `velocityCal`, the playback note-on paths,
 `keyVelocity`, or `Voice.vel` done.**
 
@@ -436,10 +426,23 @@ voices and the held one outlives the score's note-off; pressing another key
 starts exactly one voice; a sostenuto locks only held keys; a release and Clear
 leave the score's voice and light. Also the score's pedal (the deferred voice
 stays lit and never enters `audio.sustainedKeys`), a slur glide, a repeated
-pitch and stop mid-note. A console error fails the run. On the code before
+pitch and stop mid-note. A console error fails the run.
+
+Section R runs first, while the page has had no user gesture and its audio
+context is suspended (the state of a freshly opened HKL tab): a `play-score`
+is refused with `audio-suspended`, sends no `playback-position`, starts no
+voice and lights no key; with Audio off the reason is `audio-off`; a refused
+score and a stop sent behind it get one answer each, in order; with Piano
+output on the score runs. The
+driver then grants the page a user gesture (`Runtime.evaluate` with
+`userGesture`), the gate checks that the context runs, and every other section
+sounds on a running context (before 2026-12-03 they all ran over a suspended
+one). Section L replaces the sample engine's load with one the gate ends by
+hand: a score sent while the active instrument loads starts nothing and loads
+nothing, and plays once the load has settled. On the code before
 2026-12-03 5 of 49 checks passed. **Run it before declaring any change to the
-playback scheduler in `bridge/hkl-side.ts`, to `syncAudio`, `isLiveVoice`,
-`litKeys` or `relightPlayback` done.**
+playback scheduler or `playbackRefusal` in `bridge/hkl-side.ts`, to `syncAudio`,
+`isLiveVoice`, `litKeys`, `relightPlayback` or `activeInstrumentLoad` done.**
 
 The instrument-tagged voice form (`instr\0~pitch`) is covered only through
 `isLiveVoice`: the gate loads no sample set, and a per-event instrument plays

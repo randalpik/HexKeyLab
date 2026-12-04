@@ -129,12 +129,6 @@ for (const gone of ['setIntervalCurveLow', 'setIntervalCurveHigh', 'setIntervalC
 }
 ok('the table on the wire is 0…126 at every setup; velocityCal has no setting for it');
 
-// ── E: per-key firmware (1.4.0) gets the tables too ──
-connect([1, 4, 0]);
-assert.equal(only(LUT).length, 1);
-assert.equal(only(INTERVALS).length, 1);
-ok('1.4.0: both tables are in the connect batch');
-
 // ── F: with Auto-sync off nothing is sent ──
 sysex.cancel(); sent = [];
 lumatone.autoSyncEnabled = false; lumatone.fixedLayoutSent = false; lumatone.deviceColors = null;

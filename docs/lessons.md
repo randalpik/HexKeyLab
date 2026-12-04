@@ -380,6 +380,16 @@ Two guards now exist: (1) the default is a real option (`splendid_piano`, the me
 
 ---
 
+### A context the browser holds back never starts its clock, and a wall-clock driver runs anyway (2026-12-03)
+
+HKL creates its audio context at page load (`toggleAudio()` in `ui/init.ts`, from the saved Audio pref) and calls `resume()` on it. Until the page is clicked or typed in, the browser keeps it `suspended`: in headless Chromium with no gesture `currentTime` stays 0 and the `resume()` promise stays pending. A check for "is there a context" passes in that state. The Composer playback scheduler (`bridge/hkl-side.ts`) passed it, and since its driver, lights and `playback-position` messages run on `performance.now()` while only the attacks are on the audio clock, a score played to a freshly opened HKL tab moved Composer's bars over silence with every attack queued at an audio time that had not come. Whether HKL can sound is `audio.audioEnabled` and `audioCtx.state === 'running'`, read at the moment it matters (`playbackRefusal`).
+
+The same check found two more silent states: Audio switched off with the context left in place (the playback note-on returns early), and the active instrument still loading (`audio.activeWaveform` names a set with no buffers, so no voice starts).
+
+**The page gates had been running in that state.** `playback-voices.mjs` and `velocity-owners.mjs` enable audio and call `initAudio()` with no gesture, so every `play-score` they sent before this date ran over a suspended context, and they passed, because they assert on bookkeeping (`audio.activeOscs`, lights), which the scheduler fills in either way. A gate that drives audio and never reads `audioCtx.state` says nothing about sound. Both now take a user gesture from their driver (`Runtime.evaluate` with `userGesture: true`; the launcher's `--mute-audio` keeps it off the speakers) and check the state.
+
+**`loadInstrument` does not share a load in flight.** It returns at once only when the key's buffers exist; called for a key that is still loading it fetches and decodes again. To wait for a load someone else started, hold that load's promise (`activeInstrumentLoad`, `apps/hkl/src/audio/engine.ts`).
+
 ## Rendering
 
 ### Seam endpoints must snap to outline vertices
@@ -465,6 +475,10 @@ age or visual sweep order should rank candidates only after board eligibility.
 Repeat a board only when no other board has pending work. Unchanged-color ACKs
 are not evidence of changed-LED throughput; do not pad the queue with no-op writes.
 
+Since 2026-12-03 HKL sends no per-key colors (one `55h` frame carries all 280, and
+firmware 1.5.0 is required), so this is a fact about the `01h` command for the tools
+that still send it (`tools/lumatone-bench`), not about HKL's color sync.
+
 HKL's full color sync now sweeps physical rows from top to bottom (`2q + 7r`,
 descending), with no consecutive same-board writes across all 280 keys. Seed
 replacement ordering from the in-flight board as well as predicting its color.
@@ -473,6 +487,12 @@ animation queue rules and simulation caveats live in
 [`tools/lumatone-bench/README.md`](../tools/lumatone-bench/README.md).
 
 ---
+
+### A query whose answer chooses behavior needs a path for no answer (2026-12-03)
+
+The connect-time firmware query (`0x31`) chose the color transport, and `lumatone.firmware` started as `null`, which every check read as "older than 1.5.0". `sysex.queryFirmware` had callbacks for a version and for a refusal and none for silence: when the query got no reply the queue's 2 s timeout moved on (`onTimeout` logs and sends the next message) and nothing ever set the version, so the whole connection ran the per-key fallback, with no ref slide, no key effects and Calibrate refusing. Max saw it when a Lumatone connected to an HKL that was already open; the trigger for the missing reply was not captured.
+
+The queue drops an unanswered message without telling its sender (`keycal.ts` keeps its own longer timer for that reason). So a control query whose answer decides something must define what "no answer" means, and a default that silently selects the degraded path is the wrong one. Here the fix was to stop asking: HKL requires 1.5.0 and nothing it sends depends on the query (decisions.md 2026-12-03). Gate: `test/hkl-midi/frame-sync.mjs`, the unanswered-query case, with the ACK timer fired by hand.
 
 ## Process / workflow
 
@@ -602,6 +622,8 @@ MPE export emits pitch bend BEFORE noteOn for every voice event, not just at the
 ### Web Audio's `audioCtx.currentTime` keeps ticking even when the context is suspended
 
 Used as the timestamp source for recording (via `clock.ts:nowSec()`) so recorded times align with what the engine ramps schedule against. The clock advances monotonically regardless of `suspend()`/`resume()` calls — which is correct for recording, but worth knowing if you ever read `currentTime` thinking it pauses with audio playback. It doesn't.
+
+Not true of a context that has never started (measured 2026-12-03, headless Chromium, no user gesture): it reads `suspended`, `currentTime` stays at 0 over 600 ms, and `resume()` stays pending. On what browser and after which calls the paragraph above was observed is not recorded, so check before relying on either. See "A context the browser holds back" under Audio engine.
 
 ### Recording capture short-circuits when audio is disabled — by design
 

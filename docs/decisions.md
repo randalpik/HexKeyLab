@@ -12261,3 +12261,49 @@ Supersedes two parts of the 2026-11-15 entry: "white in all eight sampled frames
 **Verified** (old code kept beside the new for the comparison): both wrong frames are refused and the search goes on to a clean one in two grabs. The outline step takes 0.20 to 0.31 s against 1.53 to 1.87 s; a `last+D` preview of the 21 s take 2.0 s against 3.4 to 3.9 s, the rest being the lattice decode of the take; a 3 s `--cam-shift 10` cut 2.4 s against 3.8 s, the same length, 5 mask pixels different. On five recordings the camera boundary differs from the eight-frame one by at most 2 rows, in 10 to 158 columns. Onset tables are identical on three recordings whose crop was already the box; on one at a preset's place the crop changes and the 8 onsets and the last onset do not. Against the 62 finished videos (each cut located in its recording by audio, the take read to the cut with the old crop and with the new): the last onset is identical in 60, 1 ms later in one and 12 ms later in one, and in no video does either read put an onset after the cut. The count of key-down frames differs in 51 of the 62, by 10 or fewer in 49 and by 31 and 117 (of about 1,240 each, fewer with the box) in two long pieces in the horizontal scene; which read is the better one there was not established. The same run is the first check of the 0.5 s gate against the finished videos: every one of the 62 was matched to a take.
 
 **Where**: `tools/obs-trim/trim.py` (`white_frame`, `outline_in`, `find_outline`, `lattice_crop`; `LAYOUTS`, `always_white` and `OUTLINE_SAMPLES` are gone), `tools/obs-trim/README.md`.
+
+## Lumatone: firmware 1.5.0 is required and never checked for (2026-12-03, Max)
+
+Max's ruling, from the backlog: "we should probably just assume 1.5.0 now and remove the legacy fallback behavior", approved as a full removal, the Calibrate version check included.
+
+**The failure it ends**: the connect-time version query (`0x31`) chose the color transport. `sysex.queryFirmware` had no path for a query that is never answered: the queue's 2 s timeout moved on, `lumatone.firmware` stayed `null` for the whole connection, and every check read that as "older than 1.5.0". The connection then ran the per-key color wipe, with no ref slide and no key effects, and Calibrate refused with "has not reported its version". Max saw it when a Lumatone connected to an HKL that was already open. Why the query went unanswered there was not captured; the removal does not depend on it.
+
+**Picked**:
+- Colors are `0x55` frames, always. The per-key color path is deleted: `buildColorSysEx`, `SYSEX_CMD_SET_COLOR`, `lumatone/sync-order.ts` and its gate, the `keyIdx` / `color` fields of a queued message, `firmwareAtLeast`, `frameSyncActive`, `FRAME_FIRMWARE`, `CONFIRM_CALIBRATION_FIRMWARE`.
+- The connect-time query stays, for what a refusal tells (STATE: the device is in a calibration mode, which `keycal.ts` adopts). Its version is kept in `lumatone.firmware` for the log and the usage event, and nothing branches on it. The first sync goes out as one frame behind the query and does not wait for it.
+- Calibrate sends its start without a version check.
+
+**Given up**:
+- A Lumatone on firmware before 1.5.0 gets no colors from HKL (it has no `0x55`).
+- On such a unit a calibration started from HKL can be ended only on the boards' macro buttons or by a power cycle (it has no `0x52`); HKL used to refuse the start there. Rejected alternative: keeping the refusal only when the device positively reports an older version.
+
+**Unchanged**: the setup batch, the queue, the predicted snapshot, the preset-switch re-push, the slide and the key effects on a 1.5.0 device. With no device connected `beginLumatoneSlide` still starts nothing (it used to bail on the unknown version; it now checks for the device).
+
+**Gates**: `test/hkl-midi/frame-sync.mjs` (the reported version chooses nothing; an unanswered query still gives one frame and the hover mirror, which failed on the code before with 280 per-key messages), `keycal.mjs` (a start goes out with the version unknown or older), `preset-resync.mjs`, `velocity-tables.mjs`, `keycal-overlay.mjs`.
+
+**Where**: `apps/hkl/src/lumatone/{protocol,sync,sysex,keycal}.ts`, `midi/engine.ts`, `types.ts`; `docs/architecture/hkl.md` → Lumatone output; `docs/guide/core.md` → Lumatone.
+
+## Composer playback: HKL refuses a score it cannot sound (2026-12-03, Max)
+
+From the backlog: "Playback can get in a weird state if it starts before HKL's audio context is fully loaded (Composer shouldn't try to continue unless HKL is actually playing)". Approved as proposed: HKL refuses, Composer reports; no gate on Composer's side.
+
+**What happened before**: `playScore` refused only when no audio context existed. Three states passed that check and could not sound: the context suspended (HKL creates it at page load, and a browser holds it until the page is clicked or typed in), Audio switched off after it had been on, and the active instrument still loading. The scheduler's driver runs on the wall clock, so it lit keys and sent `playback-position` anyway and Composer's bars moved over silence, with the attacks queued on an audio clock that was not running.
+
+**Picked**:
+- HKL decides when the `play-score` arrives (`playbackRefusal`, `bridge/hkl-side.ts`): Audio off → `audio-off`; context not running → `audio-suspended`. The decision is the state as the score arrives. It schedules nothing and answers `playback-finished` with `refused`. Composer leaves playback mode and shows the reason as an error.
+- With Piano output on nothing is refused: the external synth can be the only sound source.
+- A score waits for the active instrument's load in flight (`activeInstrumentLoad`, `audio/engine.ts`) as it already did for per-event instruments.
+
+**Rejected: Composer gating its own send.** The backlog words it as preventing Composer from sending. That needs a copy of HKL's audio state in Composer, which can be stale at the moment of Play, so HKL would have to check on receipt anyway: two authorities for one fact. Sending is harmless; continuing was the problem.
+
+**Given up**: Composer enters playback mode for one message round trip before a refusal lands.
+
+**No wait for `resume()`.** A first version waited up to 250 ms for a suspended context to start before refusing. Dropped the same day: with no gesture `resume()` stays pending (measured), HKL already calls it at page load, so no case was found where the wait changes the answer, and it cost an async gap with its own supersession rules and a timer in what is usually a background tab. The refusal calls `resume()` without waiting, so a context that is free to start is running by the next Play.
+
+**Not changed**: with Piano output on and HKL's own audio enabled but suspended, HKL's voices are still queued on the stopped clock, as before. A per-event instrument whose load fails is still skipped silently, and so is the active instrument when its load fails.
+
+**Found on the way**: the sample engine's `loadInstrument` does not share a load in flight (it short-circuits only when the buffers exist), so the wait holds the promise in HKL's audio layer. No engine change.
+
+**Gates**: `test/hkl-midi/playback-voices.mjs` sections R (refusals, run while the page's context is suspended) and L (the instrument wait); Composer fixtures `playback_refused_reports_why` (failed on the code before with `status is "Playback finished."`) and `playback_refusal_after_stop_is_swallowed`. The two HKL page gates that send `play-score` now get a user gesture from their driver: before, every score they sent ran over a suspended context.
+
+**Where**: `packages/bridge/src/protocol.ts` (`PlaybackRefusal`), `apps/hkl/src/bridge/hkl-side.ts`, `apps/hkl/src/audio/engine.ts`, `apps/composer/src/main.ts`; `docs/architecture/hkl.md` → Composer playback, `docs/architecture/composer.md`, `docs/guide/composer.md`.

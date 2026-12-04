@@ -30,7 +30,7 @@
 
 import { createHklBridge, createAnalyzerHklBridge, createOrchestratorHklBridge, PROTOCOL_VERSION, ANALYZER_PROTOCOL_VERSION, ORCHESTRATOR_PROTOCOL_VERSION } from '@hkl/bridge/channel.js';
 import type {
-  ComposerEvent, PlaybackEvent, PitchRef, PedalEvent, ResolvedNote,
+  ComposerEvent, PlaybackEvent, PlaybackRefusal, PitchRef, PedalEvent, ResolvedNote,
 } from '@hkl/bridge/protocol.js';
 import type { AnalyzerEvent } from '@hkl/bridge/analyzer-protocol.js';
 import type { OrchestratorEvent } from '@hkl/bridge/orchestrator-protocol.js';
@@ -41,9 +41,9 @@ import { audio } from '../state/audio.js';
 import { tuning } from '../state/tuning.js';
 import { view } from '../state/view.js';
 import { resolveNoteSpec } from '../tuning/spell.js';
-import { noteOnPitch, noteOff, stopAllNotes, instrReplaysOnTranspose, glideVoices, setActiveWaveform } from '../audio/engine.js';
+import { noteOnPitch, noteOff, stopAllNotes, instrReplaysOnTranspose, glideVoices, setActiveWaveform, initAudio, activeInstrumentLoad } from '../audio/engine.js';
 import { SampleEngine } from '../audio/samples.js';
-import { syncPianoOut, restrikePianoOut, sendSustainPedal } from '../midi/piano-out.js';
+import { syncPianoOut, restrikePianoOut, sendSustainPedal, isPianoOutEnabled } from '../midi/piano-out.js';
 import { pedal } from '../state/pedal.js';
 import { draw, requestDraw, validateRefNoteCandidate } from '../render/draw.js';
 import { setComposerScore, setComposerCursor, setComposerPlaybackBars, clearComposerFrame } from '../render/composer-frame.js';
@@ -835,24 +835,42 @@ function logPlaybackError(label: string, detail: Record<string, unknown>, err: u
   }
 }
 
+/** Why HKL cannot sound a playback as things stand, or null when it can. The
+ *  driver below runs on the wall clock whether or not a voice starts, so a
+ *  playback HKL cannot sound would light keys and move Composer's bars over
+ *  silence; it is refused instead, and Composer says why. */
+function playbackRefusal(): PlaybackRefusal | null {
+  /* An external synth can be the only sound source (midi/piano-out.ts), so with
+     Piano output on a playback runs whatever HKL's own audio is doing. */
+  if (isPianoOutEnabled()) return null;
+  if (!audio.audioEnabled || !audio.audioCtx) return 'audio-off';
+  return audio.audioCtx.state === 'running' ? null : 'audio-suspended';
+}
+
 async function playScore(wireEvents: ReadonlyArray<PlayEvent>, wirePedals: ReadonlyArray<PedalEvent> = []): Promise<void> {
   abortActive();
   if (wireEvents.length === 0) {
     bridge.send({ type: 'playback-finished' });
     return;
   }
-  /* Without an audio context we can't anchor on the audio clock at all —
-     fall through to the message ack so Composer's playback-finished
-     handshake completes. The recording-playback path has its own audio-
-     enabled check inside noteOn, so a missing context just produces a
-     silent playthrough; not worth replicating here. */
-  if (!audio.audioCtx) {
-    bridge.send({ type: 'playback-finished' });
+  const refusal = playbackRefusal();
+  if (refusal) {
+    /* Decided on the state as the score arrives, with no wait: while the browser
+       holds the page's audio back (no click or key press in the HKL page yet) the
+       context is suspended, its clock stands at 0 and resume() stays pending
+       (measured in headless Chromium, 2026-12-03). The resume() here is for the
+       next Play, should the context be free to start by now; nothing waits on it. */
+    if (refusal === 'audio-suspended') void audio.audioCtx?.resume().catch(() => undefined);
+    bridge.send({ type: 'playback-finished', refused: refusal });
     return;
   }
   const pb = newPlayback();
   active = pb;
   playbackActive = true;
+  /* The scheduler anchors attacks on the audio clock. With Piano output on and
+     Audio never switched on there is no context yet: make one (silent: with
+     Audio off no voice starts) for its clock. */
+  initAudio();
 
   /* Resolve each wire event/pedal's instrument NAME to a sample-set key ONCE
      here (against the live #waveform dropdown, + pizzicato variant for pizz
@@ -884,6 +902,11 @@ async function playScore(wireEvents: ReadonlyArray<PlayEvent>, wirePedals: Reado
     for (const ev of events) if (ev.instrumentKey) keys.add(ev.instrumentKey);
     for (const pe of pedals) if (pe.instrumentKey) keys.add(pe.instrumentKey);
     const loads: Promise<void>[] = [];
+    /* A note with no instrument of its own plays through HKL's active one. While
+       that one is still loading (page load, or a switch) no voice would start,
+       so wait for the load in flight; it is not started a second time. */
+    const activeLoad = activeInstrumentLoad();
+    if (activeLoad && events.some((ev) => !ev.instrumentKey && ev.notes.length > 0)) loads.push(activeLoad);
     for (const key of keys) {
       if (!SampleEngine.isInstrumentLoaded(key) && SampleEngine.INSTRUMENTS[key]) {
         loads.push(SampleEngine.loadInstrument(key).catch((err: unknown) => {

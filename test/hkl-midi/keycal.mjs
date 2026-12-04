@@ -1,4 +1,4 @@
-// Hardware-free gate for the built-in key / aftertouch calibration (Lumatone firmware 1.5.0+).
+// Hardware-free gate for the built-in key / aftertouch calibration (Lumatone firmware 1.5.0, which HKL requires).
 // Run with the repo's .js → .ts resolution hook:
 // node --import ./test/orchestrator-smoke/register-ts.mjs test/hkl-midi/keycal.mjs
 //
@@ -98,20 +98,23 @@ const ok = (label) => { checks++; console.log('  ✓ ' + label); };
 let changes = 0;
 onKeyCalChange(() => { changes++; });
 
-// ── A: never started where it could not be ended ──
-fresh([1, 4, 0]);
-startKeyCal('key');
-assert.equal(sent.length, 0, 'nothing sent on 1.4.0');
-assert.equal(lumatone.keyCal, 'idle');
-assert.match(keyCalStatus(), /1\.5\.0/);
-fresh(null);
-startKeyCal('aftertouch');
-assert.equal(sent.length, 0, 'nothing sent while the firmware version is unknown');
+// ── A: a start needs a device and nothing else: the version is not checked ──
+for (const reported of [null, [1, 4, 0]]) {
+  fresh(reported);
+  startKeyCal('aftertouch');
+  assert.equal(sent.length, 1, 'the start goes out whatever version is on record');
+  assert.equal(sent[0][5], 0x0F);
+  await until(settled);
+  assert.equal(lumatone.keyCal, 'aftertouch');
+  endKeyCal(false);
+  await until(settled);
+  assert.equal(lumatone.keyCal, 'idle');
+}
 fresh(); midi.midiOut = null;
 startKeyCal('key');
 assert.equal(lumatone.keyCal, 'idle');
 assert.match(keyCalStatus(), /No Lumatone/);
-ok('no start on firmware < 1.5.0, unknown firmware, or without a device');
+ok('a start goes out with the version unknown or older; none without a device');
 
 // ── B: key calibration start, color sync held off ──
 fresh();
@@ -198,7 +201,7 @@ endKeyCal(false);
 await until(settled);
 assert.equal(lumatone.keyCal, 'idle');
 assert.deepEqual(lumatone.firmware, [1, 5, 0], 'version learned from the mode poll');
-assert.equal(cmds().filter((c) => c === 0x55).length, 1, 'frame path once the version is known');
+assert.equal(cmds().filter((c) => c === 0x55).length, 1, 'the colors are synced again, as one frame');
 assert.deepEqual(lumatone.deviceColors, base());
 ok('connect into a running calibration: adopted, canceled, version recovered');
 

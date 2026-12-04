@@ -1,9 +1,10 @@
-// Lumatone color sync: diff-based push of all 280 key colors over SysEx.
+// Lumatone color sync: all 280 key colors in one 55h frame over SysEx
+// (firmware 1.5.0, which HKL requires; ~17ms to land on every board).
 //
-// Builds a fresh target snapshot from current tuning/layout state, computes
-// the diff against `lumatone.deviceColors` (with the predicted snapshot
-// trick from lessons.md to absorb the in-flight message), and hands the
-// resulting message batch to the encapsulated SysEx queue.
+// Builds a fresh target snapshot from current tuning/layout state, compares
+// it with `lumatone.deviceColors` (with the predicted snapshot trick from
+// lessons.md to absorb the in-flight frame), and when anything differs hands
+// one frame to the encapsulated SysEx queue.
 //
 // First-time-this-connection setup: a one-shot batch of 280 CHANGE_KEY_NOTE
 // messages (fixed MIDI layout: channels 1-5 × notes 0-55), the global
@@ -33,29 +34,20 @@ import { whiteShares, type Scene } from "../games/scene.js";
 import {
   sysexBoardFor, fixedMidiChannelMap,
   SYSEX_CMD_SET_AFTERTOUCH_FLAG, SYSEX_CMD_SET_LIGHT_ON_KEYSTROKES,
-  FRAME_FIRMWARE, firmwareAtLeast,
-  buildNoteSysEx, buildColorSysEx, buildToggleSysEx, buildFrameSysEx,
+  buildNoteSysEx, buildToggleSysEx, buildFrameSysEx,
   buildSetVelocityLut, buildSetVelocityIntervalConfig,
 } from './protocol.js';
 import { sysex } from './sysex.js';
 import { velocityCal } from '../audio/velocityCal.js';
 import { refreshKeyScales } from './keyscales.js';
 import { hexToOklab, oklabToHex, type Oklab } from './oklab.js';
-import { orderColorSync } from './sync-order.js';
 import type { SysexMessage } from '../types.js';
-
-/* Firmware 1.5.0+ takes all 280 colors in one 55h frame (~17ms to land on every
-   board); older firmware gets the per-key 01h wipe. */
-export function frameSyncActive(): boolean {
-  return firmwareAtLeast(lumatone.firmware, FRAME_FIRMWARE);
-}
 
 /* What a key effect shows changed: the canvas hover (ui/init.ts mousemove /
    mouseleave, cause 'hover') or the ref-edit modifier (input/ref-edit.ts, cause
-   'sync'). Shown on the device only with the Key effects checkbox on, and only on
-   the frame path. */
+   'sync'). Shown on the device only with the Key effects checkbox on. */
 export function syncLumatoneKeyEffects(cause: 'hover' | 'sync' = 'hover'): void {
-  if (lumatone.keyEffects && frameSyncActive()) syncLumatoneColors(cause);
+  if (lumatone.keyEffects) syncLumatoneColors(cause);
 }
 
 /* Key effects checkbox handler. Re-syncs at once, so turning it off clears whatever
@@ -112,7 +104,7 @@ function gameLedColor(game: GameFrame | null, i: number, c: string): string {
   ]);
 }
 
-/* Color of lattice cell (q, r) as the frame path shows it: the key color, and with
+/* Color of lattice cell (q, r) as the device shows it: the key color, and with
    Key effects on, the canvas's two per-key effects — lightened when it is the
    hovered cell (the canvas's own amount), then dimmed when the ref-edit modifier
    is held and the cell cannot be a ref (the same cells as the canvas, at the
@@ -183,9 +175,9 @@ function slideTick(): void {
 
 /* The anchor moved by (dq, dr) and the canvas is sliding (effects/onRefChanged):
    slide the device too, from what it shows now — mid-slide, its interpolated
-   anchor, so a redirect never jumps. Older firmware keeps the snap. */
+   anchor, so a redirect never jumps. With no device there is nothing to slide. */
 export function beginLumatoneSlide(dq: number, dr: number): void {
-  if (!frameSyncActive()) { cancelLumatoneSlide(); return; }
+  if (!midi.midiOut) { cancelLumatoneSlide(); return; }
   const now = Date.now();
   const [fromQ, fromR] = slideState
     ? slideAnchor(slideState, now)
@@ -200,26 +192,24 @@ export function cancelLumatoneSlide(): void {
   if (slideRaf !== null) { cancelAnimationFrame(slideRaf); slideRaf = null; }
 }
 
-/* Unified sync entry point. Builds the full queue (setup if needed + color diff),
-   then either starts sending or swaps the queue if a push is already running. */
+/* Unified sync entry point. Builds the full queue (setup if needed + one color
+   frame), then either starts sending or swaps the queue if a push is already running. */
 export function syncLumatoneColors(cause: 'hover' | 'sync' | 'slide' = 'sync'): void {
   if (!midi.midiOut || !lumatone.autoSyncEnabled) return;
   /* A device in its built-in calibration answers STATE to everything but the
      calibration end; keycal.ts re-syncs from scratch when the routine is over. */
   if (lumatone.keyCal !== "idle") return;
   const causeAt = performance.now();
-  const frames = frameSyncActive();
 
   /* Compute target colors for all 280 physical keys: the color of the cell
      each key plays (layout/physical.ts). The Lumatone outline is statically
      positioned on screen; the lattice underneath shifts by kbAnchor (only
-     updated by user-driven ref changes). On the frame path, with Key effects
-     on, a key shows what the canvas does to its cell (frameCellColor: the hover
-     lightening, the invalid-ref dimming); mid-slide, each key samples
+     updated by user-driven ref changes). With Key effects on, a key shows what
+     the canvas does to its cell (frameCellColor: the hover lightening, the
+     invalid-ref dimming); mid-slide, each key samples
      the field at its cell offset plus the slide's fractional anchor. A running
      game then has the last word on each key (gameLedColor). */
-  const anchor =
-    frames && slideState ? slideAnchor(slideState, Date.now()) : null;
+  const anchor = slideState ? slideAnchor(slideState, Date.now()) : null;
   const game = gameFrame();
   const target: string[] = [];
   for (let i = 0; i < 280; i++) {
@@ -229,24 +219,18 @@ export function syncLumatoneColors(cause: 'hover' | 'sync' | 'slide' = 'sync'): 
       continue;
     }
     const [q, r] = lumatoneCell(i);
-    target.push(gameLedColor(game, i, frames ? frameCellColor(q, r) : keyColorHex(q, r)));
+    target.push(gameLedColor(game, i, frameCellColor(q, r)));
   }
   if (!lumatone.deviceColors)
     lumatone.deviceColors = new Array<string | null>(280).fill(null);
 
-  /* Predicted post-ACK lumatone.deviceColors: factor in the in-flight message.
-     Without this, a color message on the wire can ACK after our new queue is
-     already built, landing its (now-obsolete) color on the device and leaving
-     that key stuck — because the new diff saw lumatone.deviceColors before the ACK
-     and decided the key didn't need an update. Prediction closes that race. */
-  let predicted: (string | null)[] = lumatone.deviceColors;
+  /* Predicted post-ACK lumatone.deviceColors: factor in the in-flight frame.
+     Without this, a frame on the wire can ACK after our new queue is already
+     built, landing its (now-obsolete) colors on the device and leaving them
+     stuck — because the comparison saw lumatone.deviceColors before the ACK and
+     decided nothing needed an update. Prediction closes that race. */
   const inFlight = sysex.inFlight;
-  if (inFlight && inFlight.frameColors) {
-    predicted = inFlight.frameColors;
-  } else if (inFlight && inFlight.keyIdx !== undefined) {
-    predicted = lumatone.deviceColors.slice();
-    predicted[inFlight.keyIdx] = inFlight.color ?? null;
-  }
+  const predicted: (string | null)[] = inFlight?.frameColors ?? lumatone.deviceColors;
 
   const newQ: SysexMessage[] = [];
   let setup = false;
@@ -275,34 +259,13 @@ export function syncLumatoneColors(cause: 'hover' | 'sync' | 'slide' = 'sync'): 
     setup = true;
   }
 
-  /* Diff predicted vs target — collect changed key indices */
-  const changedIdx: number[] = [];
-  for (let i = 0; i < 280; i++) {
-    if (predicted[i] === target[i]) continue;
-    changedIdx.push(i);
-  }
-  if (frames) {
-    /* One frame carries the whole target; latest wins (replaceQueue swaps out any
-       frame still waiting behind the one in flight). */
-    if (changedIdx.length) {
-      const frame = buildFrameSysEx(target);
-      frame.cause = cause;
-      frame.causeAt = causeAt;
-      newQ.push(frame);
-    }
-  } else {
-    /* Top→bottom physical wipe with unconditional board alternation where
-       possible. Setup precedes colors; otherwise the in-flight board seeds
-       ordering so a mid-push replacement also avoids repeating that board. */
-    const previousBoard = newQ.length
-      ? newQ[newQ.length - 1][4]
-      : inFlight?.[4];
-    for (const i of orderColorSync(changedIdx, previousBoard)) {
-      const group = Math.floor(i / 56),
-        keyIdx = i % 56;
-      const board = sysexBoardFor(group);
-      newQ.push(buildColorSysEx(board, keyIdx, target[i], i));
-    }
+  /* One frame carries the whole target; latest wins (replaceQueue swaps out any
+     frame still waiting behind the one in flight). */
+  if (predicted.some((c, i) => c !== target[i])) {
+    const frame = buildFrameSysEx(target);
+    frame.cause = cause;
+    frame.causeAt = causeAt;
+    newQ.push(frame);
   }
 
   /* Already in sync with the device's predicted state. If a push is running,

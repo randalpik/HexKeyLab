@@ -116,8 +116,8 @@ is closed, and the layout back only then; that leaving the Lumatone outline, the
 middle of the sequence), and Hide each stop a game without a modal; and that
 starting under another outline switches to the Lumatone outline.
 
-The picture on the per-key path of older firmware, and through a ref slide, is
-pinned hardware-free by section L of `test/hkl-midi/frame-sync.mjs`.
+The picture in a frame, and through a ref slide, is pinned hardware-free by
+section L of `test/hkl-midi/frame-sync.mjs`.
 
 **Run it before declaring any change to `games/snake-game.ts`, `games/mode.ts`,
 `games/display.ts`, the game hooks in `lumatone/sync.ts`, `render/draw.ts`,

@@ -444,6 +444,18 @@ function wfFinishLoading(sel: HTMLSelectElement, success: boolean): void {
   audio.wfLoadingKey = null;
 }
 
+/* The instrument load in flight, if there is one (changeWaveform,
+   setActiveWaveform). It settles, and never rejects, once audio.activeWaveform
+   holds the outcome. The sample engine starts a second load for a key that is
+   still loading, so whoever must wait for the active instrument (a Composer
+   playback, bridge/hkl-side.ts) waits on this and loads nothing. */
+let wfLoad: Promise<void> | null = null;
+function trackWfLoad(load: Promise<void>): void {
+  wfLoad = load;
+  void load.then(() => { if (wfLoad === load) wfLoad = null; });
+}
+export function activeInstrumentLoad(): Promise<void> | null { return wfLoad; }
+
 export function changeWaveform(): void {
   const sel = document.getElementById('waveform') as HTMLSelectElement;
   const wf = sel.value;
@@ -456,7 +468,7 @@ export function changeWaveform(): void {
     audio.wfLoadingKey = wf;
     initAudio();
     wfStartLoading(sel, instr.samples.length);
-    SampleEngine.loadInstrument(wf, function (loaded: number, tot: number) {
+    trackWfLoad(SampleEngine.loadInstrument(wf, function (loaded: number, tot: number) {
       wfUpdateLoading(sel, loaded, tot);
     }).then(function () {
       console.log(instr.name + ' loaded');
@@ -470,7 +482,7 @@ export function changeWaveform(): void {
       console.error((instr.name || wf) + ' load failed:', err);
       SampleEngine.unloadInstrument(wf); /* ensure no partial buffers linger */
       wfFinishLoading(sel, false);
-    });
+    }));
     return;
   }
   /* already loaded or oscillator — switch immediately (live voices only, as
@@ -498,7 +510,7 @@ export function setActiveWaveform(wf: string): void {
   if (!isOsc && !SampleEngine.isInstrumentLoaded(wf)) {
     audio.wfLoadingKey = wf;
     initAudio();
-    SampleEngine.loadInstrument(wf).then(function () {
+    trackWfLoad(SampleEngine.loadInstrument(wf).then(function () {
       audio.wfLoadingKey = null;
       audio.activeWaveform = wf;
       reflect();
@@ -506,7 +518,7 @@ export function setActiveWaveform(wf: string): void {
       audio.wfLoadingKey = null;
       SampleEngine.unloadInstrument(wf);
       console.error('sync-to-composer instrument load failed: ' + wf, err);
-    });
+    }));
     return;
   }
   audio.activeWaveform = wf;

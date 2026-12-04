@@ -1,14 +1,13 @@
 // Built-in key / aftertouch calibration, started and ended from HKL
-// (Lumatone firmware 1.5.0+).
+// (Lumatone firmware 1.5.0, which HKL requires).
 //
 // The firmware's own routine learns every key's thresholds from touch: 24h
 // (keys) or 0Fh (aftertouch) puts all five boards in calibration mode, the
 // player presses the keys, and the routine ends when it is confirmed (the
 // learned values replace the stored per-key thresholds) or canceled (nothing
-// is saved). Before 1.5.0 only a board's two macro buttons could end it; 1.5.0
-// adds 52h, which does it from software. A start is therefore only ever sent to
-// 1.5.0+ — on older firmware a unit without working macro buttons would stay in
-// calibration mode until it is power-cycled.
+// is saved). 52h ends it from software. Firmware before 1.5.0 has no 52h: only
+// a board's two macro buttons end a calibration there, or a power cycle. HKL
+// does not check the version before a start (docs/decisions.md, 2026-12-03).
 //
 // While a calibration runs the firmware answers every command except 52h with
 // STATE, so the phase (lumatone.keyCal, written only here) holds color sync off;
@@ -40,8 +39,7 @@ import {
   SYSEX_ACK, SYSEX_NACK, SYSEX_BUSY, SYSEX_STATE,
   SYSEX_CMD_CALIBRATE_KEYS, SYSEX_CMD_CALIBRATE_AFTERTOUCH,
   SYSEX_CMD_CONFIRM_CALIBRATION, SYSEX_CMD_GET_FIRMWARE_REVISION,
-  CONFIRM_CALIBRATION_FIRMWARE,
-  firmwareAtLeast, buildRequestSysEx, buildToggleSysEx,
+  buildRequestSysEx, buildToggleSysEx,
 } from './protocol.js';
 import type { SysexMessage } from '../types.js';
 
@@ -98,13 +96,6 @@ function request(msg: SysexMessage, onReply: (st: number, data: Uint8Array) => v
 export function startKeyCal(kind: KeyCalKind): void {
   if (lumatone.keyCal !== 'idle') return;
   if (!midi.midiOut) { set('idle', 'No Lumatone connected.'); return; }
-  if (!firmwareAtLeast(lumatone.firmware, CONFIRM_CALIBRATION_FIRMWARE)) {
-    const fw = lumatone.firmware;
-    set('idle', 'Needs firmware 1.5.0 or later ('
-      + (fw ? 'this Lumatone reports ' + fw.join('.') : 'this Lumatone has not reported its version')
-      + '): older firmware ends a calibration only with the macro buttons.');
-    return;
-  }
   set('starting', 'Starting ' + kind + ' calibration…');
   /* colors still queued would only be refused once the mode changes */
   if (sysex.isInProgress) sysex.replaceQueue([]);
@@ -128,7 +119,7 @@ export function endKeyCal(confirm: boolean): void {
   const back = (text: string): void => { if (lumatone.keyCal === 'ending') set(running, text); };
   const sent = request(buildToggleSysEx(SYSEX_CMD_CONFIRM_CALIBRATION, confirm), (st) => {
     if (st === SYSEX_ACK) awaitNormalMode(running, confirm, KEYCAL_MODE_POLL_TRIES);
-    else if (st === SYSEX_NACK) finish('The Lumatone was not in a calibration.', true);
+    else if (st === SYSEX_NACK) finish('The Lumatone was not in a calibration.');
     else if (st === SYSEX_STATE) finish('The Lumatone is in another mode (pedal calibration or demo), not a key calibration.');
     else back('The Lumatone refused (status ' + st + '); the calibration is still running.');
   }, () => back('No reply from the Lumatone; the calibration may still be running.'));
@@ -159,13 +150,10 @@ function awaitNormalMode(running: KeyCalPhase, confirm: boolean, triesLeft: numb
 /* The device is out of calibration mode. The routine repainted the keys, so
    the color cache is void: sync every key again. A confirmed key calibration
    replaced the per-key thresholds, so the press-time scales are read again
-   (after a cancel the read returns the table already in use). askVersion: the device is in
-   normal mode but an adopted calibration left its version unknown, so ask as a
-   connect does. */
-function finish(text: string, askVersion = false): void {
+   (after a cancel the read returns the table already in use). */
+function finish(text: string): void {
   set('idle', text);
   lumatone.deviceColors = null;
-  if (askVersion && !lumatone.firmware) sysex.queryFirmware(() => syncLumatoneColors(), adoptKeyCal);
   syncLumatoneColors();
   refreshKeyScales();
 }

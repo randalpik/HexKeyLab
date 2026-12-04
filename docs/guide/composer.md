@@ -204,6 +204,8 @@ Over a selection, `Ctrl+H` and `Ctrl+M` switch every empty bar in it together. A
 
 **Playback**: `Space` plays from the cursor (click **Rewind** first to start from the beginning). A bar follows each sounding voice. `Space` again stops and returns the cursor to where playback started; `←` / `→` stop and leave the cursor where you heard; `Ctrl+←` / `Ctrl+→` skip back or forward a measure. Playback follows the tempo, dynamics, articulations, slurs, pedal and repeats.
 
+If HKL can't sound the score, playback doesn't start and the status bar says what to do: turn **Audio** on in HKL, or click once in the HKL tab (a browser lets a page play sound only after you have clicked or typed in it). With HKL's **Piano output** on, playback always runs.
+
 HKL sounds each note at its own pitch and lights the key that plays it, if HKL's current layout has one; a note with no key still sounds. You can play along on HKL: your keys and the score's are separate, even on the same key. Changing HKL's tuning, mapping or reference while the score plays does not retune it.
 
 **Performance mode** (`Shift+Space`, or **Perform**): you play the score live on HKL and the cursor follows you, for recording a video with the score moving along. It works on one-instrument scores.
