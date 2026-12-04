@@ -20,19 +20,15 @@ off the overlay's lattice.
   attacks (threshold −60 dBFS, `--noise`). It reads OBS audio track 0; if the
   recording also carries a microphone, put HKL on a separate track and select
   it with `--audio-track N`.
-- **Takes separated by at least 2 s of silence.** One `.mkv` can hold a whole
+- **Takes separated by at least 0.5 s of silence.** One `.mkv` can hold a whole
   session; each stretch of sound is a take.
 - **The overlay's lattice in the frame, with its white outline.** `trim.py`
   finds the lattice by that outline, so the scene may put it anywhere (moved
-  up to make room for a tall score, say). Onsets are read from a crop
-  rectangle around the lattice: one of two presets by frame size — 1080×1920
-  (vertical: the lattice in a full-width band at y 970–1350) and 1920×1080
-  (horizontal: x 40–1880, y 580–1060) — when the lattice sits inside it, and
-  otherwise the outline's bounding box, which `trim.py` prints. For an overlay
-  with no outline, pass `--lattice W:H:X:Y` (ffmpeg crop order: width, height,
-  left, top) and check it with `--onsets --crop-png crop.png`. The rectangle
-  should cover the whole lattice and nothing else that moves; a "crop noise"
-  warning means it caught camera.
+  up to make room for a tall score, say). Onsets are read from the outline's
+  bounding box. For an overlay with no outline, pass `--lattice W:H:X:Y`
+  (ffmpeg crop order: width, height, left, top) and check it with
+  `--onsets --crop-png crop.png`. The rectangle should cover the whole lattice
+  and nothing else that moves; a "crop noise" warning means it caught camera.
 
 ## Workflow
 
@@ -62,7 +58,8 @@ $T $S out.mp4 --end last+0.5            # encode
    audio) and `seam.wav` (the last `--seam` s and first `--seam` s, repeated
    `--loops` times) to a temp dir (`--workdir` to choose) and plays the seam
    with `ffplay`; `--no-play` only writes the files. Adjust `--end` (or
-   `--fade-out`, under Notes) until the seam sounds right.
+   `--fade-out`, under Notes) until the seam sounds right. Ctrl+C stops the
+   playback.
 4. **Encode** once: the same command without `--preview`.
 
 ## Loop model
@@ -94,9 +91,8 @@ $T $S out.mp4 --end last+0.5            # encode
 ## Onsets come from the lattice video, not the audio
 
 `--onsets` (and `--end last±D`) read key events off the overlay's lattice. The
-crop (covering the whole lattice: the preset for the frame size, or the
-outline's box when the lattice is not inside the preset; `--lattice`
-overrides, `--crop-png` shows it) is reduced to a grid of 24 px cells, mean
+crop (the bounding box of the overlay's outline; `--lattice` overrides,
+`--crop-png` shows it) is reduced to a grid of 24 px cells, mean
 luma each, so a hex spans two or three cells. Per cell, a lightening is a
 key-down. A darkening that is re-lit within 6 frames is HKL's re-strike flash —
 a re-struck key is painted unselected for 60 ms (`KEY_FLASH_MS`,
@@ -141,11 +137,15 @@ reference because it is what the audio is heard against, and it can't be moved
 without re-breaking that.
 
 - **The camera part** is, per column, everything above the overlay's white
-  outline. The outline is found by shape, anywhere in the frame: of the pixels
-  that are white (min RGB ≥ 200) in eight frames sampled across the cut (across
-  the take, when the onsets were read from it too), the largest connected group, which must be a thin line (it covers about 5% of
-  its bounding box; lit keys on camera and other solid shapes cover most of
-  theirs, and note labels are small). Its topmost pixel in a column is that
+  outline. The outline is found by shape, anywhere in the frame, in one frame:
+  the first of the cut (of the take, when the onsets were read from it too).
+  Of that frame's white pixels (min RGB ≥ 200) it is the largest connected
+  group, which must be a line drawing: thin (it covers about 5% of its
+  bounding box; a solid shape covers most of its own, and note labels are
+  small) and nowhere filled (no filled square wider than two of its own
+  stroke widths fits inside it, which is what something white on camera
+  touching the line adds). A frame that fails is skipped and another is
+  tried, four in all across the cut. The outline's topmost pixel in a column is that
   column's boundary, so no part of the overlay can land on the camera side.
   The lattice's top edge zigzags, so the boundary follows it rather than a
   straight line; three rows above the outline, and ±2 columns along its
@@ -175,13 +175,15 @@ without re-breaking that.
 
 ## Notes
 
-- **A rest of more than `--gap` seconds (2 s) of digital silence inside one
+- **A rest of more than `--gap` seconds (0.5 s) of digital silence inside one
   piece shows up as two takes**; span them with `--take A-B` or `--take all`.
   `--list` prints the silence before each take, and `trim.py` prints a hint
-  when the chosen take borders a gap under 3 s. Raising `--gap` is not the
-  fix: a legitimate take has followed as little as 2.26 s of setup silence.
-  Such rests are rare; the longest seen so far, a 1.93 s fermata, fits under
-  2 s.
+  when the chosen take borders a gap under 3 s. The gate is short on purpose:
+  takes restarted in quick succession sit about a second apart (1.07 s, the
+  closest in one session), and no threshold separates those from a long rest.
+  Of 62 finished videos, four hold a silence longer than 0.5 s (0.62, 0.71,
+  1.12 and 1.93 s) and each splits in two. Lowering `--gap` further does not
+  help: under 0.4 s, staccato pieces split into many takes.
 - A click at the loop seam in one player but not in Audacity is the player,
   not the file: Audacity loops the wav sample-accurately. Raise `--pre` if the
   click is on the head side, `--tail-silence` (try 0.02) if on the tail side.

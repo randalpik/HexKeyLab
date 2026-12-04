@@ -114,18 +114,6 @@ def aubio_onsets(wav, threshold):
     return [float(x) for x in r.stdout.split()]
 
 
-# Lattice crops per OBS frame size, covering the WHOLE lattice where the scene usually puts
-# it; a lattice that is not inside its preset is read from its outline's box instead
-# (lattice_crop). The overlay is opaque inside its outline and the area around it in both
-# layouts is static (black band / dark backdrop), so the rectangle may extend past the
-# outline: measured 2026-10-14, no cell outside the hexes changes in >0.1% of frames.
-# ffmpeg crop order w:h:x:y.
-LAYOUTS = {
-    (1080, 1920): "1080:420:0:950",    # vertical: lattice band y 970-1350, full width
-    (1920, 1080): "1900:520:10:560",   # horizontal: lattice parallelogram x 40-1880, y 580-1060
-}
-
-
 def probe_size(path):
     r = run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries",
              "stream=width,height", "-of", "csv=p=0", path])
@@ -133,9 +121,11 @@ def probe_size(path):
     return int(w), int(h)
 
 
-GAP_DEFAULT = 2.0  # s of digital silence that separates takes. Library (35 kept takes): the shortest
-                   # setup pause before a legitimate take is 2.26 s, the longest
-                   # rest inside a kept take 0.62 s; in-piece fermatas longer than 2 s (rare) need --take A-B.
+GAP_DEFAULT = 0.5  # s of digital silence that separates takes. Short on purpose (Max, 2026-12-03): takes
+                   # restarted in quick succession sit about a second apart (1.07 s, the closest in one
+                   # session), and a piece that holds a longer rest is spanned by hand with --take A-B.
+                   # Library, 62 finished videos: four hold a silence above 0.40 s (0.62, 0.71, 1.12 and
+                   # 1.93 s) and split in two; under 0.40 s the staccato pieces split into many takes.
 CELL = 24          # full-res px per tracking cell (a hex is ~60 px wide, so 2-3 cells)
 CELL_THR = 10      # luma-level change of a cell mean that counts as an event (noise floor ~1-2)
 FLASH_FRAMES = 6   # HKL paints a re-struck key unselected for KEY_FLASH_MS = 60 ms (3-4 frames at
@@ -326,14 +316,18 @@ def video_onsets(src, audio_track, crop, onset, seg_end, workdir, thr=CELL_THR, 
 
 # Overlay outline. The overlay draws a white line around the whole lattice, and the scene may
 # put the lattice anywhere in the frame, so the outline is found by shape, not by position: of
-# the pixels that are white in every sampled frame, the largest connected group, which must be
-# thin. Everything else that stays white is small or solid (note labels, lit keys on camera),
-# and a search for "the first white pixel below some row" lands on a label wherever that row
-# is already inside the lattice.
-WHITE = 200            # min(R, G, B) of an outline pixel, in every sampled frame
-OUTLINE_SAMPLES = 8    # frames sampled across the take
+# one frame's white pixels, the largest connected group, which must be a line drawing (the
+# outline with the band seams inside it, one stroke wide throughout). Everything else white in
+# a frame is smaller (note labels, lit keys on camera), and a search for "the first white pixel
+# below some row" lands on a label wherever that row is already inside the lattice. The overlay
+# holds still through a take, so one frame is enough; a frame in which something white on camera
+# touches the line holds a filled shape, fails, and the next frame is tried.
+WHITE = 200            # min(R, G, B) of an outline pixel
+OUTLINE_TRIES = (0.0, 0.5, 0.25, 0.75)   # where in the take a frame is looked at, in order, until one holds the outline
 OUTLINE_FILL = 0.15    # most of its bounding box an outline may cover: a line around the lattice
                        # covers ~0.05 of it, a solid white shape most of it
+OUTLINE_SOLID = 2.0    # widest filled square the group may hold, in widths of its own stroke
+WHITE_TABLE = bytes(1 if v >= WHITE else 0 for v in range(256))
 
 
 def probe_video(path):
@@ -343,20 +337,16 @@ def probe_video(path):
     return dict(line.split("=", 1) for line in r.stdout.strip().splitlines() if "=" in line)
 
 
-def always_white(src, times, width, height):
-    """One byte per frame pixel: 1 where min(R, G, B) >= WHITE in the frame at every time."""
-    table = bytes(1 if v >= WHITE else 0 for v in range(256))
-    acc = None
-    for t in times:
-        r = subprocess.run(["ffmpeg", "-hide_banner", "-loglevel", "error", "-ss", f"{t:.6f}", "-i", src,
-                            "-frames:v", "1", "-an", "-vf", "format=rgb24", "-f", "rawvideo", "-"],
-                           stdout=subprocess.PIPE, stderr=subprocess.PIPE)
-        if r.returncode != 0 or len(r.stdout) != width * height * 3:
-            die(f"outline sample at {t:.3f}s failed: " + r.stderr.decode(errors="replace").strip()[-200:])
-        b = r.stdout.translate(table)     # 0/1 per byte; ANDing the planes as big ints is bytewise
-        w = int.from_bytes(b[0::3], "big") & int.from_bytes(b[1::3], "big") & int.from_bytes(b[2::3], "big")
-        acc = w if acc is None else acc & w
-    return acc.to_bytes(width * height, "big")
+def white_frame(src, t, width, height):
+    """One byte per pixel of the frame at t: 1 where min(R, G, B) >= WHITE."""
+    r = subprocess.run(["ffmpeg", "-hide_banner", "-loglevel", "error", "-ss", f"{t:.6f}", "-i", src,
+                        "-frames:v", "1", "-an", "-vf", "format=rgb24", "-f", "rawvideo", "-"],
+                       stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    if r.returncode != 0 or len(r.stdout) != width * height * 3:
+        die(f"outline frame at {t:.3f}s failed: " + r.stderr.decode(errors="replace").strip()[-200:])
+    b = r.stdout.translate(WHITE_TABLE)   # 0/1 per byte; ANDing the planes as big ints is bytewise
+    w = int.from_bytes(b[0::3], "big") & int.from_bytes(b[1::3], "big") & int.from_bytes(b[2::3], "big")
+    return w.to_bytes(width * height, "big")
 
 
 def largest_component(white, width, height):
@@ -405,36 +395,61 @@ def largest_component(white, width, height):
     return [run_ for i, run_ in enumerate(runs) if find(i) == best]
 
 
-def find_outline(src, t0, t1, width, height):
-    """The overlay's outline between t0 and t1: (top, box), top = per frame column the outline's
-    first row (None where it has none), box = (x0, y0, x1, y1) inclusive. None when the frame
-    holds no such shape."""
-    times = [t0 + (t1 - t0) * (i + 0.5) / OUTLINE_SAMPLES for i in range(OUTLINE_SAMPLES)]
-    runs = largest_component(always_white(src, times, width, height), width, height)
+def outline_in(white, width, height):
+    """The overlay's outline in one frame's white map (white_frame): (top, box), top = per frame
+    column the outline's first row (None where it has none), box = (x0, y0, x1, y1) inclusive.
+    None when the largest white group is not a line drawing."""
+    runs = largest_component(white, width, height)
     if not runs:
         return None
-    top = [None] * width
+    top, group = [None] * width, bytearray(width * height)
     for y, x, e in runs:
+        group[y * width + x:y * width + e] = b"\x01" * (e - x)
         for c in range(x, e):
             if top[c] is None:
                 top[c] = y
     box = (min(x for _, x, _ in runs), runs[0][0], max(e for _, _, e in runs) - 1, runs[-1][0])
     if sum(e - x for _, x, e in runs) > OUTLINE_FILL * (box[2] - box[0] + 1) * (box[3] - box[1] + 1):
         return None
-    return top, box
+    # Nothing in a line drawing is much wider than its stroke, whatever its size. The stroke is
+    # the median height of the line at its top edge; a filled square more than OUTLINE_SOLID
+    # strokes wide is something else white that touches the line (a reflection on camera).
+    strokes = []
+    for c, y in enumerate(top):
+        if y is not None:
+            i = y * width + c
+            n = 1
+            while y + n < height and group[i + n * width]:
+                n += 1
+            strokes.append(n)
+    limit = int(OUTLINE_SOLID * sorted(strokes)[len(strokes) // 2])
+    group[0::width] = bytes(height)      # one empty column, so a shift never joins a row's end to the next row's start
+    s = int.from_bytes(group, "big")     # after k passes a pixel is left only at the corner of a filled (k + 1)-square
+    for _ in range(limit):
+        s &= (s >> 8) & (s >> 8 * width) & (s >> 8 * (width + 1))
+        if not s:
+            return top, box
+    return None
 
 
-def lattice_crop(box, preset):
-    """The onset crop for a lattice whose outline has this bounding box: the frame size's preset
-    when the lattice sits inside it, else the box itself, widened to even pixels (ffmpeg crops
-    yuv420p on its chroma grid). Returns (crop, is_preset)."""
+def find_outline(src, t0, t1, width, height):
+    """The overlay's outline between t0 and t1 (outline_in), from the first frame of
+    OUTLINE_TRIES that holds it; None when none does."""
+    for f in OUTLINE_TRIES:
+        found = outline_in(white_frame(src, t0 + (t1 - t0) * f, width, height), width, height)
+        if found:
+            return found
+    return None
+
+
+def lattice_crop(box):
+    """The onset crop for a lattice whose outline has this bounding box (x0, y0, x1, y1): the
+    box, widened to even pixels (ffmpeg crops yuv420p on its chroma grid), in ffmpeg's order
+    w:h:x:y. Inside the outline the overlay is opaque; the corners of the box outside it are
+    the scene's static backdrop."""
     x0, y0, x1, y1 = box
-    if preset:
-        cw, ch, cx, cy = (int(v) for v in preset.split(":"))
-        if cx <= x0 and cy <= y0 and x1 < cx + cw and y1 < cy + ch:
-            return preset, True
     x0, y0 = x0 - x0 % 2, y0 - y0 % 2
-    return f"{x1 + 1 + (x1 + 1 - x0) % 2 - x0}:{y1 + 1 + (y1 + 1 - y0) % 2 - y0}:{x0}:{y0}", False
+    return f"{x1 + 1 + (x1 + 1 - x0) % 2 - x0}:{y1 + 1 + (y1 + 1 - y0) % 2 - y0}:{x0}:{y0}"
 
 
 # Camera shift. A webcam reaches OBS later than the overlay's browser source, so a press
@@ -496,8 +511,7 @@ def main():
     ap.add_argument("--list", action="store_true", help="print the take table and exit")
     ap.add_argument("--onsets", action="store_true", help="print the take's onsets (from the lattice video) and exit")
     ap.add_argument("--audio-onsets", action="store_true", help="use aubio on the audio instead of the lattice video")
-    ap.add_argument("--lattice", help="onset crop W:H:X:Y around the whole lattice (default: the preset for the frame size, "
-                    "or the box of the overlay's outline when the lattice is not inside the preset)")
+    ap.add_argument("--lattice", help="onset crop W:H:X:Y around the whole lattice (default: the box of the overlay's outline)")
     ap.add_argument("--cell-thr", type=int, default=CELL_THR, help="luma-level change of a lattice cell that counts as a key event (default 10; noise ~1-2)")
     ap.add_argument("--crop-png", help="write the lattice crop of one frame here, to check --lattice")
     ap.add_argument("--take", default="-1", help="take from --list: N (negative = from end; default -1), a range A-B, or 'all' — "
@@ -512,7 +526,8 @@ def main():
     ap.add_argument("--curve", default="hsin", help="afade curve (hsin, tri, qsin, exp...; default hsin)")
     ap.add_argument("--audio-track", type=int, default=0)
     ap.add_argument("--noise", type=float, default=-60.0, help="silence threshold dBFS (default -60)")
-    ap.add_argument("--gap", type=float, default=GAP_DEFAULT, help=f"min silence between takes, seconds (default {GAP_DEFAULT}; a legitimate take has followed 2.26 s)")
+    ap.add_argument("--gap", type=float, default=GAP_DEFAULT, help=f"min silence between takes, seconds (default {GAP_DEFAULT}; a longer rest inside a piece "
+                    "is spanned with --take A-B)")
     ap.add_argument("--min-take", type=float, default=1.0, help="ignore sound segments shorter than this")
     ap.add_argument("--onset-threshold", type=float, default=0.3, help="aubioonset -t (default 0.3)")
     ap.add_argument("--preview", action="store_true", help="render the audio seam looped and play it; no video encode")
@@ -565,7 +580,7 @@ def main():
     need_onsets = a.onsets or (a.end or "").startswith("last")
     onsets = []  # absolute source times, audio-aligned
     outline = None  # (top, box) from find_outline, once looked for; the overlay holds still through a take
-    # A >1 s digital-silence rest splits a piece into two "takes"; an explicit end past the
+    # A rest of digital silence longer than --gap splits a piece into two "takes"; an explicit end past the
     # take boundary extends the analysis window to it.
     e = (a.end or "").strip()
     if e and not e.startswith("last"):
@@ -579,15 +594,11 @@ def main():
         else:
             crop = a.lattice
             if not crop:
-                size = probe_size(a.src)
-                outline = find_outline(a.src, onset, seg_end, *size)
-                crop, preset = lattice_crop(outline[1], LAYOUTS.get(size)) if outline else (LAYOUTS.get(size), True)
-                if not crop:
-                    die("no overlay outline found and no lattice preset for this frame size; pass --lattice W:H:X:Y "
-                        "(a rect around the whole lattice)")
-                if not preset:
-                    print(f"lattice outline at x {outline[1][0]}-{outline[1][2]}, y {outline[1][1]}-{outline[1][3]}: "
-                          f"outside the preset crop {LAYOUTS.get(size) or '(none for this frame size)'}, reading {crop}")
+                outline = find_outline(a.src, onset, seg_end, *probe_size(a.src))
+                if not outline:
+                    die(f"no overlay outline found in {len(OUTLINE_TRIES)} frames of the take (a thin white line around "
+                        "the lattice); pass --lattice W:H:X:Y (a rect around the whole lattice)")
+                crop = lattice_crop(outline[1])
             if a.crop_png:
                 run(["ffmpeg", "-y", "-hide_banner", "-loglevel", "error", "-ss", f"{onset + 1.0:.3f}",
                      "-i", a.src, "-frames:v", "1", "-vf", f"crop={crop}", a.crop_png])
@@ -658,7 +669,10 @@ def main():
              "-filter_complex", fc, "-c:a", "pcm_s16le", seam])
         print(f"preview: {seam}  (tail {S:.2f}s + head {S:.2f}s, x{a.loops}); full clip: {clip}")
         if not a.no_play:
-            subprocess.run(["ffplay", "-nodisp", "-autoexit", "-loglevel", "error", seam])
+            try:
+                subprocess.run(["ffplay", "-nodisp", "-autoexit", "-loglevel", "error", seam])
+            except KeyboardInterrupt:   # Ctrl+C is how an audition is stopped; ffplay got the signal too
+                print()
         return
 
     # --- encode --------------------------------------------------------------
@@ -684,8 +698,8 @@ def main():
                 f"at {total:.3f}")
         outline = outline or find_outline(a.src, cut_start, cut_start + L, W, H)
         if not outline:
-            die("--cam-shift: no overlay outline in the frame (a thin white line around the lattice, white in "
-                f"{OUTLINE_SAMPLES} frames across the cut); encode with --cam-shift 0")
+            die(f"--cam-shift: no overlay outline in {len(OUTLINE_TRIES)} frames of the cut (a thin white line around "
+                "the lattice); encode with --cam-shift 0")
         lim, extra = camera_limits(outline[0], W)
         mask = os.path.join(workdir, "cammask.yuv")
         write_mask(mask, lim, W, H)
