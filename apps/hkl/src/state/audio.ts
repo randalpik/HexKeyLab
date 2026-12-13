@@ -37,7 +37,8 @@ export const audio: {
   /* Master chain (built in initAudio): all source buses route through
      masterBus → highShelf → limiter → destination. Defaults are neutral
      (shelf 0 dB, limiter threshold −3 dB) so behavior matches pre-chain
-     output for a single voice. Dialed in via the ?loopdiag=1 overlay. */
+     output for a single voice. Dialed in via the ?loopdiag=1 overlay. The
+     reverb's nodes hang off highShelf and limiter and live in audio/reverb.ts. */
   masterBus: GainNode | null;
   highShelf: BiquadFilterNode | null;
   limiter: DynamicsCompressorNode | null;

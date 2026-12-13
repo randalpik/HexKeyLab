@@ -34,6 +34,7 @@ import { updateInfo } from '../render/info.js';
 import { renderStaffInset } from '../render/staff-inset.js';
 import { renderComposerFrame } from '../render/composer-frame.js';
 import { initAudio, changeWaveform, toggleAudio } from '../audio/engine.js';
+import { setReverbAmount, reverbAmount } from '../audio/reverb.js';
 import { requestMidi, setLumatoneConnectionHandler } from '../midi/engine.js';
 import { handleMidiMessage } from '../midi/handler.js';
 import { initPiano } from '../midi/piano.js';
@@ -114,6 +115,8 @@ function applyPrefsToDom(p: PrefsV1): void {
   $<HTMLSelectElement>('selHexSize').value = p.hexSize;
   $<HTMLInputElement>('cbAudio').checked = p.audioEnabled;
   $<HTMLSelectElement>('waveform').value = p.waveform;
+  $<HTMLInputElement>('reverbAmt').value = String(p.reverb);
+  $<HTMLOutputElement>('reverbVal').value = String(p.reverb);
   $<HTMLSelectElement>('pedalExpr').value = p.pedalExpr;
   $<HTMLSelectElement>('pedalSus').value = p.pedalSus;
   $<HTMLInputElement>('cbAutoSync').checked = p.autoSync;
@@ -403,6 +406,20 @@ $<HTMLButtonElement>('btnClear').addEventListener('click', clearSelection);
 // Audio
 $<HTMLInputElement>('cbAudio').addEventListener('change', toggleAudio);
 $<HTMLSelectElement>('waveform').addEventListener('change', changeWaveform);
+/* Reverb: the amount and its readout follow the drag; it is saved when the drag ends. A
+   focused slider holds the QWERTY note keys (keyboard-notes.ts), so a pointer
+   release gives the focus back; a slider reached with Tab keeps it, for the
+   arrow keys. */
+{
+  const rv = $<HTMLInputElement>('reverbAmt');
+  const readout = $<HTMLOutputElement>('reverbVal');
+  rv.addEventListener('input', () => {
+    setReverbAmount(rv.valueAsNumber);
+    readout.value = String(reverbAmount());
+  });
+  rv.addEventListener('change', () => savePrefs({ reverb: reverbAmount() }));
+  rv.addEventListener('pointerup', () => rv.blur());
+}
 
 // Pedal roles: what each Lumatone pedal jack does. setJackRole re-reads the
 // pedal's position under the new role, so a change made while the pedal is
@@ -469,6 +486,7 @@ function resetToDefaults(): void {
 
   if (audio.audioEnabled !== p.audioEnabled) toggleAudio();
   if (audio.activeWaveform !== p.waveform) changeWaveform();
+  setReverbAmount(p.reverb);
   if (lumatone.autoSyncEnabled !== p.autoSync) toggleAutoSync();
   if (lumatone.keyEffects !== p.lumatoneKeyEffects) toggleLumatoneKeyEffects();
 
@@ -512,6 +530,7 @@ if (prefs.manualRef) {
   }
 }
 setOutline();
+setReverbAmount(prefs.reverb); /* kept until the audio context exists */
 if (prefs.audioEnabled) toggleAudio();
 lumatone.keyEffects = prefs.lumatoneKeyEffects; /* before Auto-sync's first push */
 if (prefs.autoSync) toggleAutoSync();

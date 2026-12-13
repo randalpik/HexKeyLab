@@ -12307,3 +12307,32 @@ From the backlog: "Playback can get in a weird state if it starts before HKL's a
 **Gates**: `test/hkl-midi/playback-voices.mjs` sections R (refusals, run while the page's context is suspended) and L (the instrument wait); Composer fixtures `playback_refused_reports_why` (failed on the code before with `status is "Playback finished."`) and `playback_refusal_after_stop_is_swallowed`. The two HKL page gates that send `play-score` now get a user gesture from their driver: before, every score they sent ran over a suspended context.
 
 **Where**: `packages/bridge/src/protocol.ts` (`PlaybackRefusal`), `apps/hkl/src/bridge/hkl-side.ts`, `apps/hkl/src/audio/engine.ts`, `apps/composer/src/main.ts`; `docs/architecture/hkl.md` → Composer playback, `docs/architecture/composer.md`, `docs/guide/composer.md`.
+
+## Reverb: one synthesized room on HKL's master chain, one slider (2026-12-12, Max)
+
+From the backlog (ENGINE: "Reverb option"). Max asked for a Reverb slider under Transpose, tuned for a piano sound, with one dimension of intensity and no separate room size or wetness; he approved the spec as proposed and added one rule: the toolbar must not gain height.
+
+**Picked**:
+- **In HKL, not in `@hkl/engine`.** The engine hands its voices to a destination node the host gives it, so the master chain is the host's. `apps/hkl/src/audio/reverb.ts` imports nothing, so moving it into the engine for the other products is a later scope of its own.
+- **A ConvolverNode fed an impulse response HKL synthesizes** (seeded noise, decay time set per frequency). No file to ship or license, the same room for everyone, and the pure half of the module is gated under Node.
+- **One fixed room; the slider sets only the wet level**, 0 = off, then linear in dB from −36 dB to −8 dB. Default 0, so nobody's sound changes until they move it.
+- **Fed after the high shelf, joined before the limiter**: the reverb hears the dry sound as the listener does, and the capture tap records it.
+- **One room for every note and velocity**, after Max's ruling on the Korg brightness curve ("If we want to add a reverb or other filters on top of this, consistency would be preferred").
+
+**Rejected: an algorithmic reverb** (a delay network in an AudioWorklet). Its parameters move without a rebuild, but such designs usually modulate their delay lines to hide ringing, which moves the tail's pitch by a few cents. A convolution cannot change pitch, which is the property a JI instrument needs from its tail. It also puts no script on the audio thread.
+
+**Rejected: holding total level constant** by trimming the dry as the wet rises. Every gain upstream would then depend on the slider.
+
+**Given up**: total output level is no longer independent of this control. The dry path is untouched, so the velocity gains and the tools' gains keep their meaning for the direct sound; the wet adds to it (about 0.6 dB on a steady mid-range sound at 100, by arithmetic), and a dense texture reaches the limiter sooner.
+
+**Not built**: a decay that grows with the slider. With a fixed room a low setting is the same hall heard faintly. To be reconsidered only if low settings sound wrong to Max.
+
+**Accepted by ear (2026-12-13, Max)**: every number in `DEFAULT_ROOM` (decay 1.8 s, 0.9 s at 8 kHz, pre-delay 20 ms, low cut 180 Hz, −8 dB at 100) stands as first proposed, after he tried the `?loopdiag=1` overlay's "Reverb room" rows, which change them live and unsaved. On the range: "At -8 dB at 100, the exposed range is useful (I've settled on 75 for a Chopin nocturne, for example)." Amount 75 is about −15 dB by the slider law.
+
+**Toolbar**: the Transpose row and the Reverb row share one grid (`.tp-stack`): 48 px + 4 px + 17 px = 69 px inside the group's fixed 87 px (79 px of content). Measured on the static markup (the file loaded directly, no script running) in headless Chromium and Firefox, against HEAD's: the group's height and width, the transpose columns' x positions and the Clear button are unchanged in both; the Transpose row sits 10.5 px higher, the stack being centered as a whole.
+
+**Added 2026-12-13 (Max)**: the amount as a number out of 100 to the right of the slider, which is shortened for it; the number is right-aligned with the transpose block, so the block is no wider and Clear stays centered where it was (measured in both browsers: "100" is 20.6 px, the fifth transpose column 22.5 px at its narrowest). The overlay's "Reverb room" rows stay after the defaults are settled ("I think it makes sense to keep those sliders there").
+
+**Gates**: `test/reverb/check.mjs` (63 checks; pure Node): the generated response against its parameters, at 44.1 kHz and 48 kHz and for a second room, and the slider law. `test/reverb/nodes.mjs` (7 cases; headless Chromium, an `OfflineAudioContext`): the nodes' output against the response × the slider law, within 1.2e-5 of peak. Not gated: the slider's wiring, `initAudio`'s connection, Firefox's convolver. Not run: anything against the running app (no dev server was up that day).
+
+**Where**: `apps/hkl/src/audio/reverb.ts`, `audio/engine.ts` (`initAudio`), `audio/diagnostics/loopOverlay.ts`, `state/persistence.ts` (`reverb`), `ui/init.ts`, `ui/tooltips.ts`, `apps/hkl/index.html`; `test/reverb/`; `docs/architecture/hkl.md` → Reverb, `docs/architecture/engine.md` → Signal path, `docs/guide/core.md` → Instruments.

@@ -10,6 +10,7 @@
 import { isMapping, type Mapping } from '@hkl/shared/mapping.js';
 import { TUNING_MODES } from '@hkl/shared/freq.js';
 import { PEDAL_ROLES, type PedalRole } from './pedal.js';
+import { clampReverbAmount } from '../audio/reverb.js';
 
 const STORAGE_KEY = 'hkl.prefs.v1';
 
@@ -106,6 +107,9 @@ export interface PrefsV1 {
   hexSize: HexSize;
   audioEnabled: boolean;
   waveform: string;
+  /** Reverb amount (toolbar "Reverb:"), an integer 0…100; 0 is off
+   *  (audio/reverb.ts). */
+  reverb: number;
   /** What each Lumatone pedal jack does (state/pedal.ts): the expression jack
    *  (CC 4) and the sustain jack (CC 64). */
   pedalExpr: PedalRole;
@@ -192,6 +196,7 @@ export const DEFAULT_PREFS: PrefsV1 = {
      as an empty-type oscillator. "splendid_piano" is the menu's "Piano" option
      (test/hkl-midi/fresh-profile.mjs pins every select-backed default). */
   waveform: "splendid_piano",
+  reverb: 0,
   pedalExpr: "sustain",
   pedalSus: "sustain",
   autoSync: false,
@@ -329,6 +334,7 @@ export function loadPrefs(): PrefsV1 {
         : DEFAULT_PREFS.audioEnabled,
     waveform:
       typeof o.waveform === "string" ? o.waveform : DEFAULT_PREFS.waveform,
+    reverb: clampReverbAmount(o.reverb),
     pedalExpr: isPedalRole(o.pedalExpr) ? o.pedalExpr : DEFAULT_PREFS.pedalExpr,
     /* Profiles saved by the former single Pedals dropdown: its "Sostenuto +
        Sustain" made the sustain jack the sostenuto (the expression jack was

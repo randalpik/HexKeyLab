@@ -24,6 +24,7 @@
 
 import { audio } from '../../state/audio.js';
 import { velocityCal } from '../velocityCal.js';
+import { roomParams, setRoomParams } from '../reverb.js';
 import type { SeamEvent as EmittedSeamEvent } from '../samples.js';
 
 /* The engine emits the EmittedSeamEvent fields (ctxTime, voiceKey, sampleName,
@@ -179,6 +180,7 @@ export function ensureLoopOverlay(ac: AudioContext, sampleEngine: SampleEngineSu
   controlsEl.appendChild(cb);
   controlsEl.appendChild(lbl);
   buildMasterControls(controlsEl);
+  buildReverbControls(controlsEl);
   document.body.appendChild(controlsEl);
 
   console.log('%c[loopdiag] built · Ctrl+D=freeze · Shift+D=dump',
@@ -293,6 +295,37 @@ function buildMasterControls(parent: HTMLDivElement): void {
   addParamRow(parent, 'Limit release', 0.05, 1, 0.01, 0.25,
     (v) => (v * 1000).toFixed(0) + ' ms',
     (v) => { if (audio.limiter) audio.limiter.release.value = v; });
+}
+
+/* The reverb's room (audio/reverb.ts), for tuning by ear: each row changes one
+   parameter of the room the toolbar's Reverb slider sends to. Nothing here is
+   saved; a reload returns to DEFAULT_ROOM. Every row but the level rebuilds the
+   impulse response, which drops the tail that is sounding. */
+function buildReverbControls(parent: HTMLDivElement): void {
+  const hdr = document.createElement('div');
+  hdr.textContent = '── Reverb room ──';
+  Object.assign(hdr.style, {
+    marginTop: '4px',
+    color: 'rgba(255,255,255,0.55)',
+    textAlign: 'center',
+  });
+  parent.appendChild(hdr);
+  const room = roomParams();
+  addParamRow(parent, 'Decay', 0.3, 4, 0.05, room.decayS,
+    (v) => v.toFixed(2) + ' s',
+    (v) => setRoomParams({ decayS: v }));
+  addParamRow(parent, 'Treble decay', 0.2, 1, 0.05, room.hfRatio,
+    (v) => '× ' + v.toFixed(2),
+    (v) => setRoomParams({ hfRatio: v }));
+  addParamRow(parent, 'Pre-delay', 0, 80, 1, room.preDelayMs,
+    (v) => v.toFixed(0) + ' ms',
+    (v) => setRoomParams({ preDelayMs: v }));
+  addParamRow(parent, 'Low cut', 20, 600, 10, room.lowCutHz,
+    (v) => v.toFixed(0) + ' Hz',
+    (v) => setRoomParams({ lowCutHz: v }));
+  addParamRow(parent, 'Level at 100', -24, 0, 0.5, room.topDb,
+    (v) => v.toFixed(1) + ' dB',
+    (v) => setRoomParams({ topDb: v }));
 }
 
 function resizeCanvas(): void {

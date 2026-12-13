@@ -61,6 +61,7 @@ export const TOOLTIPS: Record<string, string> = {
   cbAudio: 'Turn HKL’s sound on or off.',
   cbShowDiag: 'Show a developer view of the output level and sample-loop seams.',
   btnHkiManage: 'Import and manage your own instruments.',
+  reverbAmt: 'Set how much room reverb is added to HKL’s sound.',
   btnClear: 'Turn off every key and silence every sounding note.',
 
   // ── Analysis ────────────────────────────────────────────────────────

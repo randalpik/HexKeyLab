@@ -193,6 +193,18 @@ a.hkl-link:hover{color:#DD8CFF}
 .tpab:hover{border-color:#888}
 .tpab:disabled{opacity:.35;cursor:default;border-color:#555}
 .tpal{font-size:12px;color:#ccc;font-weight:600;line-height:1.1}
+/* Transpose over Reverb, on one grid: the two rows' `.lsel` wrappers are
+   display:contents, so both labels share the first column, the slider spans
+   the first four transpose columns, and the amount's readout sits under the
+   fifth, right-aligned with the block's edge. The slider's own width is 0
+   (min-width stretches it), so it never widens those columns; "100" is
+   narrower than a transpose column. Rows of 48 px and 17 px (the label's line;
+   the slider is 16 px) with a 4 px gap make 69 px, inside the toolbar group's
+   79 px. */
+.tp-stack{display:inline-grid;grid-template-columns:repeat(6,auto);align-items:center;gap:4px;margin-right:8px}
+.tp-stack>.lsel{display:contents}
+.tp-stack input[type=range]{grid-column:2/6;width:0;min-width:100%;height:16px;margin:0;accent-color:#fff;cursor:pointer}
+.tp-stack output{grid-column:6;justify-self:end;color:#ccc;font-variant-numeric:tabular-nums;white-space:nowrap}
 .push-btn{padding:0 10px !important;border-radius:4px !important;border:1.5px solid #555 !important;background:#222 !important;color:#999 !important;cursor:pointer !important;font-size:12px !important;font-weight:500 !important;line-height:1.8 !important;min-height:0 !important;min-width:0 !important;margin:0 !important;box-shadow:none !important;text-transform:none !important;letter-spacing:normal !important;font-family:inherit !important;outline:none !important;-webkit-appearance:none !important;appearance:none !important;transition:border-color 0.15s,background 0.15s,color 0.15s}
 .push-btn:hover:not(:disabled){border-color:#888 !important}
 .push-btn:disabled{opacity:0.4 !important;cursor:not-allowed !important}
@@ -453,6 +465,7 @@ dialog.hkl-dialog button[type=submit]:hover{border-color:#7BFFD4;color:#7BFFD4}
 </div>
 <input type="file" id="fileInputHki" accept=".hki" style="display:none">
 <input type="file" id="fileInputCdnConfig" accept=".json,application/json" style="display:none">
+<div class="tp-stack">
 <span id="transposeCtrl" class="lsel">
 <span>Transpose:</span>
 <span class="tpax"><button class="tpab" data-dq="0" data-dr="1">&#x25B2;</button><span class="tpal">P5</span><button class="tpab" data-dq="0" data-dr="-1">&#x25BC;</button></span>
@@ -461,6 +474,12 @@ dialog.hkl-dialog button[type=submit]:hover{border-color:#7BFFD4;color:#7BFFD4}
 <span class="tpax"><button class="tpab" data-dq="3" data-dr="0" data-kind="octave">&#x25B2;</button><span class="tpal">P8</span><button class="tpab" data-dq="-3" data-dr="0" data-kind="octave">&#x25BC;</button></span>
 <span class="tpax"><button class="tpab" data-dq="-7" data-dr="4" data-kind="comma">&#x25B2;</button><span class="tpal">SC</span><button class="tpab" data-dq="7" data-dr="-4" data-kind="comma">&#x25BC;</button></span>
 </span>
+<span class="lsel">
+<span>Reverb:</span>
+<input type="range" id="reverbAmt" min="0" max="100" step="1" value="0" autocomplete="off" aria-label="Reverb">
+<output id="reverbVal" for="reverbAmt">0</output>
+</span>
+</div>
 <button class="push-btn" id="btnClear">Clear</button>
 </div>
 <div class="toolbar-group" id="tb-group-analysis">

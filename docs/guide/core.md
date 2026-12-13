@@ -150,6 +150,8 @@ The **SC** step moves the chord to the keys a syntonic comma away. In Equal the 
 
 The instrument dropdown (Playback tab) offers sampled instruments (keyboards, plucked and bowed strings, woodwinds, brass, organs, accordion and voices) and three oscillator waves. Piano is the default. All are matched in loudness, and sustained instruments loop seamlessly, so you can hold a note as long as you like. While an instrument loads, the dropdown turns blue and counts its samples. Untick **Audio** to silence HKL.
 
+**Reverb** (Playback tab, under Transpose) adds the sound of a room to everything HKL plays. All the way left is off, which is where it starts; drag right for more, up to 100 (the number beside the slider). It is one room, tuned for piano, and the slider only sets how much of it you hear. The setting stays across reloads.
+
 **Import** adds your own instrument: a `.hki` bundle made in the [Analyzer](analyzer.md) or [Orchestrator](orchestrator.md), or a CDN-config `.json`. Imported instruments appear at the bottom of the dropdown, stay across reloads, and can be removed in the same dialog.
 
 **Diagnostics** is a developer view for checking sampled instruments' loops; you can leave it off.

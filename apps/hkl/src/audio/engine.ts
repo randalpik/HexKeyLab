@@ -18,6 +18,7 @@ import { savePrefs } from '../state/persistence.js';
 import { keyFreq } from '../tuning/frequency.js';
 import { SampleEngine, inflightExpRampValue } from './samples.js';
 import { initCapture } from './capture.js';
+import { initReverb } from './reverb.js';
 import {
   AFTERTOUCH_RAMP_S,
   aftertouchTargetGain, velocityBaseVol,
@@ -97,7 +98,8 @@ export function initAudio(): void {
   } else {
     console.log('AudioContext sampleRate: 44100 ✓');
   }
-  /* Master chain: all source buses → masterBus → highShelf → limiter → destination.
+  /* Master chain: all source buses → masterBus → highShelf → limiter → destination,
+     with the reverb (reverb.ts) as a second path from highShelf into the limiter.
      Defaults are tuned to be near-bypass for a single voice (shelf 0 dB; limiter
      threshold −3 dB with hard knee — single voices at the −3 dBFS sample peak
      ceiling won't push it). The limiter prevents dense-chord clipping at the
@@ -117,6 +119,9 @@ export function initAudio(): void {
   audio.masterBus.connect(audio.highShelf);
   audio.highShelf.connect(audio.limiter);
   audio.limiter.connect(audio.audioCtx.destination);
+  /* The reverb hears what the listener hears dry (after the shelf), and its
+     wet sound joins before the limiter, so the capture tap records it too. */
+  initReverb(audio.audioCtx, audio.highShelf, audio.limiter);
   /* Bus gains are pass-through (1.0). Per-waveform target amplitudes are baked
      into the per-note `vol` in noteOn so that single-note RMS lands at the same
      target (−18 dBFS) as sample-based instruments. The buses remain so future
