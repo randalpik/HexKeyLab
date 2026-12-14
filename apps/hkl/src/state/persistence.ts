@@ -118,6 +118,9 @@ export interface PrefsV1 {
   /** Show the canvas's key effects on the Lumatone: the hover lightening, and the
    *  dimming of invalid refs while Ctrl is held (firmware 1.5.0+ frame sync only). */
   lumatoneKeyEffects: boolean;
+  /** Light on keystrokes: the Lumatone's firmware brightens a key while it is held
+   *  (the Calibration panel's checkbox). On by default. */
+  lumatoneLightOnKeystrokes: boolean;
   toolbars: ToolbarVisibility;
   /** Ids of the hidden games discovered so far by playing their motifs
    *  (games/discovery.ts). Empty by default; the Secrets toolbar's Hide empties
@@ -201,6 +204,7 @@ export const DEFAULT_PREFS: PrefsV1 = {
   pedalSus: "sustain",
   autoSync: false,
   lumatoneKeyEffects: false,
+  lumatoneLightOnKeystrokes: true,
   /* Layout + Playback cover the core single-keyboard workflow; Analysis,
      Recording, and Lumatone are opt-in for users who care about those. */
   toolbars: {
@@ -345,6 +349,10 @@ export function loadPrefs(): PrefsV1 {
       typeof o.autoSync === "boolean" ? o.autoSync : DEFAULT_PREFS.autoSync,
     lumatoneKeyEffects:
       typeof o.lumatoneKeyEffects === "boolean" ? o.lumatoneKeyEffects : DEFAULT_PREFS.lumatoneKeyEffects,
+    lumatoneLightOnKeystrokes:
+      typeof o.lumatoneLightOnKeystrokes === "boolean"
+        ? o.lumatoneLightOnKeystrokes
+        : DEFAULT_PREFS.lumatoneLightOnKeystrokes,
     toolbars: loadToolbars(o.toolbars, secretGames.length > 0),
     secretGames,
     showDiagnostics:

@@ -23,6 +23,10 @@ export const lumatone: {
    *  the hover lightening, and the dimming of invalid refs while the ref-edit
    *  modifier is held (frame sync only) */
   keyEffects: boolean;
+  /** Light on keystrokes (the Calibration panel's checkbox; SysEx 07h): the
+   *  firmware brightens a key while it is held. Sent with every setup and when the
+   *  checkbox changes; lumatone/sync.ts is the only sender. */
+  lightOnKeystrokes: boolean;
   /** built-in calibration phase; see KeyCalPhase */
   keyCal: KeyCalPhase;
 } = {
@@ -31,5 +35,6 @@ export const lumatone: {
   fixedLayoutSent: false,
   firmware: null,
   keyEffects: false,
+  lightOnKeystrokes: true,
   keyCal: 'idle',
 };

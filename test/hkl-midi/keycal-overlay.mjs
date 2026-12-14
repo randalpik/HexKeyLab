@@ -3,7 +3,8 @@
 // test/hkl-midi/keycal.mjs covers the built-in calibration's state machine
 // hardware-free; this covers the DOM around it and the rest of the panel:
 //   - the title, the order of the sections (velocity curve, built-in calibration,
-//     the five boards with Reset all 5 boards under them, the board swap), and
+//     the five boards with Reset all 5 boards under them, Light on keystrokes,
+//     the board swap), and
 //     that the controls removed on 2026-11-24 are gone;
 //   - Start key / Start aftertouch give way to Confirm / Cancel while a
 //     calibration runs, and the status line follows;
@@ -12,6 +13,8 @@
 //   - Reset all calibration and Reset all 5 boards send nothing when declined,
 //     and when accepted the factory resets, after which the setup (the two
 //     velocity tables among it) goes out again;
+//   - Light on keystrokes sends 07h with its value at once, the setup carries
+//     the same value, and the box follows the setting when the panel is shown;
 //   - the scroll bar has a strip of its own;
 //   - the Overrides list: Add names a key by the next press (through the real
 //     note-on handler), its slider sets the key's scale from half to double the
@@ -42,11 +45,12 @@ const SCRIPT = `(async () => {
     return src.slice(i, j);
   };
   const diagUrl = await depUrl('/src/ui/init.ts', '/src/lumatone/lumadiag.ts');
-  const [diag, { midi }, { lumatone }, { sysex }] = await Promise.all([
+  const [diag, { midi }, { lumatone }, { sysex }, sync] = await Promise.all([
     import(diagUrl),
     depUrl(diagUrl, '/src/state/midi.ts').then((u) => import(u)),
     depUrl(diagUrl, '/src/state/lumatone.ts').then((u) => import(u)),
     depUrl(diagUrl, '/src/lumatone/sysex.ts').then((u) => import(u)),
+    depUrl(diagUrl, '/src/lumatone/sync.ts').then((u) => import(u)),
   ]);
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const results = [];
@@ -102,9 +106,9 @@ const SCRIPT = `(async () => {
   const kids = [...panel.children];
   const firstText = (el) => el?.querySelector('strong, button, label')?.textContent ?? '';
   check('title', kids[0]?.textContent, 'Lumatone Calibration');
-  check('order: curve, calibration, boards 1-5, reset all boards, swap',
+  check('order: curve, calibration, boards 1-5, reset all boards, light on keystrokes, swap',
     kids.slice(1).map((el) => firstText(el).split(' (SysEx')[0]).join(' | '),
-    'Lumatone velocity curve | Built-in calibration | Board 1 | Board 2 | Board 3 | Board 4 | Board 5 | Reset all 5 boards\u2026 | Swap boards 3 \u2194 4 (this unit)');
+    'Lumatone velocity curve | Built-in calibration | Board 1 | Board 2 | Board 3 | Board 4 | Board 5 | Reset all 5 boards\u2026 | Light on keystrokes | Swap boards 3 \u2194 4 (this unit)');
   const gone = ['Get all values', 'Push identity LUT', 'Push to Lumatone', 'Import key scales', 'Start capture', 'Clear all per-key',
     'Reset velocity LUT', 'Reset AT LUT', 'Reset Lumatouch LUT', 'Layer loudness', 'Per-key velocity statistics',
     'Hardware velocity intervals', 'Distinct velocities', 'lumadiag'];
@@ -198,6 +202,37 @@ const SCRIPT = `(async () => {
   check('then the setup again: both velocity tables after the resets',
     after.indexOf(0x08) > 7 && after.indexOf(0x20) > 7, true);
   check('and the key scales are read again', after.filter((c) => c === 0x19).length >= 5, true);
+
+  /* Light on keystrokes: on by default and sent so by the setup above; the box
+     sends 07h with its value at once, the next setup carries that value, and the
+     box follows the setting when the panel is shown again. */
+  {
+    const flags = (from) => dev.sent.slice(from).filter((m) => m[5] === 0x07).map((m) => m[6]).join(' ');
+    const lightCb = [...panel.querySelectorAll('label')].find((l) => l.textContent === 'Light on keystrokes')?.querySelector('input');
+    check('light on keystrokes: on by default, and the setup sent 07h = 1', (lightCb?.checked ? 'on' : 'off') + ' ' + flags(at), 'on 1');
+    at = dev.sent.length;
+    lightCb.click();
+    await sleep(100);
+    check('unticked: 07h = 0 goes out at once, with Auto-sync off', flags(at), '0');
+    check('and the setting is off', lumatone.lightOnKeystrokes, false);
+    at = dev.sent.length;
+    lumatone.autoSyncEnabled = true;
+    sync.resyncLumatoneDevice();
+    /* the setup, then the key-scale reads it starts (three per board) */
+    const since = (cmd) => dev.sent.slice(at).filter((m) => m[5] === cmd).length;
+    for (let i = 0; i < 100 && !(since(0x20) >= 1 && [0x19, 0x1A, 0x3A].every((c) => since(c) >= 5)); i++) await sleep(100);
+    await sleep(300);
+    lumatone.autoSyncEnabled = false;
+    check('the next setup carries it: 07h = 0', flags(at), '0');
+    lumatone.lightOnKeystrokes = true;
+    diag.setLumaDiagVisible(false);
+    diag.setLumaDiagVisible(true);
+    check('shown again, the box follows the setting', lightCb.checked, true);
+    at = dev.sent.length;
+    lightCb.click(); lightCb.click();
+    await sleep(100);
+    check('ticked again: the last 07h is 1', flags(at), '0 1');
+  }
 
   /* Overrides: a key named by pressing it, its scale set on a slider. The press
      goes through the real note-on handler. */

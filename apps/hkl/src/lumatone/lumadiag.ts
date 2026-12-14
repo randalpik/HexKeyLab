@@ -57,7 +57,7 @@ import {
 import { velocityCal, DEFAULT_INPUT_CURVE, KEY_SCALE_MIN, KEY_SCALE_MAX } from '../audio/velocityCal.js';
 import { lumatone } from '../state/lumatone.js';
 import { savePrefs } from '../state/persistence.js';
-import { resyncLumatoneDevice } from './sync.js';
+import { resyncLumatoneDevice, setLightOnKeystrokes } from './sync.js';
 import { startKeyCal, endKeyCal, keyCalStatus, onKeyCalChange } from './keycal.js';
 import { refreshKeyScales, keyScaleStatus, onKeyScaleChange } from './keyscales.js';
 import { armKeyPick, cancelKeyPick, keyPickArmed } from './keypick.js';
@@ -390,6 +390,39 @@ function makeBuiltinCalSection(): HTMLDivElement {
   };
   onKeyCalChange(refresh);
   refresh();
+  return sec;
+}
+
+/* Light on keystrokes (SysEx 07h): the firmware brightens a key while it is
+   held. On by default; persisted. The setup sends the flag and a change here
+   goes out at once (sync.ts → setLightOnKeystrokes). The box is set again each
+   time the panel is shown, since Reset can change the setting behind it. */
+let lightOnKeystrokesCb: HTMLInputElement | null = null;
+function makeKeystrokeLightSection(): HTMLDivElement {
+  const sec = document.createElement('div');
+  Object.assign(sec.style, {
+    borderTop: '1px solid rgba(255,255,255,0.12)',
+    padding: '6px 8px',
+  });
+  const label = document.createElement('label');
+  Object.assign(label.style, {
+    display: 'flex', alignItems: 'center', gap: '6px', cursor: 'pointer',
+    fontSize: '12px',
+  });
+  const cb = document.createElement('input');
+  cb.type = 'checkbox';
+  cb.checked = lumatone.lightOnKeystrokes;
+  cb.addEventListener('change', () => setLightOnKeystrokes(cb.checked));
+  lightOnKeystrokesCb = cb;
+  label.appendChild(cb);
+  label.appendChild(document.createTextNode('Light on keystrokes'));
+  sec.appendChild(label);
+  const hint = document.createElement('div');
+  hint.textContent = 'The Lumatone brightens a key while it is held. Off: a played key keeps its color.';
+  Object.assign(hint.style, {
+    fontSize: '10px', color: 'rgba(255,255,255,0.55)', marginTop: '3px',
+  });
+  sec.appendChild(hint);
   return sec;
 }
 
@@ -947,6 +980,7 @@ export function setLumaDiagVisible(visible: boolean): void {
     return;
   }
   getAllBoardValues();
+  if (lightOnKeystrokesCb) lightOnKeystrokesCb.checked = lumatone.lightOnKeystrokes;
   /* The scroll bar gets a strip of its own (`scrollbar-gutter`). A browser that
      draws its scroll bars over the content reserves nothing for them, so there
      the strip is padding. Measured once the panel is laid out. */
@@ -997,6 +1031,7 @@ export function ensureLumaDiag(): void {
   panel.appendChild(makeBuiltinCalSection());
   for (let i = 0; i < 5; i++) panel.appendChild(makeBoardSection(i));
   panel.appendChild(makeResetBoardsRow());
+  panel.appendChild(makeKeystrokeLightSection());
   panel.appendChild(makeSwapSection());
   document.body.appendChild(panel);
 

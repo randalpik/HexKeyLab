@@ -9,7 +9,8 @@
 // setup batch and of the re-push after a preset switch. Drives the real
 // lumatone/sync.ts + lumatone/sysex.ts against a scripted device, and checks the
 // decode from a raw velocity back to press-time ticks against a model of the
-// firmware's binning.
+// firmware's binning. The same batch carries the Light on keystrokes flag (07h),
+// whose setting and immediate send are checked here too (section I).
 import assert from 'node:assert/strict';
 
 globalThis.window = globalThis;
@@ -27,7 +28,7 @@ const { midi } = await import('../../apps/hkl/src/state/midi.ts');
 const { lumatone } = await import('../../apps/hkl/src/state/lumatone.ts');
 const { selection } = await import('../../apps/hkl/src/state/selection.ts');
 const { sysex } = await import('../../apps/hkl/src/lumatone/sysex.ts');
-const { syncLumatoneColors, syncLumatoneKeyEffects, cancelLumatoneSlide, watchPresetSwitch } =
+const { syncLumatoneColors, syncLumatoneKeyEffects, cancelLumatoneSlide, watchPresetSwitch, setLightOnKeystrokes } =
   await import('../../apps/hkl/src/lumatone/sync.ts');
 const { velocityCal } = await import('../../apps/hkl/src/audio/velocityCal.ts');
 const { lumatoneCell } = await import('../../apps/hkl/src/layout/physical.ts');
@@ -198,5 +199,33 @@ assert.equal(velocityCal.inputVelocityLabel(124.23), '124.2', 'a scaled key\'s i
 assert.equal(velocityCal.inputVelocityLabel(122), '122', 'a whole one is printed whole');
 assert.equal(velocityCal.inputVelocityLabel(121.96), '122', 'and one that rounds to whole, whole');
 ok('a voice\'s strike gives its raw and input velocities, only for the strike that made it');
+
+// ── I: Light on keystrokes: the setup's 07h carries the setting, and a change goes out at once ──
+/* On by default. setLightOnKeystrokes saves the pref and sends the flag alone on
+   the control path, with Auto-sync off too; the next setup carries the same value.
+   A device in its built-in calibration would refuse it, so there nothing is sent
+   and the setup is marked unsent: the re-sync at the calibration's end carries it. */
+const lightFlags = () => only(LIGHT_FLAG).map((m) => m[6]);
+connect();
+assert.deepEqual(lightFlags(), [1], 'on by default: the setup sends 07h = 1');
+sent = [];
+lumatone.autoSyncEnabled = false;
+setLightOnKeystrokes(false);
+drain();
+assert.deepEqual(sent.map((m) => [m[5], m[6]]), [[LIGHT_FLAG, 0]], 'turned off: 07h = 0 alone, at once, with Auto-sync off');
+assert.equal([...storage.values()].some((v) => v.includes('"lumatoneLightOnKeystrokes":false')), true, 'and the pref is saved');
+connect();
+assert.deepEqual(lightFlags(), [0], 'the next setup carries the setting: 07h = 0');
+sent = [];
+lumatone.keyCal = 'key';
+setLightOnKeystrokes(true);
+drain();
+assert.equal(sent.length, 0, 'during a calibration nothing is sent');
+assert.equal(lumatone.fixedLayoutSent, false, 'and the setup is marked unsent');
+lumatone.keyCal = 'idle';
+syncLumatoneColors();
+drain();
+assert.deepEqual(lightFlags(), [1], 'so the sync at the calibration\'s end sends the setup, with 07h = 1');
+ok('Light on keystrokes: on by default, sent at once when changed, carried by the next setup, deferred to the re-sync during a calibration');
 
 console.log('\nvelocity-tables: ' + checks + ' checks passed');

@@ -59,6 +59,21 @@ export function toggleLumatoneKeyEffects(): void {
   syncLumatoneColors();
 }
 
+/* Light on keystrokes (the Calibration panel's checkbox; pref
+   lumatoneLightOnKeystrokes, on by default): the firmware brightens a key while
+   it is held, and for that it redraws the board's whole LED chain at every
+   note-on and release (docs/lessons.md → "A board's key LEDs are one serial
+   chain"). The setup carries the flag; a change goes out at once on the control
+   path, as the panel's other controls do. A device in its built-in calibration
+   refuses it, so there the setup is marked unsent and the re-sync at the
+   calibration's end carries it. */
+export function setLightOnKeystrokes(on: boolean): void {
+  lumatone.lightOnKeystrokes = on;
+  savePrefs({ lumatoneLightOnKeystrokes: on });
+  if (lumatone.keyCal !== 'idle') { lumatone.fixedLayoutSent = false; return; }
+  sysex.enqueueControl(buildToggleSysEx(SYSEX_CMD_SET_LIGHT_ON_KEYSTROKES, on));
+}
+
 /* Brightness a Lumatone key keeps while the ref-edit modifier is held and its cell
    cannot be the reference note: each channel scaled toward off. The device's own
    level, set by eye (Max) and darker than the canvas's cover (REF_DIM_FILL,
@@ -252,7 +267,7 @@ export function syncLumatoneColors(cause: 'hover' | 'sync' | 'slide' = 'sync'): 
       newQ.push(buildNoteSysEx(board, keyIdx, keyIdx, channel, typeByte));
     }
     newQ.push(buildToggleSysEx(SYSEX_CMD_SET_AFTERTOUCH_FLAG, 1));
-    newQ.push(buildToggleSysEx(SYSEX_CMD_SET_LIGHT_ON_KEYSTROKES, 1));
+    newQ.push(buildToggleSysEx(SYSEX_CMD_SET_LIGHT_ON_KEYSTROKES, lumatone.lightOnKeystrokes));
     newQ.push(buildSetVelocityLut(velocityCal.buildIdentityLut()));
     newQ.push(buildSetVelocityIntervalConfig(velocityCal.buildIntervalTable()));
     lumatone.fixedLayoutSent = true;
