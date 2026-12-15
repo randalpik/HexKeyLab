@@ -464,12 +464,11 @@ MASK_SPREAD = 2      # columns each side: on a steep edge the antialiasing sits 
 def camera_limits(top, width):
     """Per frame column, the first row that is not camera: the outline's top (find_outline)
     minus MASK_MARGIN, min-filtered over ±MASK_SPREAD columns. Columns the outline does not
-    cross (past the lattice's ends, over static backdrop) take the nearest column's value.
+    cross (past the lattice's ends, over static backdrop) take the nearest column's value,
+    however many there are: a narrow lattice leaves wide margins, and the outline's two ends can
+    sit at different heights, so the two margins can get different boundaries.
     Returns (limits, n_extrapolated)."""
     found = [x for x in range(width) if top[x] is not None]
-    if len(found) < 0.9 * width:
-        die(f"the overlay's outline crosses only {len(found)} of the frame's {width} columns, so the camera "
-            "has no boundary beside it; encode with --cam-shift 0")
     filled, j = list(top), 0
     for x in range(width):                # nearest found column
         while j + 1 < len(found) and abs(found[j + 1] - x) <= abs(found[j] - x):

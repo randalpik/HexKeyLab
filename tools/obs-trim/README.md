@@ -151,8 +151,10 @@ without re-breaking that.
   straight line; three rows above the outline, and ±2 columns along its
   slopes, stay unshifted so its antialiased edge never mixes two frames.
   Columns past the lattice's ends take the nearest column's boundary (the
-  backdrop there is static). The scene has to have the camera above the
-  lattice, and the outline has to cross at least 90% of the frame's columns.
+  backdrop there is static), however many there are: a lattice narrower than
+  the frame leaves margins, and since its two ends sit at different heights
+  the two margins get different boundaries. The scene has to have the camera
+  above the lattice; a camera beside it is not detected.
   The encode prints the outline's top range (`outline top y 967-1008`): it
   spans one zigzag, a few dozen rows.
 - **Frame-exact.** Both branches of one decode are rebased to a one-frame

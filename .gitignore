@@ -22,6 +22,7 @@ tools/obs-trim/align.py
 tools/obs-trim/validate.py
 tools/overlay/
 tools/analytics-pipeline/
+tools/thumbnail/
 apps/analyzer/configs/
 apps/analyzer/cli/batch-musiquest.js
 test/composer-inspect/sonata-probes/

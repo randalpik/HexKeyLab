@@ -12336,3 +12336,23 @@ From the backlog (ENGINE: "Reverb option"). Max asked for a Reverb slider under 
 **Gates**: `test/reverb/check.mjs` (63 checks; pure Node): the generated response against its parameters, at 44.1 kHz and 48 kHz and for a second room, and the slider law. `test/reverb/nodes.mjs` (7 cases; headless Chromium, an `OfflineAudioContext`): the nodes' output against the response × the slider law, within 1.2e-5 of peak. Not gated: the slider's wiring, `initAudio`'s connection, Firefox's convolver. Not run: anything against the running app (no dev server was up that day).
 
 **Where**: `apps/hkl/src/audio/reverb.ts`, `audio/engine.ts` (`initAudio`), `audio/diagnostics/loopOverlay.ts`, `state/persistence.ts` (`reverb`), `ui/init.ts`, `ui/tooltips.ts`, `apps/hkl/index.html`; `test/reverb/`; `docs/architecture/hkl.md` → Reverb, `docs/architecture/engine.md` → Signal path, `docs/guide/core.md` → Instruments.
+
+## OBS loop trims: the camera shift takes an outline of any width (2026-12-14, Max)
+
+Max made the overlay smaller in the OBS scene to give the keyboard more room (outline box x 177-1777, y 644-1069 in a 1920x1080 frame). The outline was found and the onset table printed, but every encode stopped in the camera shift: `camera_limits` required the outline to cross at least 90% of the frame's columns, and this one crosses 1601 of 1920.
+
+**Picked**: no minimum. Columns the outline does not cross take the nearest crossed column's boundary, as before, however many there are. The encode still prints how many were extrapolated.
+
+**Why the 90% could go**: it began as the old per-column search's check that an outline had been found at all (the 2026-11-15 entry; lessons.md, "The first one past this line"). Since that date the outline is identified by its shape, which is the test the wrong answer fails, so the 90% had nothing left to catch except a narrow lattice.
+
+**Rejected: a lower number.** Any number is a statement about how wide the lattice is, and the lattice's width is Max's to change.
+
+**Rejected: giving the margin columns the whole column** (camera down to the bottom of the frame). Exact where the margins hold only camera and static backdrop, but a scene with something else moving below the lattice's level (a score) would have its margin columns shifted with the camera.
+
+**Given up**: the refusal for a scene with the camera beside a narrow lattice instead of above it. There the margin columns silently take the nearest end's boundary.
+
+**Known inexactness**: the lattice is a slanted parallelogram, so its two ends sit at different heights and the two margins get different boundaries (rows 685 and 981 in this scene). Camera picture below a margin's boundary stays unshifted. In this scene that is a strip of the left margin about 75 rows high at a level of about 1 of 255, where nothing changed by more than 3 levels across a take.
+
+**Verified on the recording that failed** (2026-12-14): with the boundaries built this way, no overlay pixel is on the camera side and no changing pixel of the margin columns is left out of it (24 frames across a take). In an encode of one take with `--cam-shift 10`, the camera side matches the source 10 frames later in three sampled frames, in both margins too, and at four key-downs the overlay changes on the same frame as in the source.
+
+**Lives in**: `tools/obs-trim/trim.py` (`camera_limits`), `tools/obs-trim/README.md` (Camera shift).
