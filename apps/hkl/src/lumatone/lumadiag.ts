@@ -58,6 +58,7 @@ import { velocityCal, DEFAULT_INPUT_CURVE, KEY_SCALE_MIN, KEY_SCALE_MAX } from '
 import { lumatone } from '../state/lumatone.js';
 import { savePrefs } from '../state/persistence.js';
 import { resyncLumatoneDevice, setLightOnKeystrokes } from './sync.js';
+import { setIdleRefresh } from './idle-refresh.js';
 import { startKeyCal, endKeyCal, keyCalStatus, onKeyCalChange } from './keycal.js';
 import { refreshKeyScales, keyScaleStatus, onKeyScaleChange } from './keyscales.js';
 import { armKeyPick, cancelKeyPick, keyPickArmed } from './keypick.js';
@@ -419,6 +420,38 @@ function makeKeystrokeLightSection(): HTMLDivElement {
   sec.appendChild(label);
   const hint = document.createElement('div');
   hint.textContent = 'The Lumatone brightens a key while it is held. Off: a played key keeps its color.';
+  Object.assign(hint.style, {
+    fontSize: '10px', color: 'rgba(255,255,255,0.55)', marginTop: '3px',
+  });
+  sec.appendChild(hint);
+  return sec;
+}
+
+/* Refresh lights when idle: with no Lumatone key being played, the current
+   colors go out again once a second (idle-refresh.ts). Off by default;
+   persisted. The box is set again each time the panel is shown, as above. */
+let idleRefreshCb: HTMLInputElement | null = null;
+function makeIdleRefreshSection(): HTMLDivElement {
+  const sec = document.createElement('div');
+  Object.assign(sec.style, {
+    borderTop: '1px solid rgba(255,255,255,0.12)',
+    padding: '6px 8px',
+  });
+  const label = document.createElement('label');
+  Object.assign(label.style, {
+    display: 'flex', alignItems: 'center', gap: '6px', cursor: 'pointer',
+    fontSize: '12px',
+  });
+  const cb = document.createElement('input');
+  cb.type = 'checkbox';
+  cb.checked = lumatone.idleRefresh;
+  cb.addEventListener('change', () => setIdleRefresh(cb.checked));
+  idleRefreshCb = cb;
+  label.appendChild(cb);
+  label.appendChild(document.createTextNode('Refresh lights when idle'));
+  sec.appendChild(label);
+  const hint = document.createElement('div');
+  hint.textContent = 'While no key is being played, the colors are sent again once a second. Restores lights that went dark or wrong on their own.';
   Object.assign(hint.style, {
     fontSize: '10px', color: 'rgba(255,255,255,0.55)', marginTop: '3px',
   });
@@ -981,6 +1014,7 @@ export function setLumaDiagVisible(visible: boolean): void {
   }
   getAllBoardValues();
   if (lightOnKeystrokesCb) lightOnKeystrokesCb.checked = lumatone.lightOnKeystrokes;
+  if (idleRefreshCb) idleRefreshCb.checked = lumatone.idleRefresh;
   /* The scroll bar gets a strip of its own (`scrollbar-gutter`). A browser that
      draws its scroll bars over the content reserves nothing for them, so there
      the strip is padding. Measured once the panel is laid out. */
@@ -1032,6 +1066,7 @@ export function ensureLumaDiag(): void {
   for (let i = 0; i < 5; i++) panel.appendChild(makeBoardSection(i));
   panel.appendChild(makeResetBoardsRow());
   panel.appendChild(makeKeystrokeLightSection());
+  panel.appendChild(makeIdleRefreshSection());
   panel.appendChild(makeSwapSection());
   document.body.appendChild(panel);
 

@@ -53,6 +53,7 @@ import {
   togglePedalCalibration, resetPedalBounds,
 } from '../lumatone/calibration.js';
 import { toggleAutoSync, syncLumatoneKeyEffects, toggleLumatoneKeyEffects, setLightOnKeystrokes } from '../lumatone/sync.js';
+import { applyIdleRefresh, setIdleRefresh } from '../lumatone/idle-refresh.js';
 import { setBoards34Swapped } from '../lumatone/protocol.js';
 import {
   ensureLumaDiag, setLumaDiagVisible, setLumaDiagHotkeyCallback,
@@ -490,6 +491,7 @@ function resetToDefaults(): void {
   if (lumatone.autoSyncEnabled !== p.autoSync) toggleAutoSync();
   if (lumatone.keyEffects !== p.lumatoneKeyEffects) toggleLumatoneKeyEffects();
   if (lumatone.lightOnKeystrokes !== p.lumatoneLightOnKeystrokes) setLightOnKeystrokes(p.lumatoneLightOnKeystrokes);
+  if (lumatone.idleRefresh !== p.lumatoneIdleRefresh) setIdleRefresh(p.lumatoneIdleRefresh);
 
   /* View-toggle checkboxes have no handler we fired above — drive their
      side effects directly so cbNotes/cbBands/cbExtend/cbCoords/cbFactors/cbShortIvl
@@ -535,6 +537,7 @@ setReverbAmount(prefs.reverb); /* kept until the audio context exists */
 if (prefs.audioEnabled) toggleAudio();
 lumatone.keyEffects = prefs.lumatoneKeyEffects; /* before Auto-sync's first push */
 lumatone.lightOnKeystrokes = prefs.lumatoneLightOnKeystrokes; /* the setup sends it */
+applyIdleRefresh(prefs.lumatoneIdleRefresh); /* starts its timer; silent until a device and Auto-sync */
 if (prefs.autoSync) toggleAutoSync();
 /* Apply showDiagnostics now that audio is initialized — the loop overlay
    needs audioCtx, which exists after the toggleAudio() / initAudio() path

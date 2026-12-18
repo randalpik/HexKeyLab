@@ -24,7 +24,8 @@
 //     its cell as the reference note instead (input/ref-pick.ts) and is never
 //     a note: nothing sounds, nothing is recorded as held. Otherwise, while a
 //     hidden game runs (games/mode.ts), a note-on is the game's input and is
-//     not a note either.
+//     not a note either. Every note-on and note-off, whatever became of it, is
+//     reported to the idle refresh (lumatone/idle-refresh.ts).
 
 import { audio } from '../state/audio.js';
 import { pedal, pushPedalEvent } from '../state/pedal.js';
@@ -35,6 +36,7 @@ import {
 import { heartbeatInbound, setHeartbeatHoldingProbe, stopHeartbeat } from './heartbeat.js';
 import { sysex } from '../lumatone/sysex.js';
 import { watchPresetSwitch } from '../lumatone/sync.js';
+import { lumatoneKeyTouched, forgetLumatoneTouches } from '../lumatone/idle-refresh.js';
 import { handleCalibrationPacket } from '../lumatone/calibration.js';
 import { offerKeyPick } from '../lumatone/keypick.js';
 import { handleAftertouch } from '../audio/engine.js';
@@ -75,6 +77,7 @@ function physToKey(id: string): KeyId | null {
    own pedal, a playback) is not the jacks' and stays. */
 export function releaseLumatoneInput(): void {
   stopHeartbeat();
+  forgetLumatoneTouches();
   const keys = dropHeld('lumatone');
   releaseJacks();    /* damper (walks sustainedKeys and releases them), sostenuto, Ctrl */
   onSelectionChanged();
@@ -194,6 +197,9 @@ function routeChannelMessage(data: Uint8Array): void {
      (input/held.ts), never through the current anchor. */
   const physId = ch + ',' + d1;
   if (status === 0x90 && d2 > 0) {
+    /* The key is down, whatever the press turns out to be: the idle refresh
+       waits for the keyboard to be let go (lumatone/idle-refresh.ts). */
+    lumatoneKeyTouched((ch - 1) * 56 + d1, true);
     /* Ref-edit modifier held: the press picks the cell under the key as the
        reference note, exactly as a Ctrl+click on it does, and is not a note —
        no velocity statistics, no Composer strike, no held record, so its
@@ -244,6 +250,7 @@ function routeChannelMessage(data: Uint8Array): void {
        synth, then onSelectionChanged. */
     pressHeld('lumatone', physId, key, velocity);
   } else if (status === 0x80 || (status === 0x90 && d2 === 0)) {
+    lumatoneKeyTouched((ch - 1) * 56 + d1, false);
     /* A running hidden game hears every release, whatever it made of the press. */
     gameRelease((ch - 1) * 56 + d1);
     /* damper or sostenuto keeps the note sounding (→ sustainedKeys) */

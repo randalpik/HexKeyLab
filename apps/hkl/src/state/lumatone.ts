@@ -27,6 +27,10 @@ export const lumatone: {
    *  firmware brightens a key while it is held. Sent with every setup and when the
    *  checkbox changes; lumatone/sync.ts is the only sender. */
   lightOnKeystrokes: boolean;
+  /** Refresh lights when idle (the Calibration panel's checkbox): while no
+   *  Lumatone key is being played, the current colors are sent again once a
+   *  second (lumatone/idle-refresh.ts). Off by default. */
+  idleRefresh: boolean;
   /** built-in calibration phase; see KeyCalPhase */
   keyCal: KeyCalPhase;
 } = {
@@ -36,5 +40,6 @@ export const lumatone: {
   firmware: null,
   keyEffects: false,
   lightOnKeystrokes: true,
+  idleRefresh: false,
   keyCal: 'idle',
 };

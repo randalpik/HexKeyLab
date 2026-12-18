@@ -12356,3 +12356,25 @@ Max made the overlay smaller in the OBS scene to give the keyboard more room (ou
 **Verified on the recording that failed** (2026-12-14): with the boundaries built this way, no overlay pixel is on the camera side and no changing pixel of the margin columns is left out of it (24 frames across a take). In an encode of one take with `--cam-shift 10`, the camera side matches the source 10 frames later in three sampled frames, in both margins too, and at four key-downs the overlay changes on the same frame as in the source.
 
 **Lives in**: `tools/obs-trim/trim.py` (`camera_limits`), `tools/obs-trim/README.md` (Camera shift).
+
+## Lumatone: colors are sent again while the keyboard is idle, behind a checkbox (2026-12-17, Max)
+
+The LED of (0, 0) on Max's unit loses its supply at a touch, by 2026-12-17 also for long stretches with the key at rest, and while it is out the 27 LEDs after it on that board's chain get nothing (lessons.md → "A board's key LEDs are one serial chain"). A ref change made meanwhile leaves half the board showing the old colors, and nothing puts them right: HKL sends a frame only when a color differs from what it believes the device shows, and it believes the frame arrived.
+
+**Picked** (Max's proposal): while no Lumatone key is down and none has been pressed or released for 2 seconds, HKL sends the current colors again once a second (`lumatone/idle-refresh.ts`; the Calibration panel's **Refresh lights when idle**, off by default). The firmware rewrites every board's chain for any frame it receives, so the first frame after the LED returns repairs the board.
+
+**Given up, with the checkbox on**: HKL sends a color frame only when a color differs from what it believes the device shows. With it off, that still holds.
+
+**Why idle only** (Max): a frame sent while the LED is out is lost for everything after it, and the LED goes out when its key moves, so frames sent during playing are the ones most likely to be lost; a frame that lands as the LED returns is made good by the next one.
+
+**Latency-bounded, not a cure.** Nothing is repaired while the LED is out. After it returns, the lights are right within a second on an idle keyboard, and 2 to 3 seconds after the last note on one being played. A key moved without completing a press sends nothing, so HKL cannot see the brush that puts the LED out; it only repeats the colors afterward.
+
+**Idle is the Lumatone's keys, not HKL's notes.** Mouse and computer-keyboard playing do not hold the refresh off, since they move no Lumatone key. A press the ref-edit modifier or a game takes does, which is why the module keeps its own set of keys that are down and does not read the held-input registry.
+
+**Rejected earlier: a frame after each release of the faulty key** (2026-12-13). It did nothing while the key was held, and Max ruled it out for recordings. That was before the LED began staying out with the key at rest.
+
+**Both numbers (2 s, 1 s) are first values**, to be adjusted on the device. Not yet tried there.
+
+**Gates**: `test/hkl-midi/frame-sync.mjs` section M (hardware-free: the idle rule, one frame in flight, the normal sync's gates, the setting and its timer); `test/hkl-midi/keycal-overlay.mjs` (the checkbox, the real timer, a key held through the real handler).
+
+**Where**: `apps/hkl/src/lumatone/idle-refresh.ts`, `lumatone/sync.ts` (cause `'refresh'`), `midi/handler.ts`, `lumatone/lumadiag.ts`, `state/lumatone.ts`, `state/persistence.ts`, `ui/init.ts`; `docs/architecture/hkl.md` → Lumatone output → Idle refresh, `docs/guide/core.md` → Calibration.

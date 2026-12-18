@@ -121,6 +121,10 @@ export interface PrefsV1 {
   /** Light on keystrokes: the Lumatone's firmware brightens a key while it is held
    *  (the Calibration panel's checkbox). On by default. */
   lumatoneLightOnKeystrokes: boolean;
+  /** Refresh lights when idle: with no Lumatone key being played, HKL sends the
+   *  current colors again once a second (the Calibration panel's checkbox). Off
+   *  by default. */
+  lumatoneIdleRefresh: boolean;
   toolbars: ToolbarVisibility;
   /** Ids of the hidden games discovered so far by playing their motifs
    *  (games/discovery.ts). Empty by default; the Secrets toolbar's Hide empties
@@ -205,6 +209,7 @@ export const DEFAULT_PREFS: PrefsV1 = {
   autoSync: false,
   lumatoneKeyEffects: false,
   lumatoneLightOnKeystrokes: true,
+  lumatoneIdleRefresh: false,
   /* Layout + Playback cover the core single-keyboard workflow; Analysis,
      Recording, and Lumatone are opt-in for users who care about those. */
   toolbars: {
@@ -353,6 +358,8 @@ export function loadPrefs(): PrefsV1 {
       typeof o.lumatoneLightOnKeystrokes === "boolean"
         ? o.lumatoneLightOnKeystrokes
         : DEFAULT_PREFS.lumatoneLightOnKeystrokes,
+    lumatoneIdleRefresh:
+      typeof o.lumatoneIdleRefresh === "boolean" ? o.lumatoneIdleRefresh : DEFAULT_PREFS.lumatoneIdleRefresh,
     toolbars: loadToolbars(o.toolbars, secretGames.length > 0),
     secretGames,
     showDiagnostics:

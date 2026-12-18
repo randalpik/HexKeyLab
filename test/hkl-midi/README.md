@@ -29,7 +29,13 @@ slide, release, two sources holding the modifier, and the checkbox gating; and a
 dimmed and untouched keys in one frame, riding a ref slide, and restored when the
 game goes; and
 a ball on a key and halfway to the next, each key blended toward white in
-OKLab by the share of its tile under it. No
+OKLab by the share of its tile under it; and the idle refresh
+(`lumatone/idle-refresh.ts`), its ticks driven by hand — nothing while it is off,
+the unchanged colors as one frame per tick while it is on and the keyboard idle,
+none behind a frame still awaiting its ACK, none while a key is down or within
+2000 ms of the last note-on or note-off, a departure forgetting the keys that
+were down, silence with Auto-sync off, during a calibration and with no device,
+and the setting saved with one 1000 ms timer running while it is on. No
 dev server or MIDI device is needed. **Run it
 before declaring any change to `lumatone/sync.ts`, `lumatone/sysex.ts` or the
 frame builder done.**
@@ -174,7 +180,10 @@ node test/hkl-midi/keycal-overlay.mjs   # requires `pnpm dev`; exits non-zero on
 The overlay around it, in headless Chromium: builds the real Lumatone
 Calibration panel, uses the real controls against a fake output, and checks the
 title and the order of the sections (velocity curve, built-in calibration, the
-five boards with Reset all 5 boards under them, the board swap), that the
+five boards with Reset all 5 boards under them, Light on keystrokes, Refresh
+lights when idle, the board swap), that Refresh lights when idle sends nothing
+while off and, ticked, repeats the unchanged frame on the real timer except
+while a key is held through the real handler and for 2 s after, that the
 controls removed on 2026-11-24 are gone, and that the scroll bar has a strip of
 its own; that the two start buttons give way to Confirm / Cancel while a
 calibration runs and return after it, the status line, the bytes on the wire,

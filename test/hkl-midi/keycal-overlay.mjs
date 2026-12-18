@@ -4,7 +4,7 @@
 // hardware-free; this covers the DOM around it and the rest of the panel:
 //   - the title, the order of the sections (velocity curve, built-in calibration,
 //     the five boards with Reset all 5 boards under them, Light on keystrokes,
-//     the board swap), and
+//     Refresh lights when idle, the board swap), and
 //     that the controls removed on 2026-11-24 are gone;
 //   - Start key / Start aftertouch give way to Confirm / Cancel while a
 //     calibration runs, and the status line follows;
@@ -15,6 +15,10 @@
 //     velocity tables among it) goes out again;
 //   - Light on keystrokes sends 07h with its value at once, the setup carries
 //     the same value, and the box follows the setting when the panel is shown;
+//   - Refresh lights when idle is off by default and sends nothing; ticked, the
+//     unchanged colors go out again about once a second, stop while a key is
+//     held (through the real note-on handler), and come back 2 seconds after
+//     its release;
 //   - the scroll bar has a strip of its own;
 //   - the Overrides list: Add names a key by the next press (through the real
 //     note-on handler), its slider sets the key's scale from half to double the
@@ -106,9 +110,9 @@ const SCRIPT = `(async () => {
   const kids = [...panel.children];
   const firstText = (el) => el?.querySelector('strong, button, label')?.textContent ?? '';
   check('title', kids[0]?.textContent, 'Lumatone Calibration');
-  check('order: curve, calibration, boards 1-5, reset all boards, light on keystrokes, swap',
+  check('order: curve, calibration, boards 1-5, reset all boards, light on keystrokes, idle refresh, swap',
     kids.slice(1).map((el) => firstText(el).split(' (SysEx')[0]).join(' | '),
-    'Lumatone velocity curve | Built-in calibration | Board 1 | Board 2 | Board 3 | Board 4 | Board 5 | Reset all 5 boards\u2026 | Light on keystrokes | Swap boards 3 \u2194 4 (this unit)');
+    'Lumatone velocity curve | Built-in calibration | Board 1 | Board 2 | Board 3 | Board 4 | Board 5 | Reset all 5 boards\u2026 | Light on keystrokes | Refresh lights when idle | Swap boards 3 \u2194 4 (this unit)');
   const gone = ['Get all values', 'Push identity LUT', 'Push to Lumatone', 'Import key scales', 'Start capture', 'Clear all per-key',
     'Reset velocity LUT', 'Reset AT LUT', 'Reset Lumatouch LUT', 'Layer loudness', 'Per-key velocity statistics',
     'Hardware velocity intervals', 'Distinct velocities', 'lumadiag'];
@@ -232,6 +236,55 @@ const SCRIPT = `(async () => {
     lightCb.click(); lightCb.click();
     await sleep(100);
     check('ticked again: the last 07h is 1', flags(at), '0 1');
+  }
+
+  /* Refresh lights when idle: off by default and silent; ticked, the colors the
+     device already has go out again on the real one-second timer, not while a
+     key is held, and again once the keyboard has been quiet for 2 seconds. The
+     key goes through the real handler, with aftertouch as a held key sends it
+     (which is also what keeps the liveness heartbeat from pinging). */
+  {
+    const handler = await depUrl('/src/ui/init.ts', '/src/effects/onRefChanged.ts')
+      .then((u) => depUrl(u, '/src/midi/handler.ts')).then((u) => import(u));
+    const frames = (from) => dev.sent.slice(from).filter((m) => m[5] === 0x55);
+    const idleCb = [...panel.querySelectorAll('label')].find((l) => l.textContent === 'Refresh lights when idle')?.querySelector('input');
+    const savedPref = () => Object.values(localStorage).find((v) => v.includes('"lumatoneIdleRefresh"'))?.match(/"lumatoneIdleRefresh":(true|false)/)?.[1] ?? 'unsaved';
+    lumatone.autoSyncEnabled = true;
+    sync.syncLumatoneColors();
+    await sleep(300);
+    at = dev.sent.length;
+    await sleep(1500);
+    check('idle refresh: off by default, and nothing is sent while idle', (idleCb?.checked ? 'on' : 'off') + ' ' + lumatone.idleRefresh + ' ' + frames(at).length, 'off false 0');
+    idleCb.click();
+    for (let i = 0; i < 35 && frames(at).length < 2; i++) await sleep(100);
+    const two = frames(at);
+    check('ticked: the setting is on and saved', lumatone.idleRefresh + ' ' + savedPref(), 'true true');
+    check('and the colors go out again, frame after frame, unchanged', two.length >= 2 && two[0].length === 847 && two[0].join() === two[1].join(), true);
+    handler.handleMidiMessage({ data: new Uint8Array([0x92, 27, 100]) });
+    await sleep(50);
+    at = dev.sent.length;
+    for (let i = 0; i < 24; i++) {
+      handler.handleMidiMessage({ data: new Uint8Array([0xA2, 27, 40 + (i % 5)]) });
+      await sleep(100);
+    }
+    check('a key held for 2.4 s: no frame', frames(at).length, 0);
+    handler.handleMidiMessage({ data: new Uint8Array([0x82, 27, 0]) });
+    await sleep(1500);
+    check('released: still none 1.5 s later', frames(at).length, 0);
+    for (let i = 0; i < 25 && frames(at).length < 1; i++) await sleep(100);
+    check('and they are back once it has been quiet for 2 s', frames(at).length >= 1, true);
+    idleCb.click();
+    await sleep(100);
+    at = dev.sent.length;
+    await sleep(1500);
+    check('unticked: off, saved, and nothing more is sent', lumatone.idleRefresh + ' ' + savedPref() + ' ' + frames(at).length, 'false false 0');
+    lumatone.idleRefresh = true;
+    diag.setLumaDiagVisible(false);
+    diag.setLumaDiagVisible(true);
+    check('shown again, the box follows the setting', idleCb.checked, true);
+    lumatone.idleRefresh = false;
+    lumatone.autoSyncEnabled = false;
+    at = dev.sent.length;
   }
 
   /* Overrides: a key named by pressing it, its scale set on a slider. The press

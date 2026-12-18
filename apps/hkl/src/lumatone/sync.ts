@@ -4,7 +4,9 @@
 // Builds a fresh target snapshot from current tuning/layout state, compares
 // it with `lumatone.deviceColors` (with the predicted snapshot trick from
 // lessons.md to absorb the in-flight frame), and when anything differs hands
-// one frame to the encapsulated SysEx queue.
+// one frame to the encapsulated SysEx queue. The idle refresh
+// (lumatone/idle-refresh.ts) is the one caller that sends a frame with nothing
+// changed.
 //
 // First-time-this-connection setup: a one-shot batch of 280 CHANGE_KEY_NOTE
 // messages (fixed MIDI layout: channels 1-5 × notes 0-55), the global
@@ -208,8 +210,10 @@ export function cancelLumatoneSlide(): void {
 }
 
 /* Unified sync entry point. Builds the full queue (setup if needed + one color
-   frame), then either starts sending or swaps the queue if a push is already running. */
-export function syncLumatoneColors(cause: 'hover' | 'sync' | 'slide' = 'sync'): void {
+   frame), then either starts sending or swaps the queue if a push is already running.
+   Cause 'refresh' (lumatone/idle-refresh.ts) sends the frame even when it matches
+   what the device was last sent: the one case where HKL repeats colors. */
+export function syncLumatoneColors(cause: 'hover' | 'sync' | 'slide' | 'refresh' = 'sync'): void {
   if (!midi.midiOut || !lumatone.autoSyncEnabled) return;
   /* A device in its built-in calibration answers STATE to everything but the
      calibration end; keycal.ts re-syncs from scratch when the routine is over. */
@@ -275,8 +279,9 @@ export function syncLumatoneColors(cause: 'hover' | 'sync' | 'slide' = 'sync'): 
   }
 
   /* One frame carries the whole target; latest wins (replaceQueue swaps out any
-     frame still waiting behind the one in flight). */
-  if (predicted.some((c, i) => c !== target[i])) {
+     frame still waiting behind the one in flight). A refresh sends it unchanged:
+     the firmware rewrites every board's LED chain for any frame it receives. */
+  if (cause === 'refresh' || predicted.some((c, i) => c !== target[i])) {
     const frame = buildFrameSysEx(target);
     frame.cause = cause;
     frame.causeAt = causeAt;

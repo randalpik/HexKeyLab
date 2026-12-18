@@ -9,6 +9,7 @@ import assert from 'node:assert/strict';
 
 globalThis.window = globalThis;
 globalThis.document = { getElementById: () => null };
+globalThis.location = { search: '' }; // savePrefs reads it (the ?overlay build saves nothing)
 // The slide runs on Date.now and requestAnimationFrame: both are driven by hand.
 let now = 1_000_000;
 Date.now = () => now;
@@ -525,5 +526,111 @@ setGameScene(null);
 syncLumatoneColors(); drain();
 assert.deepEqual(lumatone.deviceColors, base(), 'restored');
 ok('a shape between keys: each key blends toward white by the share of its tile under it');
+
+// ── M: the idle refresh (lumatone/idle-refresh.ts) — with no Lumatone key down and none
+//    touched for IDLE_REFRESH_QUIET_MS, each tick sends the current colors again, the one
+//    frame HKL sends with nothing changed. The gate's own statement of "idle": the last
+//    note-on or note-off is at least 2000 ms old and every key that went down came up. ──
+const { lumatoneKeyTouched, forgetLumatoneTouches, idleRefreshTick, applyIdleRefresh, setIdleRefresh,
+        IDLE_REFRESH_QUIET_MS, IDLE_REFRESH_PERIOD_MS } = await import('../../apps/hkl/src/lumatone/idle-refresh.ts');
+assert.equal(IDLE_REFRESH_QUIET_MS, 2000); assert.equal(IDLE_REFRESH_PERIOD_MS, 1000);
+fresh([1, 5, 0]); lumatone.keyEffects = false;
+syncLumatoneColors(); drain(); sent = [];
+assert.deepEqual(lumatone.deviceColors, base());
+assert.equal(lumatone.idleRefresh, false, 'off by default');
+idleRefreshTick(5_000_000);
+syncLumatoneColors(); // in sync: the ordinary path has nothing to send
+assert.equal(sent.length, 0);
+ok('idle refresh off (the default): an idle tick sends nothing, and neither does a sync with nothing changed');
+
+lumatone.idleRefresh = true;
+idleRefreshTick(5_000_000);
+assert.equal(sent.length, 1, 'one message');
+checkFrame(sent[0], base());
+idleRefreshTick(5_000_500);
+assert.equal(sent.length, 1, 'nothing behind a frame still awaiting its ACK');
+drain();
+assert.deepEqual(lumatone.deviceColors, base());
+assert.equal(sysex.frameTimings().at(-1).cause, 'refresh');
+idleRefreshTick(5_001_000);
+assert.equal(sent.length, 2, 'and again at the next tick');
+checkFrame(sent[1], base()); drain(); sent = [];
+ok('on and idle: every tick sends the unchanged colors as one frame, one in flight at a time');
+
+lumatoneKeyTouched(139, true, 6_000_000);
+idleRefreshTick(6_000_100); idleRefreshTick(6_060_000);
+assert.equal(sent.length, 0, 'a key is down, however long ago it went down');
+lumatoneKeyTouched(27, true, 6_060_000); lumatoneKeyTouched(139, false, 6_061_000);
+idleRefreshTick(6_070_000);
+assert.equal(sent.length, 0, 'another key is still down');
+lumatoneKeyTouched(27, false, 6_070_000);
+idleRefreshTick(6_070_001); idleRefreshTick(6_071_999);
+assert.equal(sent.length, 0, 'released, but not yet quiet for 2000 ms');
+idleRefreshTick(6_072_000);
+assert.equal(sent.length, 1, 'quiet for 2000 ms');
+checkFrame(sent[0], base()); drain(); sent = [];
+ok('a key down holds the refresh off; it resumes 2000 ms after the last release');
+
+lumatoneKeyTouched(5, true, 7_000_000);
+forgetLumatoneTouches();
+idleRefreshTick(7_001_999);
+assert.equal(sent.length, 0, 'the touch still counts for the quiet time');
+idleRefreshTick(7_002_000);
+assert.equal(sent.length, 1, 'a key whose note-off went with the device no longer holds it off');
+drain(); sent = [];
+ok('a departure forgets the keys that were down');
+
+lumatone.autoSyncEnabled = false;
+idleRefreshTick(8_000_000);
+lumatone.autoSyncEnabled = true; lumatone.keyCal = 'key';
+idleRefreshTick(8_001_000);
+lumatone.keyCal = 'idle';
+const out = midi.midiOut; midi.midiOut = null;
+idleRefreshTick(8_002_000);
+midi.midiOut = out;
+assert.equal(sent.length, 0);
+selection.hoverKey = keyOf(7); lumatone.keyEffects = true;
+idleRefreshTick(8_003_000);
+assert.equal(sent.length, 1);
+checkFrame(sent[0], base().map((c, i) => (i === 7 ? lit(c) : c)));
+drain(); sent = [];
+selection.hoverKey = null; lumatone.keyEffects = false;
+syncLumatoneColors(); drain(); sent = [];
+ok('it is the normal sync: silent with Auto-sync off, during a calibration and with no device; it sends what a sync would');
+
+// The setting: saved, and a 1000 ms timer runs the tick only while it is on.
+lumatone.idleRefresh = false;
+const timers = [];
+const realSet = globalThis.setInterval, realClear = globalThis.clearInterval;
+const saved = (v) => [...storage.values()].some((x) => x.includes('"lumatoneIdleRefresh":' + v));
+globalThis.setInterval = (fn, ms) => { timers.push({ fn, ms, on: true }); return timers.length; };
+globalThis.clearInterval = (id) => { timers[id - 1].on = false; };
+try {
+  applyIdleRefresh(true);
+  assert.equal(lumatone.idleRefresh, true);
+  assert(!saved(true) && !saved(false), 'startup applies the saved setting without saving anything');
+  applyIdleRefresh(true);
+  assert.deepEqual(timers.map((x) => [x.ms, x.on]), [[1000, true]], 'one timer, however often it is applied');
+  setIdleRefresh(false);
+  assert.equal(lumatone.idleRefresh, false);
+  assert.deepEqual(timers.map((x) => x.on), [false]);
+  assert(saved(false) && !saved(true));
+  setIdleRefresh(true);
+  assert(saved(true) && !saved(false));
+  assert.deepEqual(timers.map((x) => [x.ms, x.on]), [[1000, false], [1000, true]]);
+  // The timer's own tick reads the real clock, so the last touch is put on it too.
+  lumatoneKeyTouched(5, false, performance.now() - 1000);
+  timers[1].fn();
+  assert.equal(sent.length, 0, 'not yet quiet by the real clock');
+  lumatoneKeyTouched(5, false, performance.now() - 2000);
+  timers[1].fn();
+  assert.equal(sent.length, 1, 'the timer runs the tick');
+  checkFrame(sent[0], base()); drain(); sent = [];
+  setIdleRefresh(false);
+  assert.deepEqual(timers.map((x) => x.on), [false, false]);
+} finally {
+  globalThis.setInterval = realSet; globalThis.clearInterval = realClear;
+}
+ok('the setting is saved, and one 1000 ms timer runs the tick while it is on');
 
 console.log(`frame-sync: ${checks} checks passed`);

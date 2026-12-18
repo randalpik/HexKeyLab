@@ -139,7 +139,7 @@ export interface SysexMessage extends Uint8Array {
   frameColors?: string[];
   /** performance.now() of the state change that produced this frame, and which kind. */
   causeAt?: number;
-  cause?: 'hover' | 'sync' | 'slide';
+  cause?: 'hover' | 'sync' | 'slide' | 'refresh';
   /** performance.now() when the queue put this message on the wire. */
   sentAt?: number;
 }
@@ -250,7 +250,7 @@ export interface SysexQueueModule {
    *  to onRefused; no answer at all calls neither. */
   queryFirmware(onKnown?: () => void, onRefused?: (status: number) => void): void;
   /** Recent whole-keyboard frame timings in ms (send to ACK, cause to ACK), newest last. */
-  frameTimings(): ReadonlyArray<{ rtt: number; sinceCause: number; cause: 'hover' | 'sync' | 'slide' }>;
+  frameTimings(): ReadonlyArray<{ rtt: number; sinceCause: number; cause: 'hover' | 'sync' | 'slide' | 'refresh' }>;
 }
 
 // ── Platform globals ───────────────────────────────────────────────────────
